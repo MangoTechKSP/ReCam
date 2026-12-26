@@ -11,6 +11,7 @@ import yaml
 def build(archive):
     metadata = yaml.safe_load(Path(__file__).with_name("ReCam.netkan").read_text(encoding="utf-8-sig"))
     matcher = metadata.pop("$kref").split("/asset_match/")[1]
+    metadata.pop("x_netkan_version_edit", None)
     version = re.fullmatch(r"ReCam-(\d+\.\d+\.\d+)\.zip", archive.name)
     if not version or not re.fullmatch(matcher, archive.name):
         raise ValueError("Unexpected release archive name")

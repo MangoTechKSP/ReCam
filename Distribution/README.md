@@ -1,5 +1,7 @@
 # Release and CKAN checks
 
+The [ReCam indexing request](https://github.com/KSP-CKAN/NetKAN/pull/12120) depends on [ReAtmo](https://github.com/KSP-CKAN/NetKAN/pull/12087). The NetKAN metadata contribution is available under CC0 for inclusion in the CKAN index. ReCam itself uses AGPL-3.0-only.
+
 Build on Windows with PowerShell 7, a Unity 2019.4.18f1 editor with desktop build support, and a KSP 1.12.5 installation containing ReAtmo. These checks use a separate Unity project. KSP stays closed.
 
 ```powershell
