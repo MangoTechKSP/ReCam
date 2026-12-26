@@ -152,6 +152,10 @@ namespace ReCam.EditorTools
                     Debug.Log("[ReCamTest] Grade, curve, mirror, zoom, exposure passed. Neutral delta="+neutral+" grayscale delta="+gray);
                 }
                 StageDemoRenderChecks.Run(root);
+                PanelRenderChecks.Run();
+                PlumeRenderChecks.Run();
+                TransparentRenderChecks.Run();
+                SlowRenderChecks.Run(root);
                 FocusRenderChecks.Run(shaders,root);
                 SensorRenderChecks.Run(shaders,root);
                 TextureRenderChecks.Run(root);

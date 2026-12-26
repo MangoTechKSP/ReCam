@@ -84,15 +84,25 @@ namespace ReCam
             }
             GUILayout.BeginHorizontal();
             if(GUILayout.Button(L.T(s.Play?"暂停":"播放"))) s.TogglePlay();
-            if(GUILayout.Button(L.T("前一帧"))) s.Seek(s.Timecode-1d/s.Fps);
-            if(GUILayout.Button(L.T("后一帧"))) s.Seek(s.Timecode+1d/s.Fps);
+            if(GUILayout.Button(L.T("前一帧"))) s.Seek(s.Timecode-s.PlaybackPlan.Step);
+            if(GUILayout.Button(L.T("后一帧"))) s.Seek(s.Timecode+s.PlaybackPlan.Step);
             if(GUILayout.Button(L.T("退出预览"))) s.Leave();
             GUILayout.EndHorizontal();
             if(!s.Viewing) return;
             float t=Number("T  /  s",(float)s.Timecode,0,(float)track.Duration);
             if(t!=(float)s.Timecode) s.Seek(t);
-            s.Speed=Number(L.T("播放速度"),s.Speed,.05f,5,true);
             var edit=s.Edit;
+            edit.Speed=Number(L.T("回放和导出速度 ×"),edit.Speed,.05f,5,true);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("0.1×")) { edit.Speed=.1f; editing=""; }
+            if(GUILayout.Button("0.25×")) { edit.Speed=.25f; editing=""; }
+            if(GUILayout.Button("0.5×")) { edit.Speed=.5f; editing=""; }
+            if(GUILayout.Button("1×")) { edit.Speed=1; editing=""; }
+            if(GUILayout.Button("2×")) { edit.Speed=2; editing=""; }
+            GUILayout.EndHorizontal();
+            bool full=GUILayout.Toggle(s.FullPlayback,L.T("满规格回放")+"    "+s.Width+" × "+s.Height+"  /  "+s.Fps+" fps");
+            if(full!=s.FullPlayback) { s.FullPlayback=full; s.Seek(s.Timecode); }
+            if(s.FullPlayback) GUILayout.Label(L.T("逐帧播放。性能不足时放慢，不跳帧。"),dim);
             GUILayout.BeginHorizontal();
             if(GUILayout.Button(L.T("入点")+"   "+edit.Start.ToString("F3")) && s.Timecode<edit.End) edit.Start=s.Timecode;
             if(GUILayout.Button(L.T("出点")+"   "+edit.End.ToString("F3")) && s.Timecode>edit.Start) edit.End=s.Timecode;
@@ -129,7 +139,7 @@ namespace ReCam
             if(GUILayout.Button(L.T("船尾"))) Preset(ref k,180);
             if(GUILayout.Button(L.T("侧面"))) Preset(ref k,90);
             GUILayout.EndHorizontal();
-            k.Mm=Number(L.T("焦距 mm"),k.Mm,8,2000,true);
+            k.Mm=FocalControl(k.Mm);
             float aspect=s.SourceWidth/(float)s.SourceHeight;
             float focusTarget=k.Range;
             if(state.Camera)
@@ -240,6 +250,10 @@ namespace ReCam
         void RenderOptions(FlightStudio s)
         {
             GUILayout.BeginHorizontal();
+            if(GUILayout.Button("4K 120   ·   "+L.T("原生渲染"))) NativeUhd(s,false);
+            if(GUILayout.Button("4K 120   ·   Dolby Vision 8.1")) NativeUhd(s,true);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
             if(GUILayout.Button("720p")) { s.Width=1280; s.Height=720; }
             if(GUILayout.Button("1080p")) { s.Width=1920; s.Height=1080; }
             if(GUILayout.Button("4K UHD")) { s.Width=3840; s.Height=2160; }
@@ -262,14 +276,24 @@ namespace ReCam
             }
             s.Flip=GUILayout.Toggle(s.Flip,L.T("垂直翻转录制画面"));
             s.Batch=(int)Number(L.T("每轮帧数"),s.Batch,1,4,false,true);
-            var e=s.Edit;
-            long frames=(long)Math.Ceiling((e.End-e.Start)*s.SourceFps-1e-7);
+            long frames=s.ExportPlan.Count;
             double raw=frames*(double)s.SourceWidth*s.SourceHeight*(s.Hdr?8:4)/(1L<<30);
             GUILayout.Label(s.SourceWidth+" × "+s.SourceHeight+"    "+s.SourceFps+" fps    →    "+s.Width+" × "+s.Height+"    "+s.Fps+" fps",caption);
+            GUILayout.Label((s.PlaybackPlan.Count/(double)s.Fps).ToString("0.00")+" s    ·    "+s.Edit.Speed.ToString("0.###")+"×    ·    CPU    ·    Screenshots/ReCam/Flights",dim);
             GUILayout.Label(L.Format("帧数 {0}    ·    RAW ≈ {1:F2} GiB",frames,raw)+"    ·    "+L.T("不包含界面和声音"),dim);
             if(GUILayout.Button(L.Format("导出 {0}",s.FramesOnly ? s.Hdr?"EXR":"PNG" : s.Hdr?"MP4  /  HEVC":"MP4  /  H.264")))
                 Guard(s.BeginExport);
             if(GUILayout.Button(L.T("打开文件夹"))) Guard(s.OpenFolder);
+        }
+
+        void NativeUhd(FlightStudio s,bool vision)
+        {
+            s.Width=3840; s.Height=2160; s.Fps=120;
+            s.FramesOnly=s.Half=s.Flow=false;
+            s.Dolby=s.Hdr=vision;
+            s.FullPlayback=true;
+            s.Seek(s.Edit.Start);
+            editing=""; GUI.FocusControl(null);
         }
     }
 }

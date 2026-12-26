@@ -43,6 +43,8 @@ namespace ReCam.EditorTools
                 RecordOffline(root, frame, decoded, false, false);
                 RecordOffline(root, frame, decoded, true, true);
                 RecordOffline(root, frame, decoded, true, false);
+                RecordOffline(root, frame, decoded, false, false, true);
+                RecordOffline(root, frame, decoded, true, true, true);
             }
             finally
             {
@@ -54,10 +56,11 @@ namespace ReCam.EditorTools
             }
         }
 
-        private static void RecordOffline(string root, RenderTexture frame, Texture2D decoded, bool hdr, bool linear)
+        private static void RecordOffline(string root, RenderTexture frame, Texture2D decoded, bool hdr, bool linear,
+            bool synchronous=false)
         {
             string target = Path.Combine(root, "ReplayChecks");
-            var recorder = new ReplayRecorder(target, frame.width, frame.height, 0, 120, 98, false, hdr, true, linear, !hdr);
+            var recorder = new ReplayRecorder(target, frame.width, frame.height, 0, 120, 98, false, hdr, true, linear, !hdr, synchronous);
             RenderTexture old = RenderTexture.active;
             try
             {
@@ -73,13 +76,14 @@ namespace ReCam.EditorTools
                         recorder.DrainPendingForEditor();
                         Thread.Sleep(5);
                     }
+                    if (RenderTexture.active != frame) throw new Exception("Offline readback changed active target");
                 }
                 recorder.Stop();
                 recorder.DrainForEditor();
                 int waits = 0;
                 while (!recorder.Finished && waits++ < 1000) Thread.Sleep(10);
                 if (!recorder.Finished || recorder.Issue != null || recorder.Written != count ||
-                    recorder.Skipped != 0 || retries == 0 || recorder.CanAccept)
+                    recorder.Skipped != 0 || (!recorder.Synchronous && retries == 0) || recorder.CanAccept)
                     throw new Exception("Offline capture " + recorder.Issue + " count=" + recorder.Written + " retries=" + retries);
                 var clip = recorder.Clip;
                 if (clip.IsHdr != hdr || clip.IsPng == hdr || clip.Fps != 120 || clip.Paths.Length != count)
@@ -95,7 +99,10 @@ namespace ReCam.EditorTools
                 }
                 else if (!ImageConversion.LoadImage(decoded, clip.Read(0), false) || decoded.GetPixel(0, 0).a < .99f)
                     throw new Exception("PNG decode");
-                Debug.Log("[ReCamTest] Offline " + (hdr ? linear ? "linear EXR" : "gamma to linear EXR" : "PNG") +
+                if (synchronous && (!recorder.Synchronous || RenderTexture.active != frame))
+                    throw new Exception("Synchronous fallback state");
+                Debug.Log("[ReCamTest] " + (synchronous ? "Sync fallback " : "Offline ") +
+                    (hdr ? linear ? "linear EXR" : "gamma to linear EXR" : "PNG") +
                     " count=" + count + " retries=" + retries + " zero drops, timestamps and pixels OK");
             }
             finally

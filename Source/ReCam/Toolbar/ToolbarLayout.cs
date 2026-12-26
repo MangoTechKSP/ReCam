@@ -47,7 +47,7 @@ namespace ReCam
             Strip.xMin=Mathf.Max(0,Strip.xMin);
             Strip.xMax=Mathf.Min(width,Strip.xMax);
             float panelWidth=Mathf.Min(width-12,Mathf.Clamp(470*dpi,436,650));
-            Quick=new Rect(Mathf.Round((width-panelWidth)*.5f),y+Size+Mathf.Round(10*dpi),panelWidth,122);
+            Quick=new Rect(Mathf.Round((width-panelWidth)*.5f),y+Size+Mathf.Round(10*dpi),panelWidth,156);
         }
 
         public Rect Bounds(int index)

@@ -21,11 +21,25 @@ namespace ReCam
         internal static bool GlintsAvailable { get; private set; }
         internal static bool DropsAvailable { get; private set; }
         internal static bool GlassAvailable { get; private set; }
+        static string ShaderBundle(RuntimePlatform platform)
+        {
+            switch(platform)
+            {
+                case RuntimePlatform.WindowsPlayer:
+                case RuntimePlatform.WindowsEditor: return "recam-windows.bundle";
+                case RuntimePlatform.LinuxPlayer:
+                case RuntimePlatform.LinuxEditor: return "recam-linux.bundle";
+                case RuntimePlatform.OSXPlayer:
+                case RuntimePlatform.OSXEditor: return "recam-macos.bundle";
+                default: throw new PlatformNotSupportedException("ReCam shaders on "+platform);
+            }
+        }
         internal static void Init()
         {
             if (bundle) return;
-            bundle=AssetBundle.LoadFromFile(Path.Combine(Library.ModDir,"Shaders","recam-windows.bundle"));
-            if (!bundle) throw new IOException("Missing or incompatible ReCam shader bundle");
+            string file=Path.Combine(Library.ModDir,"Shaders",ShaderBundle(Application.platform));
+            bundle=AssetBundle.LoadFromFile(file);
+            if (!bundle) throw new IOException("Missing or incompatible ReCam shader bundle "+file);
             try
             {
                 foreach(var shader in bundle.LoadAllAssets<Shader>())

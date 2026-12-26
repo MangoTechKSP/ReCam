@@ -10,7 +10,7 @@ namespace ReCam
     {
         // Only constructed for an explicitly requested Dolby Vision render.
         // No tools, metadata scans or additional render targets during flight.
-        private sealed class VisionJob : IDisposable
+        private sealed class VisionJob
         {
             internal readonly string DirectoryName, Tool, Mux, Probe, Base, Stream, Rpu, Stats, Config;
             internal readonly bool Auto;
@@ -18,9 +18,9 @@ namespace ReCam
             {
                 string bin = Path.GetDirectoryName(Path.GetFullPath(ffmpeg));
                 DirectoryName = Path.GetDirectoryName(prefix);
-                Tool = Find(bin, "dovi_tool.exe");
-                Mux = Find(bin, "MP4Box.exe");
-                Probe = Find(bin, "ffprobe.exe");
+                Tool = Find(bin, "dovi_tool");
+                Mux = Find(bin, "MP4Box");
+                Probe = Find(bin, "ffprobe");
                 Base = prefix + ".hevc";
                 Stream = prefix + ".dv.hevc";
                 Auto = string.Equals(rpu, "auto", StringComparison.OrdinalIgnoreCase);
@@ -29,36 +29,16 @@ namespace ReCam
                 Stats = prefix + ".stats";
                 Config = prefix + ".json";
             }
-            private static string Find(string bin, string name)
+            private static string Find(string bin, string stem)
             {
-                string tool = Path.Combine(bin, name);
-                if (File.Exists(tool)) return tool;
-                foreach (string path in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
-                {
-                    try
-                    {
-                        string dir = path.Trim().Trim('"');
-                        if (!Path.IsPathRooted(dir)) continue;
-                        tool = Path.Combine(dir, name);
-                        if (File.Exists(tool)) return Path.GetFullPath(tool);
-                    }
-                    catch (ArgumentException) { }
-                }
-                throw new FileNotFoundException("Dolby Vision 需要在 FFmpeg 目录或 PATH 中提供 " + name);
-            }
-            public void Dispose()
-            {
-                Cleanup(Base);
-                Cleanup(Stream);
-                if (Auto) Cleanup(Rpu);
-                Cleanup(Stats);
-                Cleanup(Config);
+                return FindTool(bin, stem) ?? throw new FileNotFoundException(
+                    "Dolby Vision 需要在 FFmpeg 目录或 PATH 中提供 " + ToolName(stem));
             }
         }
 
         private void VerifyRpu(VisionJob job, int frames)
         {
-            string args = "info -i \"" + job.Rpu + "\" ";
+            string args = "info -i " + Quote(job.Rpu) + " ";
             string summary = Run(job.Tool, args + "-s", job.DirectoryName);
             if (!Regex.IsMatch(summary, @"Frames:\s*" + frames + @"\b") || !Regex.IsMatch(summary, @"Profile:\s*8\b"))
                 throw new InvalidDataException("需要与导出帧数一致的 Profile 8.1 RPU。");
@@ -80,18 +60,21 @@ namespace ReCam
             if (job.Auto)
             {
                 WriteLevels(job, frames, fps);
-                Run(job.Tool, "generate -p 8.1 -j \"" + job.Config + "\" -o \"" + job.Rpu + "\"", dir);
+                Run(job.Tool, "generate -p 8.1 -j " + Quote(Path.GetFileName(job.Config)) +
+                    " -o " + Quote(Path.GetFileName(job.Rpu)), dir);
                 VerifyRpu(job, frames);
             }
-            progress = .93f;
-            Run(job.Tool, "inject-rpu -i \"" + job.Base + "\" --rpu-in \"" + job.Rpu + "\" -o \"" + job.Stream + "\"", dir);
-            progress = .96f;
+            progress = 9300;
+            Run(job.Tool, "inject-rpu -i " + Quote(Path.GetFileName(job.Base)) +
+                " --rpu-in " + Quote(job.Rpu) + " -o " + Quote(Path.GetFileName(job.Stream)), dir);
+            progress = 9600;
             // GPAC derives CTS offsets from picture order and writes the dvvC record.
-            Run(job.Mux, "-noprog -add \"" + Path.GetFileName(job.Stream) + ":fps=" + fps +
+            // Use an in-memory GPAC profile and put muxer scratch data beside the intermediate stream.
+            Run(job.Mux, "-p=0 -tmp . -noprog -add \"" + Path.GetFileName(job.Stream) + ":fps=" + fps +
                 ":dvp=8.hdr10\" -new \"" + Path.GetFileName(partial) + "\"", dir);
             string probe = Run(job.Probe, "-v error -select_streams v:0 -read_intervals %+#1 " +
                 "-show_frames -show_entries stream=avg_frame_rate,nb_frames,color_transfer,pix_fmt:stream_side_data:" +
-                "frame_side_data=side_data_type -of default=nw=1 \"" + partial + "\"", dir);
+                "frame_side_data=side_data_type -of default=nw=1 " + Quote(Path.GetFileName(partial)), dir);
             foreach (string required in new[] { "dv_profile=8", "rpu_present_flag=1", "el_present_flag=0",
                 "bl_present_flag=1", "dv_bl_signal_compatibility_id=1", "side_data_type=Dolby Vision RPU Data",
                 "side_data_type=Dolby Vision Metadata", "pix_fmt=yuv420p10le", "color_transfer=smpte2084",

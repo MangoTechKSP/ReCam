@@ -71,8 +71,52 @@ internal static class Program
         Check(!bar.Visible && !bar.Open && !bar.Interactive && bar.Amount==0 && bar.Velocity==0,"Hide");
         Dynamics();
         FrameRateCheck();
+        FocalControl();
         AllocationCheck();
         Console.WriteLine("PASS: "+checks+" toolbar checks");
+    }
+
+    static void FocalControl()
+    {
+        Check(FocalSlider.Position(8)==0 && FocalSlider.Position(2000)==1,"Focal stops");
+        Check(FocalSlider.Position(-1)==0 && FocalSlider.Position(float.PositiveInfinity)==1,"Focal bounds");
+        Check(FocalSlider.Position(float.NaN)==0 && FocalSlider.Millimetres(double.NaN)==8,"Invalid focal input");
+        Check(FocalSlider.Millimetres(-2)==8 && FocalSlider.Millimetres(3)==2000,"Clamp beyond rail");
+        Check(Math.Abs(FocalSlider.Millimetres(.5)-Math.Sqrt(8*2000))<.0001,"Logarithmic midpoint");
+        float prior=0;
+        for(int mm=8;mm<=2000;mm++)
+        {
+            float t=FocalSlider.Position(mm);
+            Check(t>=0 && t<=1 && (mm==8 || t>prior),"Monotonic focal scale");
+            Check(Math.Abs(FocalSlider.Millimetres(t)-mm)<.001f,"Focal round trip");
+            prior=t;
+        }
+        foreach(float span in new[]{226f,356f,556f})
+        {
+            var grip=new FocalSlider.Grip();
+            Check(!grip.Press(1,50,0,span,false,false) && grip.Owner==0,"Disabled slider");
+            Check(!grip.Press(1,50,0,0,false,true) && grip.Owner==0,"Empty track");
+            Check(!grip.Move(50,false),"No movement without a press");
+            float press=FocalSlider.Position(50)*span+8;
+            Check(grip.Press(1,50,press,span,false,true) && grip.Value==50,"Preserve thumb offset");
+            Check(!grip.Press(2,200,0,span,false,true) && grip.Owner==1,"Single owner");
+            Check(grip.Holds(1,true,true) && !grip.Holds(2,true,true),"Capture transfer");
+            Check(!grip.Holds(1,false,true) && !grip.Holds(1,true,false),"Cancel on disable or focus loss");
+            Check(!grip.Move(press,false) && grip.Value==50,"No jump on release");
+            Check(grip.Move(press+10,false) && grip.Value>50,"Drag right");
+            float normal=grip.Value;
+            Check(grip.Move(press,false) && grip.Value==50,"Exact return to anchor");
+            Check(grip.Move(press+10,true) && grip.Value>50 && grip.Value<normal,"Fine adjustment");
+            float fine=grip.Value;
+            Check(!grip.Move(press+10,false) && grip.Value==fine,"No jump at modifier change");
+            Check(grip.Move(press+11,false) && grip.Value>fine && grip.Value<normal,"Resume normal speed");
+            Check(grip.Move(-2*span,false) && grip.Value==8,"Drag past minimum");
+            Check(!grip.Move(-3*span,false) && grip.Value==8,"No redundant edit at minimum");
+            Check(grip.Move(3*span,false) && grip.Value==2000,"Drag past maximum");
+            grip=default;
+            Check(!grip.Move(0,false) && !grip.Holds(1,true,true),"Release clears capture");
+            Check(grip.Press(2,8,span*.5f,span,false,true) && grip.Value==FocalSlider.Millimetres(.5),"Click rail");
+        }
     }
 
     static void Dynamics()

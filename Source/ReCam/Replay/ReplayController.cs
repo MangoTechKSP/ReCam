@@ -8,6 +8,32 @@ using Object = UnityEngine.Object;
 
 namespace ReCam
 {
+    internal static class ReplayDisplay
+    {
+        internal static string Percent(double percent) =>
+            percent.ToString("F2", CultureInfo.InvariantCulture) + "%";
+
+        internal static string Encoding(ReplayExporter exporter) =>
+            L.Message(exporter.Status) + "  ·  CPU  " + Percent(exporter.ProgressPercent);
+
+        internal static ProcessStartInfo FolderRequest(string folder, RuntimePlatform platform)
+        {
+            string path = Path.GetFullPath(folder);
+            if (platform == RuntimePlatform.WindowsPlayer || platform == RuntimePlatform.WindowsEditor)
+                return new ProcessStartInfo(path) { UseShellExecute = true, Verb = "open" };
+            bool mac = platform == RuntimePlatform.OSXPlayer || platform == RuntimePlatform.OSXEditor;
+            // File URIs preserve spaces, quotes and non-ASCII paths as one argument.
+            return new ProcessStartInfo(mac ? "/usr/bin/open" : "xdg-open", new Uri(path).AbsoluteUri)
+                { UseShellExecute = false, CreateNoWindow = true };
+        }
+
+        internal static void OpenFolder(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            using (Process.Start(FolderRequest(folder, Application.platform))) { }
+        }
+    }
+
     /// <summary>Records the final game camera only. Never pauses or seeks KSP simulation time.</summary>
     public sealed class ReplayController : IDisposable
     {
@@ -236,7 +262,7 @@ namespace ReCam
             if (loading != null) { GUILayout.Label(L.T("正在读取录像索引…")); return; }
             if (exporter != null && exporter.Busy)
             {
-                GUILayout.Label(L.Message(exporter.Status) + "  " + Mathf.RoundToInt(exporter.Progress * 100) + "%");
+                GUILayout.Label(ReplayDisplay.Encoding(exporter));
                 if (GUILayout.Button(L.T("取消导出"))) exporter.Cancel();
                 return;
             }
@@ -247,14 +273,19 @@ namespace ReCam
             quality = Pick(L.T("画质"), quality, QualityUI);
             if (rate >= 3 || size == 2) GUILayout.Label(L.T("实际帧率受游戏帧率、显卡和磁盘限制"));
             flip = GUILayout.Toggle(flip, L.T("垂直翻转录制画面"));
-            if (SystemInfo.supportsAsyncGPUReadback)
-            {
-                if (GUILayout.Button(L.T("开始录制"))) { recording = true; note = null; }
-            }
-            else GUILayout.Label(L.T("显卡不支持异步读回，无法录制"));
+            if (!SystemInfo.supportsAsyncGPUReadback)
+                GUILayout.Label(L.T("此设备需同步读回，录制时可能降低帧率。"));
+            if (GUILayout.Button(L.T("开始录制"))) { recording = true; note = null; }
             GUI.enabled=enabled;
             GUILayout.Label(L.T("保存至 Screenshots/ReCam，单段上限 8 GB"));
+            GUILayout.BeginHorizontal();
             if (GUILayout.Button(L.T("读取磁盘中最近一段"))) loading = Task.Run(() => ReplayClip.Latest(root));
+            if (GUILayout.Button(L.T("打开文件夹")))
+            {
+                try { ReplayDisplay.OpenFolder(clip?.Folder ?? root); }
+                catch (Exception e) { Note(e.Message); }
+            }
+            GUILayout.EndHorizontal();
             if (!string.IsNullOrEmpty(note)) GUILayout.Label(noteValues.Length>0?L.Format(note,noteValues):L.Message(note));
             if (clip == null) return;
             GUILayout.Space(5);
@@ -266,6 +297,7 @@ namespace ReCam
             GUI.enabled=enabled;
             GUILayout.EndHorizontal();
             GUILayout.Label(L.T("仅回放画面，游戏仍在继续"));
+            speed = Pick(L.T("回放和导出速度 ×"), speed, SpeedUI);
             outputRate = Pick(L.T("导出帧率"), outputRate, OutputUI);
             flow = GUILayout.Toggle(flow, L.T("运动补偿插帧（较慢）"));
             upscale = GUILayout.Toggle(upscale, L.T("导出 4K 视频（3840 × 2160）"));
@@ -284,7 +316,8 @@ namespace ReCam
             {
                 if (exporter == null) exporter = new ReplayExporter();
                 string name = "ReCam-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + ".mp4";
-                exporter.Export(clip.Paths, clip.Seconds, Path.Combine(clip.Folder, name), OutputRates[outputRate], upscale, flow, clip.Fps);
+                exporter.ExportRecording(clip.Paths, clip.Seconds, Path.Combine(clip.Folder, name),
+                    OutputRates[outputRate], upscale, flow, clip.Fps, Speeds[speed]);
             }
             catch (Exception e) { Note("导出失败。 " + e.Message); }
         }

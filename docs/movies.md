@@ -2,6 +2,12 @@
 
 ReCam 把帧序列与时间索引编码为无声 MP4。可以在游戏内发起，也可以保存序列后关闭游戏，使用 Windows x64 上的 `ReCam.Export.exe`。保留原始照片和 `frames.tsv` 就能重新编码。更换机位需要保留飞行轨迹并在游戏中重新渲染。
 
+游戏内导出全程写在游戏根目录的 `Screenshots/ReCam` 下。轨迹重拍进入 `Flights/flight-…/Renders/take-…`，普通画面录像进入 `take-…`。编码器的临时文件也放在本次输出目录中，正常退出或取消后清理。单独使用命令行时可指定其他输出路径。
+
+要从轨迹制作 4K120 慢动作，在「重拍预览」选择 0.25×，点「离线渲染 → 4K 120 · Dolby Vision 8.1」，确认预估时长和磁盘容量，再点「导出 MP4 / HEVC」。也可手动选择原生渲染，取消「仅保存序列」，开启 HDR10，选择不超过 3840 × 2160 和 120 fps 的规格后勾选自动 RPU。滤镜页的 HDR 开关只控制画面后处理。游戏内预览不会切换系统显示模式。
+
+Windows、Linux 和 macOS 可使用 .NET 10 运行 `dotnet Video/ReCam.Export.dll <录像目录> --fps 120 --4k`。游戏内导出无须安装 .NET 10。Linux 和 macOS 使用系统原生可执行文件 `ffmpeg`、`ffprobe`、`dovi_tool` 和 `MP4Box`，可以放到 `GameData/ReCam/PluginData/Video`，或安装到 PATH 可访问的目录。需有执行权限。下文的 PowerShell 安装程序只适用于 Windows。
+
 ## 选择输出方式
 
 | 目标 | 建议 |

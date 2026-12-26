@@ -51,7 +51,7 @@ namespace ReCam
                 string name=EffectCatalog.Names[i];
                 var active=p.Get(name);
                 GUILayout.BeginHorizontal();
-                bool on=GUILayout.Toggle(active!=null,"",GUILayout.Width(24));
+                bool on=GUILayout.Toggle(active!=null,"",GUILayout.Width(36),GUILayout.Height(29));
                 if(on!=(active!=null))
                 {
                     if(on) { active=p.Ensure(name); effect=i; }

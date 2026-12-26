@@ -28,6 +28,7 @@ namespace ReCam
         float fps;
         bool options,advanced;
         GUISkin localSkin;
+        readonly PanelStyles panelStyles=new PanelStyles();
         Font unicode;
         string fontLocale;
 
@@ -41,6 +42,8 @@ namespace ReCam
         }
         void CloseUI()
         {
+            FocalSlider.Release();
+            panelStyles.Dispose();
             ReleaseGlass();
             top.Dispose();
             Unlock();
@@ -78,8 +81,8 @@ namespace ReCam
             if(visible && button) button.SetTrue(false);
         }
         void Open() { visible=true; }
-        void Close() { visible=false; Unlock(); SaveWhenIdle(); }
-        void Hide() { hidden=true; ResetTop(); Unlock(); }
+        void Close() { visible=false; FocalSlider.Release(); Unlock(); SaveWhenIdle(); }
+        void Hide() { hidden=true; FocalSlider.Release(); ResetTop(); Unlock(); }
         void Show() { hidden=false; }
         void Toggle()
         {
@@ -104,7 +107,8 @@ namespace ReCam
             if(hidden) { Unlock(); return; }
             Vector3 m=Input.mousePosition;
             var pointer=new Vector2(m.x,Screen.height-m.y);
-            bool over=UpdateTop(pointer);
+            if(!Application.isFocused || (!Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0))) FocalSlider.Release();
+            bool over=UpdateTop(pointer) || FocalSlider.Dragging;
             if(visible)
             {
                 fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.12f);
@@ -124,6 +128,7 @@ namespace ReCam
         void SaveWhenIdle() { if(state.Dirty && !director.Playing) state.Save(); }
         void ResetPage()
         {
+            FocalSlider.Release();
             scroll=Vector2.zero; editing=""; selecting=false; search="";
             effect=-1; showAA=false;
         }
@@ -179,12 +184,13 @@ namespace ReCam
                         fontLocale.StartsWith("ja")?"Yu Gothic UI":
                         fontLocale.StartsWith("zh")?(fontLocale=="zh-cn" || fontLocale.Contains("hans")?
                         "Microsoft YaHei UI":"Microsoft JhengHei UI"):"Segoe UI";
-                    unicode=Font.CreateDynamicFontFromOSFont(new[]{preferred,"Segoe UI","Microsoft YaHei UI","Microsoft JhengHei UI","Yu Gothic UI","Malgun Gothic","Arial"},14);
-                    if(unicode) localSkin.font=unicode;
-                    localSkin.button.wordWrap=true;
-                    localSkin.toggle.wordWrap=true;
-                    localSkin.label.wordWrap=true;
-                    localSkin.button.fontSize=13;
+                    string region=fontLocale.StartsWith("ko")?"KR":fontLocale.StartsWith("ja")?"JP":
+                        fontLocale=="zh-tw"?"TC":"SC";
+                    string apple=region=="KR"?"Apple SD Gothic Neo":region=="JP"?"Hiragino Sans":"PingFang "+region;
+                    unicode=Font.CreateDynamicFontFromOSFont(new[]{preferred,apple,"Noto Sans CJK "+region,
+                        "Noto Sans "+region,"Segoe UI","Microsoft YaHei UI","Microsoft JhengHei UI",
+                        "Yu Gothic UI","Malgun Gothic","Arial","DejaVu Sans"},14);
+                    panelStyles.Apply(localSkin,unicode);
                     topLabel=null;
                     title=null;
                 }
@@ -199,8 +205,8 @@ namespace ReCam
                     dim.normal.textColor=new Color(.78f,.84f,.89f);
                     caption=new GUIStyle(GUI.skin.label) { fontSize=14,wordWrap=true };
                 }
-                window.height=Mathf.Min(692,Screen.height-18);
-                window.width=Mathf.Min(L.Locale.StartsWith("zh")?460:544,Screen.width-12);
+                window.height=Mathf.Min(754,Screen.height-18);
+                window.width=Mathf.Min(L.Locale.StartsWith("zh")?510:578,Screen.width-12);
                 window.x=Mathf.Clamp(window.x,0,Screen.width-window.width);
                 window.y=Mathf.Clamp(window.y,0,Screen.height-window.height);
                 window=GUILayout.Window(GetInstanceID(),window,DrawWindow,"",GUILayout.Width(window.width),GUILayout.Height(window.height));
@@ -211,7 +217,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    0.2.3",title);
+            GUILayout.Label("  ReCam    /    0.2.4",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("A / 文",GUILayout.Width(66))) { options=!options; ResetPage(); }
@@ -222,12 +228,12 @@ namespace ReCam
             {
                 GUILayout.Label(L.T("离线渲染")+"    "+studio.Info,caption);
                 if(GUILayout.Button(L.T("取消导出"))) studio.CancelExport();
-                GUI.DragWindow(new Rect(0,0,window.width-55,45));
+                GUI.DragWindow(new Rect(0,0,window.width-120,40));
                 return;
             }
             GUILayout.BeginHorizontal();
-            bool filter=GUILayout.Toggle(state.Filter,L.T("滤镜"),GUI.skin.button);
-            bool lens=GUILayout.Toggle(state.Camera,L.T("仿真相机"),GUI.skin.button);
+            bool filter=GUILayout.Toggle(state.Filter,L.T("滤镜"));
+            bool lens=GUILayout.Toggle(state.Camera,L.T("仿真相机"));
             if(filter!=state.Filter || lens!=state.Camera)
             {
                 state.Camera=lens; state.Filter=filter; state.Mark();
@@ -237,7 +243,7 @@ namespace ReCam
                 GUILayout.Label(Replacing && !failed?L.T("ReCam 接管画面时暂停 TUFX 后处理"):L.T("TUFX 保持原样。开启上方开关后接管。"),dim);
             int chosen=GUILayout.Toolbar(options?-1:page,L.List(Tabs));
             if(chosen>=0 && (options || chosen!=page)) { options=false; page=chosen; ResetPage(); GUI.FocusControl(null); }
-            scroll=GUILayout.BeginScrollView(scroll);
+            scroll=GUILayout.BeginScrollView(scroll,false,true,GUIStyle.none,GUI.skin.verticalScrollbar);
             GUILayout.Space(5);
             if(options) InterfaceOptions();
             else if(page==0) Filters();
@@ -262,7 +268,7 @@ namespace ReCam
             if(GUILayout.Button(L.T("导出 TUFX 预设"))) state.Export();
             GUILayout.Label("Alt + F8",dim,GUILayout.Width(65));
             GUILayout.EndHorizontal();
-            GUI.DragWindow(new Rect(0,0,window.width-55,45));
+            GUI.DragWindow(new Rect(0,0,window.width-120,40));
         }
 
         void LensPanel()
@@ -278,11 +284,9 @@ namespace ReCam
             if(passive) GUILayout.Label(L.T("焦距 mm")+"    "+effectiveFocal.ToString("F1"),dim);
             bool before=GUI.changed; GUI.changed=false;
             bool enabledBefore=GUI.enabled;
-            GUI.enabled=!director.Playing && !passive;
-            c.FocalLength=Number(L.T("焦距 mm"),c.FocalLength,8,2000,true);
-            GUILayout.BeginHorizontal();
-            foreach(int f in Focals) if(GUILayout.Button(f.ToString())) { c.FocalLength=f; editing=""; GUI.changed=true; }
-            GUILayout.EndHorizontal();
+            GUI.enabled=enabledBefore && !director.Playing && !passive;
+            float mm=FocalControl(c.FocalLength);
+            if(mm!=c.FocalLength) ApplyFocal(mm);
             GUI.enabled=enabledBefore;
             FormatControls(c,ref c.FocalLength,primary?primary.aspect:1.7778f,passive,director.Playing);
             c.Lens=GUILayout.Toolbar(c.Lens,L.List(LensTypes));
@@ -402,23 +406,62 @@ namespace ReCam
             else GUILayout.Label(L.T("距离为 0 时自动对焦活动飞船。"),dim);
         }
 
+        void ApplyFocal(float mm)
+        {
+            state.Lens.FocalLength=mm;
+            if(!state.Camera && LensAllowed && !failed) { state.Camera=true; state.Mark(); }
+            state.Dirty=true; lastChange=Time.unscaledTime;
+        }
+
+        float FocalControl(float value)
+        {
+            var label=L.T("焦距 mm");
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label,title);
+            GUILayout.Label(L.T("拖动变焦，按住 Shift 精调。"),dim);
+            value=NumericField(label,value,8,2000);
+            GUILayout.EndHorizontal();
+            var area=GUILayoutUtility.GetRect(0,30,GUILayout.ExpandWidth(true));
+            float moved=FocalSlider.Draw(area,value);
+            if(moved!=value) editing="";
+            GUILayout.BeginHorizontal();
+            for(int i=0;i<Focals.Length;i++)
+            {
+                if(!GUILayout.Button(ZoomLabels[i])) continue;
+                moved=Focals[i]; editing=""; GUI.FocusControl(null); GUI.changed=true;
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4);
+            return moved;
+        }
+
         float Number(string label,float value,float low,float high,bool log=false,bool integer=false)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label,caption,GUILayout.Width(149));
+            GUILayout.Label(label,caption,GUILayout.Width(Mathf.Min(170,window.width*.335f)));
             float offset=low<=0?1-low:0;
             float v=Mathf.Clamp(value,low,high);
             float t=log?Mathf.InverseLerp(Mathf.Log(low+offset),Mathf.Log(high+offset),Mathf.Log(v+offset)):Mathf.InverseLerp(low,high,v);
-            float moved=GUILayout.HorizontalSlider(t,0,1);
+            var track=GUILayoutUtility.GetRect(0,28,GUILayout.ExpandWidth(true));
+            float trackHeight=GUI.skin.horizontalSlider.fixedHeight;
+            if(trackHeight>0) { track.y+=Mathf.Max(0,(track.height-trackHeight)*.5f); track.height=trackHeight; }
+            float moved=GUI.HorizontalSlider(track,t,0,1);
             if(!Mathf.Approximately(t,moved))
             {
                 value=log?Mathf.Exp(Mathf.Lerp(Mathf.Log(low+offset),Mathf.Log(high+offset),moved))-offset:Mathf.Lerp(low,high,moved);
                 editing=""; GUI.FocusControl(null);
             }
+            value=NumericField(label,value,low,high);
+            GUILayout.EndHorizontal();
+            return integer?Mathf.Round(value):value;
+        }
+
+        float NumericField(string label,float value,float low,float high)
+        {
             string display=value.ToString("0.####",CultureInfo.InvariantCulture);
             GUI.SetNextControlName(label);
             string old=editing==label?entry:display;
-            string text=GUILayout.TextField(old,12,GUILayout.Width(84));
+            string text=GUILayout.TextField(old,12,GUILayout.Width(92),GUILayout.Height(29));
             if(text!=old)
             {
                 editing=label; entry=text;
@@ -427,8 +470,7 @@ namespace ReCam
             }
             if(editing==label && (GUI.GetNameOfFocusedControl()!=label || Event.current.keyCode==KeyCode.Return))
             { editing=""; GUI.FocusControl(null); }
-            GUILayout.EndHorizontal();
-            return integer?Mathf.Round(value):value;
+            return value;
         }
     }
 }

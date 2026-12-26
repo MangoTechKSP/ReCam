@@ -12,6 +12,41 @@ namespace ReCam
         {
             internal Camera Camera;
             internal float Original, Written;
+            internal bool Local, ChangedProjection, AddedDepth;
+
+            internal void Prepare()
+            {
+                if (!Local || !Camera) return;
+                // A deactivated TAA layer can leave transparents on its last lens.
+                // A legitimate jitter moves the centre (m02/m12), not the scale.
+                if (!Camera.useJitteredProjectionMatrixForTransparentRendering)
+                {
+                    var opaque=Camera.projectionMatrix;
+                    var alpha=Camera.nonJitteredProjectionMatrix;
+                    if (!Mathf.Approximately(opaque.m00,alpha.m00) ||
+                        !Mathf.Approximately(opaque.m11,alpha.m11))
+                    {
+                        Camera.useJitteredProjectionMatrixForTransparentRendering=true;
+                        ChangedProjection=true;
+                    }
+                }
+                if (WaterfallSupport.Installed && (Camera.depthTextureMode & DepthTextureMode.Depth)==0)
+                {
+                    Camera.depthTextureMode|=DepthTextureMode.Depth;
+                    AddedDepth=true;
+                }
+            }
+
+            internal void Restore()
+            {
+                if (Camera)
+                {
+                    if (ChangedProjection && Camera.useJitteredProjectionMatrixForTransparentRendering)
+                        Camera.useJitteredProjectionMatrixForTransparentRendering=false;
+                    if (AddedDepth) Camera.depthTextureMode&=~DepthTextureMode.Depth;
+                }
+                ChangedProjection=AddedDepth=false;
+            }
         }
 
         private readonly List<View> views = new List<View>(4);
@@ -19,7 +54,12 @@ namespace ReCam
         private Camera primary;
         private float angle, refresh;
 
-        internal CameraStack() { Camera.onPreCull += BeforeCamera; }
+        internal CameraStack()
+        {
+            Camera.onPreCull += BeforeCamera;
+            Camera.onPreRender += PrepareCamera;
+            Camera.onPostRender += AfterCamera;
+        }
 
         internal void Set(Camera camera, float fov)
         {
@@ -65,13 +105,32 @@ namespace ReCam
         {
             for (int i = 0; i < views.Count; i++)
                 if (views[i].Camera == camera) return;
-            views.Add(new View { Camera = camera, Original = camera.fieldOfView, Written = camera.fieldOfView });
+            var name=camera.name;
+            views.Add(new View { Camera = camera, Original = camera.fieldOfView, Written = camera.fieldOfView,
+                Local = name=="Camera 00" || name=="Camera 01" });
         }
 
         private void BeforeCamera(Camera camera)
         {
             for (int i = 0; i < views.Count; i++)
-                if (views[i].Camera == camera) SetAngle(views[i]);
+                if (views[i].Camera == camera)
+                {
+                    SetAngle(views[i]);
+                    views[i].Prepare();
+                    break;
+                }
+        }
+
+        private void PrepareCamera(Camera camera)
+        {
+            for (int i=0;i<views.Count;i++)
+                if (views[i].Camera==camera) { views[i].Prepare(); break; }
+        }
+
+        private void AfterCamera(Camera camera)
+        {
+            for (int i=0;i<views.Count;i++)
+                if (views[i].Camera==camera) { views[i].Restore(); break; }
         }
 
         private void SetAngle(View view)
@@ -87,6 +146,7 @@ namespace ReCam
             for (int i = 0; i < views.Count; i++)
             {
                 View v = views[i];
+                v.Restore();
                 if (v.Camera != null && Mathf.Approximately(v.Camera.fieldOfView, v.Written))
                     v.Camera.fieldOfView = v.Original;
             }
@@ -96,6 +156,8 @@ namespace ReCam
         public void Dispose()
         {
             Camera.onPreCull -= BeforeCamera;
+            Camera.onPreRender -= PrepareCamera;
+            Camera.onPostRender -= AfterCamera;
             Release();
         }
     }

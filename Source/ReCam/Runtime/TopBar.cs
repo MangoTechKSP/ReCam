@@ -131,7 +131,7 @@ namespace ReCam
             if(!held && !Input.GetMouseButtonUp(0)) top.ReleasePress();
             bool free=!held && !Input.GetMouseButton(1) && !Input.GetMouseButton(2);
             bool trigger=top.Guide.Sample(pointer.x,pointer.y,free,Time.unscaledDeltaTime);
-            top.Motion.Tick(Time.unscaledTime,trigger,inBar || top.Pressed,state.TopDuration,state.TopBounce);
+            top.Motion.Tick(Time.unscaledTime,trigger,inBar || top.Pressed || (quickLens && FocalSlider.Dragging),state.TopDuration,state.TopBounce);
             if(Input.GetMouseButtonDown(0)) top.Press(pointer);
             if(!top.Motion.Open || (!inBar && Input.GetMouseButtonDown(0))) quickLens=false;
             topPointed=top.Pointed(pointer,quickLens);
@@ -261,7 +261,7 @@ namespace ReCam
         {
             Backing(box);
             float x=box.x+8,y=box.y+7,w=box.width-16;
-            bool next=GUI.Toggle(new Rect(x,y,w*.45f,32),state.Camera,L.T("仿真相机"),GUI.skin.button);
+            bool next=GUI.Toggle(new Rect(x,y,w*.45f,32),state.Camera,L.T("仿真相机"));
             if(next!=state.Camera) { state.Camera=next; state.Mark(); }
             GUI.Label(new Rect(x+w*.45f,y,w*.25f,32),
                 (studio.Viewing?studio.Edit.Sample(studio.Timecode).Mm:(state.Scene==Flight && ShotDirector.CameraBusy)?effectiveFocal:state.Lens.FocalLength).ToString("0.#")+" mm",topLabel);
@@ -272,6 +272,18 @@ namespace ReCam
             GUI.enabled=old && !director.Playing && !studio.Exposing && !studio.Encoding &&
                 (studio.Viewing || !(state.Scene==Flight && ShotDirector.CameraBusy));
             float cell=w/ZoomLabels.Length;
+            float lensMm=studio.Viewing?studio.Edit.Sample(studio.Timecode).Mm:state.Lens.FocalLength;
+            float dragged=FocalSlider.Draw(new Rect(x,y+110,w,30),lensMm);
+            if(dragged!=lensMm)
+            {
+                if(studio.Viewing)
+                {
+                    var key=studio.Edit.Sample(studio.Timecode);
+                    key.Mm=dragged; SetManual(studio.Edit,key);
+                }
+                else ApplyFocal(dragged);
+                editing="";
+            }
             for(int i=0;i<ZoomLabels.Length;i++)
             {
                 var bounds=new Rect(x+i*cell,y+76,cell-1,32);
@@ -282,7 +294,7 @@ namespace ReCam
                         var key=studio.Edit.Sample(studio.Timecode);
                         key.Mm=Focals[i]; SetManual(studio.Edit,key);
                     }
-                    else { state.Lens.FocalLength=Focals[i]; state.Mark(); }
+                    else ApplyFocal(Focals[i]);
                     editing="";
                 }
             }

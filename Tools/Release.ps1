@@ -8,6 +8,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
+if (!$PSBoundParameters.ContainsKey('Unity') -and (Test-Path "$root\build\multiplatform\Editor\Unity.exe")) {
+    $Unity="$root\build\multiplatform\Editor\Unity.exe"
+}
 if (Test-Path -LiteralPath 'D:\MangoTech-Backups\ReCam') { & "$PSScriptRoot\Backup.ps1" }
 $build=Join-Path $root 'build'
 $version=([xml](Get-Content -Raw "$root\Source\ReCam\ReCam.csproj")).Project.PropertyGroup.Version
@@ -52,6 +55,8 @@ if (Test-Path "$root\Tests\Weather\WeatherTests.csproj") {
     Invoke-ReCamTest 'Weather' 'WeatherTests' @($Ksp)
 }
 Build-ReCamTarget "$PSScriptRoot\Video\ReCam.Export.csproj"
+& dotnet build "$PSScriptRoot\Video\ReCam.Export.csproj" -c Release -p:Portable=true --nologo -v:q
+if ($LASTEXITCODE -ne 0) { throw 'Portable exporter build failed.' }
 Build-ReCamTarget "$root\Source\ReCam\ReCam.csproj"
 & "$PSScriptRoot\Render.ps1" -Unity $Unity -Ksp $Ksp
 $rows=@(Get-Content -LiteralPath "$build\profiles.tsv" | Where-Object { $_ -match '^p\t' })
@@ -59,8 +64,8 @@ foreach($mark in @("[ReCamTest] Profile frames $($rows.Count),",'[ReCamTest] Too
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern $mark -SimpleMatch -Quiet)) {throw "Missing GPU test: $mark"}
 }
 $sample=Get-Content -LiteralPath "$build\request-test.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-foreach ($mark in 'CameraApi projection 8-2000mm','Studio trim, keyed framing','Paused preview cache 600 requests','Studio shots share one trajectory','Offline gamma to linear EXR','Flight HUD SDR + HDR',
-    'ISO 25-12800 linear HDR gain, 20 exposures passed','Focus trim, depth-gated heat, shutter and vacuum passed','Manual focus with replay depth and air disabled passed',
+foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','CameraApi projection 8-2000mm','Studio trim, keyed framing','Paused preview cache 600 requests','Studio shots share one trajectory','Offline gamma to linear EXR','Flight HUD SDR + HDR',
+    'Full playback','Sync fallback PNG','Sync fallback linear EXR','ISO 25-12800 linear HDR gain, 20 exposures passed','Focus trim, depth-gated heat, shutter and vacuum passed','Manual focus with replay depth and air disabled passed',
     'Sensor gates at fixed 16 mm lens','Sensor GPU 8 formats, seed, alpha, HDR, sRGB and cooling passed','Sensor gate 144 projections',
     'UHD HDR focus batch ms/frame','TextureSource RGB domain readback','TUFX color modes','Spatial TUFX defaults',"Filter report $($rows.Count) frames,") {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] $mark" -SimpleMatch -Quiet)) {throw "Missing render check $mark"}
@@ -75,8 +80,19 @@ foreach ($dir in "$mod\Plugins","$mod\Shaders","$mod\Profiles",$standalone) {
 }
 Copy-Item -LiteralPath "$root\GameData\ReCam\Profiles\ReCam.cfg" -Destination "$mod\Profiles"
 Copy-Item -LiteralPath "$build\bin\Release\ReCam.dll" -Destination "$mod\Plugins"
-Copy-Item -LiteralPath "$build\shaders\recam-windows.bundle" -Destination "$mod\Shaders"
+foreach ($os in 'windows','linux','macos') {
+    $name="recam-$os.bundle"
+    if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] Built $name" -SimpleMatch -Quiet)) {
+        throw "Missing shader build for $os. Use -Unity with the matching Unity desktop build support installed."
+    }
+    Copy-Item -LiteralPath "$build\shaders\$name" -Destination "$mod\Shaders"
+}
 Copy-Item -LiteralPath "$PSScriptRoot\Video\bin\Release\net472\ReCam.Export.exe","$PSScriptRoot\Video\bin\Release\net472\ReCam.Export.exe.config","$PSScriptRoot\Video\Install-FFmpeg.ps1" -Destination $standalone
+foreach($ext in 'dll','deps.json','runtimeconfig.json') {
+    Copy-Item -LiteralPath "$PSScriptRoot\Video\bin\Release\net10.0\ReCam.Export.$ext" -Destination $standalone
+}
+& dotnet "$standalone\ReCam.Export.dll" --lang en --help
+if ($LASTEXITCODE -ne 0) { throw 'Portable exporter smoke check failed.' }
 Copy-Item -LiteralPath "$root\docs" -Destination $stage -Recurse
 Copy-Item -LiteralPath "$root\README.md","$root\README.en.md","$root\LICENSE" -Destination $stage
 Copy-Item -LiteralPath "$build\Optics.png","$build\Toolbar.png","$build\ToolbarHint.png" -Destination "$stage\docs"

@@ -15,21 +15,24 @@ namespace ReCam
         private readonly string executable;
         private Process process;
         private volatile bool busy, succeeded, canceled, disposed;
-        private volatile float progress;
+        private volatile int progress; // Hundredths of a percent. Reserve 100.00 for the published MP4.
         private volatile string status = "待导出", error = "", output = "";
 
         public bool Busy { get { return busy; } }
         public bool Succeeded { get { return succeeded; } }
-        public float Progress { get { return progress; } }
+        public float Progress { get { return progress / 10000f; } }
+        public double ProgressPercent { get { return progress / 100d; } }
         public string Status { get { return status; } }
         public string Error { get { return error; } }
         public string OutputFile { get { return output; } }
 
         public ReplayExporter(string ffmpegPath = null) { executable = ffmpegPath; }
 
+        public static string ToolName(string stem) => Path.DirectorySeparatorChar == '\\' ? stem + ".exe" : stem;
+
         public static string FindFFmpeg()
         {
-            string name = Path.DirectorySeparatorChar == '\\' ? "ffmpeg.exe" : "ffmpeg";
+            string name = ToolName("ffmpeg");
             string custom = Environment.GetEnvironmentVariable("RECAM_FFMPEG");
             if (!string.IsNullOrWhiteSpace(custom) && File.Exists(custom)) return Path.GetFullPath(custom);
             string plugin = Path.GetDirectoryName(typeof(ReplayExporter).Assembly.Location);
@@ -42,17 +45,8 @@ namespace ReCam
             };
             foreach (string path in candidates)
                 if (File.Exists(path)) return Path.GetFullPath(path);
-            foreach (string value in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
-            {
-                try
-                {
-                    string dir = value.Trim().Trim('"');
-                    if (!Path.IsPathRooted(dir)) continue;
-                    string path = Path.Combine(dir, name);
-                    if (File.Exists(path)) return Path.GetFullPath(path);
-                }
-                catch (ArgumentException) { } // Ignore malformed entries in an unrelated PATH.
-            }
+            string system = FindTool(null, "ffmpeg");
+            if (system != null) return system;
             // A checkout's local compiler/test output tree, never the current working directory.
             for (var dir = new DirectoryInfo(app); dir != null; dir = dir.Parent)
             {
@@ -60,6 +54,35 @@ namespace ReCam
                 if (File.Exists(file) && File.Exists(Path.Combine(dir.FullName, "Source", "ReCam", "ReCam.csproj")))
                     return file;
             }
+            return null;
+        }
+
+        internal static string FindTool(string bin, string stem)
+        {
+            string name = ToolName(stem);
+            if (!string.IsNullOrEmpty(bin))
+            {
+                string companion = Path.Combine(bin, name);
+                if (File.Exists(companion)) return Path.GetFullPath(companion);
+            }
+            foreach (string value in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+            {
+                try
+                {
+                    string dir = Path.DirectorySeparatorChar == '\\' ? value.Trim().Trim('"') : value;
+                    if (!Path.IsPathRooted(dir)) continue;
+                    string path = Path.Combine(dir, name);
+                    if (File.Exists(path)) return Path.GetFullPath(path);
+                }
+                catch (ArgumentException) { } // Ignore malformed entries in an unrelated PATH.
+            }
+            // GUI launchers on macOS and Linux may omit Homebrew, MacPorts and system tools from PATH.
+            if (Path.DirectorySeparatorChar == '/')
+                foreach (string dir in new[] { "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin", "/bin" })
+                {
+                    string path = Path.Combine(dir, name);
+                    if (File.Exists(path)) return path;
+                }
             return null;
         }
 
@@ -73,6 +96,21 @@ namespace ReCam
         public void Export(string[] paths, double[] seconds, string outputFile, int fps,
             bool upscale4K = false, bool opticalFlow = true, int captureFps = 0,
             int width = 0, int height = 0, bool hdr = false, string dolbyRpu = null)
+        {
+            Start(paths, seconds, outputFile, fps, upscale4K, opticalFlow, captureFps, width, height, hdr, dolbyRpu, 1);
+        }
+
+        // Flight re-renders already bake their playback rate into the source frames.
+        internal void ExportRecording(string[] paths, double[] seconds, string outputFile, int fps,
+            bool upscale4K, bool opticalFlow, int captureFps, double speed)
+        {
+            if (speed != .25 && speed != .5 && speed != 1 && speed != 2)
+                throw new ArgumentOutOfRangeException(nameof(speed));
+            Start(paths, seconds, outputFile, fps, upscale4K, opticalFlow, captureFps, 0, 0, false, null, speed);
+        }
+
+        private void Start(string[] paths, double[] seconds, string outputFile, int fps, bool upscale4K,
+            bool opticalFlow, int captureFps, int width, int height, bool hdr, string dolbyRpu, double speed)
         {
             lock (gate)
             {
@@ -89,7 +127,7 @@ namespace ReCam
                 try
                 {
                     var worker = new Thread(() => Encode(files, stamps, fps, upscale4K, opticalFlow, captureFps,
-                        width, height, hdr, dolbyRpu))
+                        width, height, hdr, dolbyRpu, speed))
                     {
                         Name = "ReCam Movie Export", IsBackground = true, Priority = ThreadPriority.BelowNormal
                     };
@@ -100,10 +138,9 @@ namespace ReCam
         }
 
         private void Encode(string[] files, double[] stamps, int fps, bool uhd, bool interpolate, int captureFps,
-            int width, int height, bool hdr, string dolbyRpu)
+            int width, int height, bool hdr, string dolbyRpu, double speed)
         {
-            string manifest = null, partial = null;
-            VisionJob vision = null;
+            string workspace = null;
             try
             {
                 if (width == 0 && height == 0)
@@ -119,12 +156,14 @@ namespace ReCam
                     throw new ArgumentException("请选择 .mp4 输出文件。");
                 output = Path.GetFullPath(output);
                 if (File.Exists(output)) throw new IOException("目标文件已存在，未覆盖。");
-                string dir = Path.GetDirectoryName(output);
+                // Keep everything on the destination volume, even when exporting from the standalone CLI.
+                string dir = Path.Combine(Path.GetDirectoryName(output), ".recam-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(dir);
-                string prefix = Path.Combine(dir, ".recam-" + Guid.NewGuid().ToString("N"));
-                manifest = prefix + ".ffconcat";
-                partial = prefix + ".mp4";
-                var timeline = MovieTimeline.Write(manifest, files, stamps, fps, captureFps, () => canceled);
+                workspace = dir;
+                string prefix = Path.Combine(dir, "render");
+                string manifest = prefix + ".ffconcat", partial = prefix + ".mp4";
+                VisionJob vision = null;
+                var timeline = MovieTimeline.Write(manifest, files, stamps, fps, captureFps, () => canceled, speed);
                 if (hdr != (timeline.Extension == ".exr"))
                     throw new ArgumentException("HDR10 只接受线性 EXR 序列，SDR 请使用 JPEG 或 PNG。");
                 if (!hdr && timeline.Extension != ".jpg" && timeline.Extension != ".jpeg" && timeline.Extension != ".png")
@@ -138,17 +177,18 @@ namespace ReCam
                     vision = new VisionJob(prefix, ffmpeg, dolbyRpu);
                     if (!vision.Auto) VerifyRpu(vision, timeline.FrameCount);
                 }
-                bool motion = !hdr && interpolate && timeline.SourceCount >= 2 && (!timeline.Uniform || fps > captureFps);
+                bool motion = !hdr && interpolate && timeline.SourceCount >= 2 &&
+                    (!timeline.Uniform || fps > captureFps * speed);
                 status = motion ? "运动补偿插帧并编码" : "编码视频";
                 string args = Arguments(manifest, partial, timeline, fps, width, height, motion, hdr, vision);
-                Run(Path.GetFullPath(ffmpeg), args, dir, timeline.FrameCount, vision == null ? .999f : .90f);
+                Run(Path.GetFullPath(ffmpeg), args, dir, timeline.FrameCount, vision == null ? 10000 : 9000);
                 if (vision != null) PublishVision(vision, partial, timeline.FrameCount, fps);
                 lock (gate)
                 {
                     if (canceled) throw new OperationCanceledException();
                     if (!File.Exists(partial) || new FileInfo(partial).Length == 0) throw new IOException("编码器未写出视频。");
                     File.Move(partial, output);
-                    progress = 1;
+                    progress = 10000;
                     succeeded = true;
                     status = timeline.Missing == 0 ? "导出完成" : "导出完成，补齐 " + timeline.Missing + " 个缺帧";
                 }
@@ -160,9 +200,7 @@ namespace ReCam
             }
             finally
             {
-                Cleanup(manifest);
-                Cleanup(partial);
-                if (vision != null) vision.Dispose();
+                CleanupWorkspace(workspace);
                 lock (gate) busy = false;
             }
         }
@@ -173,12 +211,27 @@ namespace ReCam
             status = "导出失败";
         }
 
-        private static void Cleanup(string path)
+        private static void CleanupWorkspace(string path)
         {
             if (path == null) return;
-            try { File.Delete(path); }
+            try
+            {
+                // Only the flat, unique directory created for this job. Never follow directory links.
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return;
+                foreach (string item in Directory.GetFiles(path)) File.Delete(item);
+                Directory.Delete(path);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+        }
+
+        // ProcessStartInfo.Arguments has no argument list on KSP's Mono. Quote paths as one
+        // argument, including literal backslashes and double quotes in POSIX file names.
+        private static string Quote(string path)
+        {
+            if (Path.DirectorySeparatorChar == '/' && Type.GetType("Mono.Runtime") != null)
+                path = path.Replace("\\", "\\\\");
+            return "\"" + path.Replace("\"", "\\\"") + "\"";
         }
 
         private static string Arguments(string manifest, string partial, MovieTimeline timeline, int fps,
@@ -186,8 +239,8 @@ namespace ReCam
         {
             int threads = Math.Min(8, Math.Max(1, Environment.ProcessorCount / 2));
             const string flags = "lanczos+accurate_rnd+full_chroma_int";
-            string input = timeline.Sequence == null ? "-f concat -safe 0 -threads 2 -i \"" + manifest + "\"" :
-                "-f image2 -framerate " + fps + " -start_number 0 -threads 2 -i \"" + timeline.Sequence + "\"";
+            string input = timeline.Sequence == null ? "-f concat -safe 0 -threads 2 -i " + Quote(Path.GetFileName(manifest)) :
+                "-f image2 -framerate " + fps + " -start_number 0 -threads 2 -i " + Quote(timeline.Sequence);
             // zscale accepts both HALF and FLOAT directly. An intermediate swscale
             // conversion from HALF to FLOAT can silently clamp super-white pixels.
             string filter = hdr ?
@@ -225,24 +278,36 @@ namespace ReCam
                 " -rc-lookahead 16 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709";
             int scale = fps * 1000;
             string mux = vision == null ? "-movflags +faststart -movie_timescale " + scale +
-                " -video_track_timescale " + scale + " -n \"" + partial + "\"" : "-f hevc -n \"" + vision.Base + "\"";
+                " -video_track_timescale " + scale + " -n " + Quote(Path.GetFileName(partial)) :
+                "-f hevc -n " + Quote(Path.GetFileName(vision.Base));
             return "-nostdin -hide_banner -loglevel error -xerror -nostats -progress pipe:1 -stats_period 0.3" +
                 " -protocol_whitelist file " + input + " -an -sn -dn " + graph +
                 " -frames:v " + timeline.FrameCount + " -r " + fps + " -fps_mode cfr " + codec + " -color_range tv " + mux;
         }
 
-        private string Run(string file, string args, string workingDirectory, int expected = 0, float share = 1)
+        internal static ProcessStartInfo ToolStartInfo(string file, string args, string workingDirectory)
+        {
+            var start = new ProcessStartInfo(file, args)
+            {
+                UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardErrorEncoding = Encoding.UTF8, StandardOutputEncoding = Encoding.UTF8
+            };
+            // Only the child process gets these settings. KSP and parallel exports keep their own paths.
+            start.EnvironmentVariables["TMPDIR"] = workingDirectory;
+            start.EnvironmentVariables["TMP"] = workingDirectory;
+            start.EnvironmentVariables["TEMP"] = workingDirectory;
+            start.EnvironmentVariables.Remove("FFREPORT");
+            return start;
+        }
+
+        private string Run(string file, string args, string workingDirectory, int expected = 0, int share = 0)
         {
             var tail = new StringBuilder();
             var reply = new StringBuilder();
             using (var child = new Process())
             {
-                child.StartInfo = new ProcessStartInfo(file, args)
-                {
-                    UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
-                    WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true,
-                    StandardErrorEncoding = Encoding.UTF8
-                };
+                child.StartInfo = ToolStartInfo(file, args, workingDirectory);
                 child.ErrorDataReceived += (sender, e) =>
                 {
                     if (string.IsNullOrWhiteSpace(e.Data)) return;
@@ -276,7 +341,7 @@ namespace ReCam
                         int n;
                         if (!int.TryParse(line.Substring(6), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) continue;
                         actual = n;
-                        progress = share * Math.Min(1f, Math.Max(0f, n / (float)expected));
+                        progress = Math.Max(progress, FrameProgress(n, expected, share));
                     }
                     child.WaitForExit();
                     if (canceled) throw new OperationCanceledException();
@@ -300,6 +365,12 @@ namespace ReCam
                     }
                 }
             }
+        }
+
+        internal static int FrameProgress(int frame, int total, int share)
+        {
+            long count = Math.Min(total, Math.Max(0, frame));
+            return Math.Min(9999, (int)((count * share + total / 2) / total));
         }
 
         private static void Stop(Process child)

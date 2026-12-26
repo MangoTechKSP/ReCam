@@ -61,11 +61,15 @@ namespace ReCam
         private readonly int fps, quality;
         private readonly bool flip, offline, hdr, png, linearInput;
         private readonly string folder, extension;
+        private RenderTexture readbackTarget;
+        private Texture2D staging;
         private int pending, sequence;
         private long bytes;
         private bool closed;
         internal int Width { get; }
         internal int Height { get; }
+        internal string Folder => folder;
+        internal bool Synchronous { get; }
         internal bool Closing { get; private set; }
         internal volatile int Written;
         internal volatile string Issue;
@@ -86,7 +90,8 @@ namespace ReCam
         }
 
         internal ReplayRecorder(string root, int width, int height, int limit, int fps, int quality, bool flip,
-            bool hdr = false, bool offline = false, bool linearInput = false, bool png = false)
+            bool hdr = false, bool offline = false, bool linearInput = false, bool png = false,
+            bool synchronous = false)
         {
             if (width < 2 || height < 2 || fps < 1 || fps > 240) throw new ArgumentOutOfRangeException();
             this.fps = fps;
@@ -96,6 +101,9 @@ namespace ReCam
             this.hdr = hdr;
             this.png = png && !hdr;
             this.linearInput = linearInput;
+            Synchronous = synchronous || !SystemInfo.supportsAsyncGPUReadback;
+            if (Synchronous && hdr && !SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf))
+                throw new NotSupportedException("HDR 需要浮点渲染目标");
             extension = hdr ? ".exr" : png ? ".png" : ".jpg";
             folder = Path.Combine(root, "take-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)
                 + "-" + Guid.NewGuid().ToString("N").Substring(0, 6));
@@ -109,12 +117,12 @@ namespace ReCam
             for (int i = 0; i < count; ++i)
             {
                 var slot = slots[i] = new Slot();
-                slot.Callback = request => OnRead(slot, request);
+                if (!Synchronous) slot.Callback = request => OnRead(slot, request);
             }
             new Thread(WriteFrames) { IsBackground = true, Name = "ReCam frame writer" }.Start();
         }
 
-        // Camera thread. No waiting, no synchronous fallback readback and no unbounded buffers.
+        // Rate limit before readback. Never wait for a writer or grow the queue.
         internal void Capture(RenderTexture frame, double now)
         {
             if (offline || Closing || Issue != null || !clock.Due(now, out double seconds)) return;
@@ -164,21 +172,38 @@ namespace ReCam
             {
                 if (hdr && slot.Half == null) slot.Half = new ushort[Width * Height * 4];
                 if (!hdr && slot.Pixels == null) slot.Pixels = new byte[Width * Height * 4];
-                if (slot.Buffer == null)
+                var target = Synchronous ? readbackTarget : slot.Buffer;
+                if (target == null)
                 {
-                    slot.Buffer = RenderTexture.GetTemporary(Width, Height, 0,
+                    target = RenderTexture.GetTemporary(Width, Height, 0,
                         hdr ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32,
                         hdr ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.sRGB);
-                    slot.Buffer.wrapMode = TextureWrapMode.Clamp;
-                    slot.Buffer.filterMode = FilterMode.Bilinear;
+                    if (Synchronous) readbackTarget = target;
+                    else slot.Buffer = target;
+                    target.wrapMode = TextureWrapMode.Clamp;
+                    target.filterMode = FilterMode.Bilinear;
                 }
                 if (hdr && !flip && frame.width == Width && frame.height == Height && frame.antiAliasing == 1 &&
-                    frame.graphicsFormat == slot.Buffer.graphicsFormat && (SystemInfo.copyTextureSupport & CopyTextureSupport.Basic) != 0)
-                    Graphics.CopyTexture(frame, 0, 0, slot.Buffer, 0, 0);
-                else if (flip) Graphics.Blit(frame, slot.Buffer, new Vector2(1, -1), new Vector2(0, 1));
-                else Graphics.Blit(frame, slot.Buffer);
+                    frame.graphicsFormat == target.graphicsFormat && (SystemInfo.copyTextureSupport & CopyTextureSupport.Basic) != 0)
+                    Graphics.CopyTexture(frame, 0, 0, target, 0, 0);
+                else if (flip) Graphics.Blit(frame, target, new Vector2(1, -1), new Vector2(0, 1));
+                else Graphics.Blit(frame, target);
                 slot.Seconds = seconds;
                 slot.Sequence = sequence++;
+                if (Synchronous)
+                {
+                    // Only devices without asynchronous readback need this stall. Reuse one
+                    // staging texture and copy CPU memory directly, without uploading it again.
+                    if (staging == null)
+                        staging = new Texture2D(Width, Height, hdr ? TextureFormat.RGBAHalf : TextureFormat.RGBA32, false, hdr)
+                            { hideFlags = HideFlags.HideAndDontSave };
+                    RenderTexture.active = target;
+                    staging.ReadPixels(new Rect(0, 0, Width, Height), 0, 0, false);
+                    if (hdr) staging.GetRawTextureData<ushort>().CopyTo(slot.Half);
+                    else staging.GetRawTextureData<byte>().CopyTo(slot.Pixels);
+                    if (!ready.TryAdd(slot)) throw new InvalidOperationException("写入队列异常，已停止录制");
+                    return Issue == null;
+                }
                 slot.Reading = true;
                 pending++;
                 var request = AsyncGPUReadback.Request(slot.Buffer, 0, hdr ? TextureFormat.RGBAHalf : TextureFormat.RGBA32, slot.Callback);
@@ -190,6 +215,7 @@ namespace ReCam
             }
             catch (Exception e)
             {
+                RenderTexture.active = active;
                 if (slot.Reading) { slot.Reading = false; pending--; }
                 Issue = "读取显卡失败，已停止录制。" + e.Message;
                 Stop();
@@ -244,6 +270,14 @@ namespace ReCam
             Closing = true;
             if (closed || pending != 0) return;
             closed = true;
+            if (readbackTarget != null) RenderTexture.ReleaseTemporary(readbackTarget);
+            readbackTarget = null;
+            if (staging != null)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(staging);
+                else UnityEngine.Object.DestroyImmediate(staging);
+                staging = null;
+            }
             foreach (Slot slot in slots)
             {
                 if (slot.Buffer != null) RenderTexture.ReleaseTemporary(slot.Buffer);
@@ -283,11 +317,13 @@ namespace ReCam
         private void WriteFrames()
         {
             StreamWriter index = null;
+            DriveInfo volume = null;
             try
             {
                 try
                 {
-                    if (!ReplayClip.HasSpace(folder, hdr)) throw new IOException("磁盘剩余空间不足 1 GB 安全余量");
+                    volume = ReplayClip.Storage(folder);
+                    if (!ReplayClip.HasSpace(volume, hdr)) throw new IOException("磁盘剩余空间不足 1 GB 安全余量");
                     Directory.CreateDirectory(folder);
                     index = new StreamWriter(new FileStream(Path.Combine(folder, ReplayClip.IndexName),
                         FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
@@ -300,7 +336,7 @@ namespace ReCam
                     try
                     {
                         if (index == null || (!offline && bytes >= ReplayClip.MaxBytes)) continue;
-                        if (!ReplayClip.HasSpace(folder, hdr))
+                        if (!ReplayClip.HasSpace(volume, hdr))
                             throw new IOException("可用磁盘空间不足，已停止录制");
                         byte[] encoded = Encode(slot);
                         int size = encoded.Length;

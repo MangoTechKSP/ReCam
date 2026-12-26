@@ -68,19 +68,32 @@ namespace ReCam
             {
                 RenderTexture.active=scene;
                 GL.Clear(true,true,Color.black);
-                for(int i=0;i<sources.Count;i++)
+                try
                 {
-                    Camera c=sources[i];
-                    if(!c || !c.isActiveAndEnabled) throw new InvalidOperationException("飞船或相机还在加载。");
-                    bool stars=c.name=="GalaxyCamera", scaled=c.name=="Camera ScaledSpace";
-                    Vector3 position=stars ? c.transform.position : scaled ? (Vector3)ScaledSpace.LocalToScaledSpace(eye) : eye;
-                    var space=ScaledCamera.Instance;
-                    Quaternion orientation=(scaled || stars) && space && space.transform.parent ?
-                        space.transform.parent.rotation*rotation : rotation;
-                    StudioCamera.Configure(camera,c,scene,position,orientation,key.Mm,half,gate);
-                    if(!stars && !scaled) CameraApi.Publish(owner,camera,key.Mm,true,false,gate);
-                    camera.Render();
+                    track.BeginRender();
+                    for(int i=0;i<sources.Count;i++)
+                    {
+                        Camera c=sources[i];
+                        if(!c || !c.isActiveAndEnabled) throw new InvalidOperationException("飞船或相机还在加载。");
+                        bool stars=c.name=="GalaxyCamera", scaled=c.name=="Camera ScaledSpace";
+                        bool local=!stars && !scaled;
+                        Vector3 position=stars ? c.transform.position : scaled ? (Vector3)ScaledSpace.LocalToScaledSpace(eye) : eye;
+                        var space=ScaledCamera.Instance;
+                        Quaternion orientation=(scaled || stars) && space && space.transform.parent ?
+                            space.transform.parent.rotation*rotation : rotation;
+                        StudioCamera.Configure(camera,c,scene,position,orientation,key.Mm,half,gate,local && WaterfallSupport.Installed);
+                        Camera next=local && i+1<sources.Count ? sources[i+1] : null;
+                        if(next)
+                        {
+                            string name=next.name;
+                            if(name!="Camera 00" && name!="Camera 01") next=null;
+                        }
+                        track.Present(local ? camera : null,next);
+                        if(local) CameraApi.Publish(owner,camera,key.Mm,true,false,gate);
+                        camera.Render();
+                    }
                 }
+                finally { track.EndRender(); }
                 Output=scene;
                 if(state.Camera || key.Dof)
                 {

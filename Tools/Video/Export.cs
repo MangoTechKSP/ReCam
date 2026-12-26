@@ -10,9 +10,14 @@ namespace ReCam
     internal static class ExportCommand
     {
         private const string Syntax =
-            "ReCam.Export.exe <take-folder> [--fps 1..240] [--4k | --size 1920x1080] [--no-interpolate] " +
+#if NET10_0_OR_GREATER
+            "dotnet ReCam.Export.dll " +
+#else
+            "ReCam.Export.exe " +
+#endif
+            "<take-folder> [--fps 1..240] [--4k | --size 1920x1080] [--no-interpolate] " +
             "[--hdr] [--dolby-rpu auto|file.bin] " +
-            "[--output file.mp4] [--ffmpeg path-to-ffmpeg.exe] [--lang code]";
+            "[--output file.mp4] [--ffmpeg path-to-ffmpeg] [--lang code]";
         private static string Help => L.T("将 ReCam 帧序列导出为 MP4。") + Environment.NewLine + Syntax +
             Environment.NewLine + L.T("语言选项") + "    --lang " +
             "auto|zh-cn|en|zh-tw|ja|ru|de|es|fr|it|pt|ko|pl    /    RECAM_LANG";
@@ -129,7 +134,7 @@ namespace ReCam
                 hdr |= clip.IsHdr;
                 // Prefer the companion encoder only in this standalone tool. The in-game
                 // plugin keeps its own discovery order. An explicit --ffmpeg always wins.
-                string companion = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ffmpeg.exe");
+                string companion = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ReplayExporter.ToolName("ffmpeg"));
                 if (string.IsNullOrWhiteSpace(ffmpeg) && File.Exists(companion)) ffmpeg = companion;
                 if (output == null)
                     output = Path.Combine(clip.Folder, "ReCam-" +
@@ -145,16 +150,16 @@ namespace ReCam
                     try
                     {
                         job.Export(clip.Paths, clip.Seconds, output, fps, uhd, interpolate, clip.Fps, width, height, hdr, rpu);
-                        int last = -1;
+                        double last = -1;
                         while (job.Busy)
                         {
-                            int current = (int)(job.Progress * 100);
-                            if (last != current) { Console.Write("\r{0,3}% ", current); last = current; }
+                            double current = job.ProgressPercent;
+                            if (last != current) { Console.Write("\r{0,6}% ", current.ToString("F2",CultureInfo.InvariantCulture)); last = current; }
                             Thread.Sleep(100);
                         }
                         if (job.Succeeded)
                         {
-                            Console.WriteLine("\r100% {0}  {1}", L.Message(job.Status), job.OutputFile);
+                            Console.WriteLine("\r100.00% {0}  {1}", L.Message(job.Status), job.OutputFile);
                             return 0;
                         }
                         Console.Error.WriteLine("\n" + L.Message(job.Status) + " " + L.Message(job.Error));

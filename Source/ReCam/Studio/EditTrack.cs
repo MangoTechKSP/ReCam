@@ -80,6 +80,7 @@ namespace ReCam
         internal int Count => keys.Count;
         internal Framing this[int i] => keys[i];
         internal double Start, End;
+        internal float Speed=1;
         internal Framing Manual=Framing.Default;
         internal bool Follow;
         internal EditTrack(double length) { End=length; }
@@ -132,7 +133,8 @@ namespace ReCam
             string temp=path+".tmp";
             using(var w=new StreamWriter(temp,false,new UTF8Encoding(false)))
             {
-                w.WriteLine(FormattableString.Invariant($"ReCam1,{Start:R},{End:R},{(Follow?1:0)}"));
+                w.WriteLine(Speed==1 ? FormattableString.Invariant($"ReCam1,{Start:R},{End:R},{(Follow?1:0)}") :
+                    FormattableString.Invariant($"ReCam2,{Start:R},{End:R},{(Follow?1:0)},{Speed:R}"));
                 w.WriteLine(Manual.Serialize());
                 foreach(var key in keys) w.WriteLine(key.Serialize());
             }
@@ -145,10 +147,16 @@ namespace ReCam
             using(var r=new StreamReader(path))
             {
                 var fields=(r.ReadLine()??"").Split(',');
-                if(fields.Length!=4 || fields[0]!="ReCam1") throw new InvalidDataException("Unknown camera format");
+                bool timed=fields.Length==5 && fields[0]=="ReCam2";
+                if(!timed && (fields.Length!=4 || fields[0]!="ReCam1")) throw new InvalidDataException("Unknown camera format");
                 var edit=new EditTrack(length) { Start=double.Parse(fields[1],CultureInfo.InvariantCulture),
                     End=double.Parse(fields[2],CultureInfo.InvariantCulture), Follow=fields[3]=="1" };
                 if(!(edit.Start>=0 && edit.Start<edit.End && edit.End<=length)) throw new InvalidDataException("Invalid IN/OUT");
+                if(timed)
+                {
+                    edit.Speed=float.Parse(fields[4],CultureInfo.InvariantCulture);
+                    if(!(edit.Speed>=.05f && edit.Speed<=5)) throw new InvalidDataException("Invalid speed");
+                }
                 edit.Manual=Framing.Read(r.ReadLine()??"",length);
                 string line;
                 while((line=r.ReadLine())!=null)
@@ -163,14 +171,47 @@ namespace ReCam
 
     internal readonly struct FramePlan
     {
-        internal readonly double Start;
+        internal readonly double Start,Step;
         internal readonly int Rate,Count;
-        internal FramePlan(double start,double end,int rate)
+        internal FramePlan(double start,double end,int rate,float speed=1)
         {
-            if(rate<1 || rate>240 || !(end>start && start>=0)) throw new ArgumentOutOfRangeException();
+            if(rate<1 || rate>240 || !(end>start && start>=0) || !(speed>=.05f && speed<=5))
+                throw new ArgumentOutOfRangeException();
             Start=start; Rate=rate;
-            Count=Math.Max(1,checked((int)Math.Ceiling((end-start)*rate-1e-7)));
+            // Separate flight time from output time. Round-trip UI decimals such
+            // as 0.7 before counting frames to avoid an extra endpoint sample.
+            Step=(double)(decimal)speed/rate;
+            Count=Math.Max(1,checked((int)Math.Ceiling((end-start)/Step-1e-7)));
         }
-        internal double At(int i) => i>=0 && i<Count ? Start+i/(double)Rate : throw new ArgumentOutOfRangeException();
+        internal double At(int i) => i>=0 && i<Count ? Start+i*Step : throw new ArgumentOutOfRangeException();
+    }
+
+    internal struct PlaybackClock
+    {
+        double elapsed,origin;
+        int index;
+        double previousStep;
+        internal void Reset() { this=default; }
+
+        // At most one new pose per display update. Under load playback slows
+        // down instead of losing frames. Never accumulate catch-up work.
+        internal double Next(double current,double delta,FramePlan plan)
+        {
+            if(previousStep!=plan.Step || current!=origin+index*plan.Step)
+            {
+                origin=current; previousStep=plan.Step;
+                elapsed=0; index=0;
+            }
+            elapsed+=Math.Min(1,Math.Max(0,delta)*plan.Rate);
+            if(elapsed+1e-8<1) return current;
+            elapsed=Math.Max(0,elapsed-1);
+            return origin+(++index)*plan.Step;
+        }
+
+        internal static int Size(int dimension,int width,int height,bool full)
+        {
+            if(full) return dimension;
+            return Math.Max(2,(int)Math.Round(dimension*Math.Min(1,Math.Min(1280.0/width,720.0/height))));
+        }
     }
 }

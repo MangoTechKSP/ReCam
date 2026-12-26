@@ -23,6 +23,10 @@ namespace ReCam
 
         internal static MovieTimeline Write(string manifest, string[] paths, double[] times, int fps, int captureFps,
             Func<bool> canceled)
+            => Write(manifest, paths, times, fps, captureFps, canceled, 1);
+
+        internal static MovieTimeline Write(string manifest, string[] paths, double[] times, int fps, int captureFps,
+            Func<bool> canceled, double speed)
         {
             if (paths == null || times == null || paths.Length == 0 || paths.Length != times.Length)
                 throw new ArgumentException("缺少录制帧，或帧与时间戳数量不同。");
@@ -57,7 +61,7 @@ namespace ReCam
                 if (directory != file.DirectoryName || file.Name != i.ToString("D7", CultureInfo.InvariantCulture) + extension)
                     numbered = false;
                 if (uniform && Math.Abs(times[i] - times[0] - (double)i / captureFps) > 0.000001) uniform = false;
-                long tick = checked((long)Math.Round((times[i] - times[0]) * Clock));
+                long tick = checked((long)Math.Round((times[i] - times[0]) * Clock / speed));
                 var item = new Frame { File = path, Time = tick };
                 // Two captures within the same microsecond share one presentation time.
                 if (frames.Count > 0 && frames[frames.Count - 1].Time == tick) frames[frames.Count - 1] = item;
@@ -68,7 +72,10 @@ namespace ReCam
             int middle = intervals.Length / 2;
             double tail = captureFps > 0 ? 1.0 / captureFps : intervals.Length == 0 ? 1.0 / fps :
                 (intervals[middle] + intervals[(intervals.Length - 1) / 2]) * .5;
-            double seconds = times[times.Length - 1] - times[0] + tail;
+            // Scale the last sample and missing-frame holds as well as the timestamp differences.
+            double seconds = (times[times.Length - 1] - times[0] + tail) / speed;
+            if (speed != 1 && uniform && paths.Length == frames.Count)
+                seconds = paths.Length / (captureFps * speed);
             var result = new MovieTimeline
             {
                 FrameCount = checked((int)Math.Max(1, Math.Round(seconds * fps, MidpointRounding.AwayFromZero))),
@@ -77,12 +84,12 @@ namespace ReCam
             };
             // The offline renderer writes every frame in order. Avoid the concat
             // demuxer reopening a decoder for each picture on this common path.
-            if (result.Uniform && numbered && fps == captureFps && directory.IndexOf('%') < 0)
+            if (result.Uniform && numbered && fps == captureFps * speed && directory.IndexOf('%') < 0)
             {
                 result.Sequence = Path.Combine(directory, "%07d" + extension);
                 return result;
             }
-            long typical = Math.Max(1, checked((long)Math.Round(tail * Clock)));
+            long typical = Math.Max(1, checked((long)Math.Round(tail * Clock / speed)));
             long end = Math.Max(frames[frames.Count - 1].Time + 1, (long)Math.Ceiling(result.FrameCount * (double)Clock / fps));
             using (var writer = new StreamWriter(manifest, false, new UTF8Encoding(false)))
             {
@@ -96,7 +103,7 @@ namespace ReCam
                     long span = next - frames[i].Time;
                     // Keep the previous image through a long capture stall instead of
                     // inventing a slow pan over the whole gap.
-                    if (i + 1 < frames.Count && span > Math.Max(Clock / 4, 3 * typical))
+                    if (i + 1 < frames.Count && span > Math.Max(Clock / (4 * speed), 3 * typical))
                     {
                         Packet(writer, frames[i].File, span - typical);
                         span = typical;
@@ -113,7 +120,8 @@ namespace ReCam
 
         private static void Packet(StreamWriter writer, string path, long microseconds)
         {
-            string escaped = path.Replace('\\', '/').Replace("'", "'\\''");
+            // A backslash is a legal filename character on POSIX, including inside a quoted concat entry.
+            string escaped = (Path.DirectorySeparatorChar == '\\' ? path.Replace('\\', '/') : path).Replace("'", "'\\''");
             writer.WriteLine("file 'file:" + escaped + "'");
             writer.WriteLine("option framerate 1000000");
             writer.WriteLine("duration " + (microseconds / (double)Clock).ToString("F6", CultureInfo.InvariantCulture));

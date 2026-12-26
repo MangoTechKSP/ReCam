@@ -144,6 +144,11 @@ namespace ReCam.EditorTools
             Check(edit[1].Dof && edit[1].Focus==30 && edit[1].Trim==90 &&
                 !Framing.Read("0,0,0,45,10,150,35,0,0,0,0,0,0",12).Dof,"focus key persistence and legacy CSV");
             Check(edit.Start==1 && edit.End==11 && edit.Follow && edit[1].Cut && edit[1].East==13,"save & reload");
+            Check(edit.Speed==1,"legacy camera edit speed");
+            edit.Speed=.25f;
+            edit.Save(path);
+            edit=EditTrack.Load(path,12);
+            Check(edit.Speed==.25f && edit[1].Cut,"slow motion persistence");
             edit.Import("0,0,0,100,50\n4,180,35,200,75\n8,360,0,75,100");
             Check(edit.Count==3 && edit[1].Time==6 && edit.Sample(11).Yaw==360,"director import");
             edit.Delete(1);
@@ -152,6 +157,23 @@ namespace ReCam.EditorTools
             Check(plan.Count==240 && Math.Abs(plan.At(239)-(9.7-1d/120))<1e-8,"trim");
             for(int i=1;i<plan.Count;i++) Check(plan.At(i)>plan.At(i-1),"frame order");
             Debug.Log("[ReCamTest] Studio trim, keyed framing, cuts, persistence, director import and 120 fps plan passed");
+            var slow=new FramePlan(7.7,8.7,120,.25f);
+            Check(slow.Count==480 && Math.Abs(slow.At(479)-(8.7-1d/480))<1e-9,"slow motion cadence");
+            Check(new FramePlan(0,7,120,.7f).Count==1200 && new FramePlan(0,7,240,5).Count==336,
+                "fractional and accelerated speed");
+            Check(PlaybackClock.Size(3840,3840,2160,true)==3840 && PlaybackClock.Size(2160,3840,2160,true)==2160 &&
+                PlaybackClock.Size(3840,3840,2160,false)==1280,"UHD and proxy widths");
+            var clock=new PlaybackClock();
+            double time=slow.Start;
+            for(int i=1;i<slow.Count;i++)
+            {
+                time=clock.Next(time,1d/24,slow);
+                Check(Math.Abs(time-slow.At(i))<1e-9,"frame skipped under load");
+            }
+            clock.Reset();
+            time=clock.Next(slow.Start,1d/240,slow);
+            Check(time==slow.Start && clock.Next(time,1d/240,slow)==slow.At(1),"fast display pacing");
+            Debug.Log("[ReCamTest] Full playback: 4K120, 1s at 0.25x gives 480 poses, no skips at 24 Hz");
             var stamp=new PreviewStamp { Width=1280, Height=720, Time=1.2, Pose=mid, Ship=true };
             PreviewStamp previous=default;
             int draws=0;

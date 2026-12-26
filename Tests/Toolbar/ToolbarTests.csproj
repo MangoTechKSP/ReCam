@@ -3,8 +3,11 @@
     <TargetFramework>net472</TargetFramework>
     <LangVersion>7.3</LangVersion>
     <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);RECAM_TOOLBAR_TESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Editor/**/*.cs" />
     <Compile Include="../../Source/ReCam/Toolbar/ToolbarMotion.cs" />
+    <Compile Include="../../Source/ReCam/Toolbar/FocalSlider.cs" />
   </ItemGroup>
 </Project>

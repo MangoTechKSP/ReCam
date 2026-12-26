@@ -7,6 +7,7 @@
     <Managed>$(KspRoot)\KSP_x64_Data\Managed</Managed>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Editor/**/*.cs"/>
     <Compile Include="../../Source/ReCam/FlightReplay/*.cs"/>
     <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false"/>
     <Reference Include="$(Managed)\Assembly-CSharp-firstpass.dll" Private="false"/>

@@ -1,14 +1,14 @@
-# ReCam 0.2.3
+# ReCam 0.2.4
 
 [简体中文](README.md) · [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
-ReCam adds photographic controls, TUFX profile support and editable flight replays to **Kerbal Space Program 1.12.5** on Windows x64 with Direct3D 11. Record a launch once, then move the camera, change lenses and cut between shots after landing.
+ReCam adds photographic controls, TUFX profiles and editable flight replays to **Kerbal Space Program 1.12.5**. The release includes Windows, Linux and macOS shader bundles. The standalone Unity tests ran on Windows x64 with Direct3D 11. Native Linux and macOS testing is pending.
 
 ![Two camera angles at the same instant in a standalone Unity test scene](docs/StudioViews.png)
 
 ## Install
 
-Copy the release ZIP’s `GameData/ReCam` folder into KSP’s `GameData`. Preserve `ReCam/PluginData` on updates. No other mods are required. Recording frames requires asynchronous GPU readback.
+Copy the release ZIP’s `GameData/ReCam` folder into KSP’s `GameData`. Preserve `ReCam/PluginData` on updates. No other mods are required. Frame compression, interpolation and video encoding use the CPU. Devices without asynchronous GPU readback can use the slower synchronous fallback.
 
 At the Space Center or in flight, click the blue aperture in KSP’s app launcher or press **Alt + F8**. Use **A / 文** to follow KSP’s language or select one of 12 languages, including Korean and Polish.
 
@@ -25,9 +25,12 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 
 1. Before launch, choose **Replay → Reshoot flight → Record flight path**. After the maneuver, click **Stop and save**. **Video capture** saves only the original view, and flight continues during video playback.
 2. **Preview reshoot** requests a game pause. Scrub the timeline, right-drag to orbit and scroll to change distance. Left Shift + scroll changes focal length. Set keyframes with **Add or update**, then enable **Follow keyframes**.
-3. Set IN and OUT. **Offline render** defaults to 1080p upscaled to 4K at 120 fps. Choose **Full resolution** for native 4K. Output frame rate is independent of live performance.
+3. Drag the 8–2000 mm slider in Lens, the quick camera menu or the reshoot panel. Hold Shift for fine adjustment. Changing the live focal length enables the simulation when the camera is available.
+4. Set IN, OUT and **Playback and export speed**. Under **Offline render**, choose **4K 120 · Full resolution** or the experimental **4K 120 · Dolby Vision 8.1** preset. Both enable **Full-quality playback**. Each frame is drawn at the target resolution, with slower playback under load to avoid skipping poses. A one-second shot at 0.25× gives a four-second, 480-frame video. For lower power use, disable full-quality playback and use the 720p preview.
 
 Keep the files under `Screenshots/ReCam` for future edits. Silent MP4 export needs FFmpeg. [HDR10 and experimental Dolby Vision 8.1](docs/movies.md) are off by default. The latter requires ffprobe, dovi_tool and MP4Box.
+
+Reshoots save to `Screenshots/ReCam/Flights/flight-…/Renders/take-…/ReCam.mp4` under the game root. On Linux and macOS put executable tools on PATH or in `GameData/ReCam/PluginData/Video`. The optional standalone exporter runs with `dotnet Video/ReCam.Export.dll <take-folder>` using .NET 10. In-game export does not require .NET 10.
 
 ## Compatibility and limits
 

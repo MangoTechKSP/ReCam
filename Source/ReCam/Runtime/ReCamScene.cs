@@ -89,6 +89,7 @@ namespace ReCam
             {
                 string name=assembly.GetName().Name;
                 if (name=="ReAtmo") reAtmo=true;
+                if (name=="Waterfall") WaterfallSupport.Installed=true;
                 if (name=="TUFX") tufxType=assembly.GetType("UnityEngine.Rendering.PostProcessing.PostProcessLayer");
             }
             state=new Library(tufxType!=null);
@@ -311,6 +312,7 @@ namespace ReCam
         void OnDisable()
         {
             if (!running) return;
+            FocalSlider.Release();
             Camera.onPreRender-=PublishView;
             studio.Stop(); CameraApi.Clear(this,true);
             director.Stop(); replay.Stop(); Detach(); ResetTop(); Unlock();

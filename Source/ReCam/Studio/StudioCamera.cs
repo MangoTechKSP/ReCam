@@ -37,7 +37,7 @@ namespace ReCam
         }
 
         internal static void Configure(Camera copy,Camera source,RenderTexture target,Vector3 eye,
-            Quaternion rot,float focal,bool hdr,float sensorWidthMm=CameraApi.FullFrameWidth)
+            Quaternion rot,float focal,bool hdr,float sensorWidthMm=CameraApi.FullFrameWidth,bool sceneDepth=false)
         {
             copy.CopyFrom(source);
             copy.enabled=false;
@@ -50,11 +50,16 @@ namespace ReCam
             copy.orthographic=false;
             copy.fieldOfView=CameraSettings.VerticalFov(focal,copy.aspect,sensorWidthMm);
             copy.ResetProjectionMatrix();
+            // CopyFrom also inherits the live camera's TAA history projection.
+            // Replays have no jitter, so transparent and opaque draws share one lens.
+            copy.nonJitteredProjectionMatrix=copy.projectionMatrix;
+            copy.useJitteredProjectionMatrixForTransparentRendering=true;
             copy.ResetCullingMatrix();
             copy.allowHDR=hdr;
             copy.allowMSAA=false;
             copy.stereoTargetEye=StereoTargetEyeMask.None;
-            copy.depthTextureMode=DepthTextureMode.None;
+            // Volumetric plumes on other vessels sample this camera's opaque depth.
+            copy.depthTextureMode=sceneDepth ? DepthTextureMode.Depth : DepthTextureMode.None;
         }
     }
 }

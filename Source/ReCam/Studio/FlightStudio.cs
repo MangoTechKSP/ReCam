@@ -23,13 +23,20 @@ namespace ReCam
         internal double Timecode;
         internal bool Play,Ship=true,Route,Hud,Half=true,Flow,Hdr,Dolby,FramesOnly,Flip;
         internal int Width=3840,Height=2160,Fps=120,Batch=1,Quality=1;
-        internal float Speed=1,FlyRange=3000;
+        internal float FlyRange=3000;
+        internal bool FullPlayback;
+        PlaybackClock playback;
+        internal FramePlan PlaybackPlan => new FramePlan(Edit.Start,Edit.End,Fps,Edit.Speed);
+        internal FramePlan ExportPlan => new FramePlan(Edit.Start,Edit.End,SourceFps,Edit.Speed);
+        internal int PreviewWidth => PlaybackClock.Size(Width,Width,Height,FullPlayback);
+        internal int PreviewHeight => PlaybackClock.Size(Height,Width,Height,FullPlayback);
         internal int SourceFps => Flow && !Hdr && !FramesOnly && Fps%2==0 ? Fps/2 : Fps;
         internal int SourceWidth => Half ? Width/2 & ~1 : Width;
         internal int SourceHeight => Half ? Height/2 & ~1 : Height;
         internal string[] Folders=new string[0],Labels=new string[0];
-        internal string Info => Exposing ? writer.Written+" / "+plan.Count+"    "+(writer.Bytes>>20)+" MiB" :
-            Encoding ? L.Message(encoder.Status)+"  "+Mathf.RoundToInt(encoder.Progress*100)+"%" :
+        internal string Info => Exposing ? writer.Written+" / "+plan.Count+"    "+
+            ReplayDisplay.Percent(writer.Written*100d/plan.Count)+"    "+(writer.Bytes>>20)+" MiB" :
+            Encoding ? ReplayDisplay.Encoding(encoder) :
             arguments==null ? L.Message(message) : L.Format(message,arguments);
 
         // Standalone replay code keeps its diagnostics and has no dependency on the UI.
@@ -90,13 +97,7 @@ namespace ReCam
             File.WriteAllText(Path.Combine(Track.Folder,"title.txt"),Title.Trim());
             Refresh();
         }
-        internal void OpenFolder()
-        {
-            string dir=LastFolder ?? Track?.Folder ?? Root;
-            Directory.CreateDirectory(dir);
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","\""+dir+"\"")
-                { UseShellExecute=false });
-        }
+        internal void OpenFolder() => ReplayDisplay.OpenFolder(writer?.Folder ?? LastFolder ?? Track?.Folder ?? Root);
         internal void Record()
         {
             if(Busy) return;
@@ -160,19 +161,21 @@ namespace ReCam
         }
         internal void Seek(double time)
         {
+            playback.Reset();
             Play=false;
             Timecode=Math.Max(0,Math.Min(Track.Duration,time));
         }
         internal void TogglePlay()
         {
-            if(!Play && (Timecode>=Edit.End || Timecode<Edit.Start)) Timecode=Edit.Start;
+            playback.Reset();
+            if(!Play && (Timecode>=Edit.End || Timecode<Edit.Start ||
+                (FullPlayback && Timecode+PlaybackPlan.Step>=Edit.End-1e-10))) Timecode=Edit.Start;
             Play=!Play;
         }
         internal void BeginExport()
         {
             if(Exposing || Encoding) return;
-            if(!SystemInfo.supportsAsyncGPUReadback) throw new NotSupportedException("显卡不支持异步读回，无法录制");
-            plan=new FramePlan(Edit.Start,Edit.End,SourceFps);
+            plan=ExportPlan;
             if(plan.Count>ReplayClip.MaxOfflineFrames) throw new InvalidOperationException("单段达到录制上限，已停止");
             if(!FramesOnly && ReplayExporter.FindFFmpeg()==null)
                 throw new InvalidOperationException("找不到 FFmpeg。请安装 FFmpeg 或设置 RECAM_FFMPEG。");
@@ -203,8 +206,14 @@ namespace ReCam
                 }
                 if(Viewing && Play && !Exposing)
                 {
-                    Timecode+=Time.unscaledDeltaTime*Speed;
-                    if(Timecode>=Edit.End) Seek(Edit.End);
+                    double next=FullPlayback ? playback.Next(Timecode,Time.unscaledDeltaTime,PlaybackPlan)
+                        : Timecode+Time.unscaledDeltaTime*Edit.Speed;
+                    if(next>=Edit.End-1e-10)
+                    {
+                        if(FullPlayback) Play=false;
+                        else Seek(Edit.End);
+                    }
+                    else Timecode=next;
                 }
             }
             catch(Exception e) { Leave(); Report(e); }
@@ -256,7 +265,7 @@ namespace ReCam
             try
             {
                 if(Exposing && writer.Closing) return;
-                int frames=Exposing?Batch:1;
+                int frames=Exposing && !writer.Synchronous ? Batch : 1;
                 for(int i=0;i<frames;i++)
                 {
                     if(Exposing)
@@ -265,9 +274,8 @@ namespace ReCam
                         Timecode=plan.At(index);
                     }
                     var key=Edit.Sample(Timecode);
-                    double scale=Exposing?1:Math.Min(1,Math.Min(1280.0/SourceWidth,720.0/SourceHeight));
-                    int w=Exposing?SourceWidth:Math.Max(2,(int)Math.Round(SourceWidth*scale));
-                    int h=Exposing?SourceHeight:Math.Max(2,(int)Math.Round(SourceHeight*scale));
+                    int w=Exposing?SourceWidth:PreviewWidth;
+                    int h=Exposing?SourceHeight:PreviewHeight;
                     if(!Exposing)
                     {
                         var next=new PreviewStamp { Pose=key, Time=Timecode, Anchor=Edit.Start, Width=w, Height=h,

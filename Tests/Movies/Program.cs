@@ -26,6 +26,7 @@ internal static class Program
         Check(File.Exists(ffmpeg), "Missing FFmpeg");
         folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "movie " + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
+        CheckRuntime();
         Console.WriteLine("Encoder " + ffmpeg);
         Console.WriteLine("Fixtures " + folder);
         var jpg = Enumerable.Range(0, 5).Select(MakeFrame).ToArray();
@@ -37,6 +38,7 @@ internal static class Program
             Wait(encoder);
             Verify(encoder, output, 3840, 2160, 120, 24);
             VerifyMotion(output);
+            CheckRecordingSpeed(encoder, jpg, stamps);
 
             var variable = new[] { 0d, .009, .040, .076, .153 };
             output = Path.Combine(folder, "variable-60.mp4");
@@ -58,7 +60,7 @@ internal static class Program
             Verify(encoder, output, 320, 180, 30, 6);
             Check(encoder.Status.Contains("3"), "Missing count");
 
-            output = Path.Combine(folder, "still.mp4");
+            output = Path.Combine(folder, "custom output ' 100%", "still.mp4");
             encoder.Export(new[] { jpg[0] }, new[] { 1d }, output, 120);
             Wait(encoder);
             Verify(encoder, output, 320, 180, 120, 1);
@@ -82,21 +84,76 @@ internal static class Program
             Wait(encoder);
             Check(!encoder.Succeeded && !File.Exists(output) && encoder.Error.Contains("FFmpeg"), "Undecodable input");
             encoder.Export(jpg, new[] { 0d, 1, 2, 3, 4 }, output, 120, true);
+            var pending = Stopwatch.StartNew();
+            while (encoder.Busy && !Directory.EnumerateDirectories(folder, ".recam-*")
+                .Any(dir => File.Exists(Path.Combine(dir, "render.ffconcat"))) && pending.ElapsedMilliseconds < 2000)
+                Thread.Sleep(10);
+            Check(Directory.EnumerateDirectories(folder, ".recam-*")
+                .Any(dir => File.Exists(Path.Combine(dir, "render.ffconcat"))), "Export workspace outside output folder");
             Thread.Sleep(250);
             Check(encoder.Busy, "Cancellation test not running");
             encoder.Cancel();
             Wait(encoder);
             Check(encoder.Status.Contains("取消") && !encoder.Succeeded && !File.Exists(output), "Cancel");
         }
-        using (var noTool = new ReplayExporter(Path.Combine(folder, "missing.exe")))
+        using (var noTool = new ReplayExporter(Path.Combine(folder, ReplayExporter.ToolName("missing"))))
         {
             noTool.Export(jpg, stamps, Path.Combine(folder, "no-tool.mp4"), 30);
             Wait(noTool);
             Check(!noTool.Succeeded && noTool.Error.Contains("FFmpeg"), "FFmpeg missing");
         }
-        Check(!Directory.EnumerateFiles(folder, ".recam-*").Any(), "Temporary artifacts");
+        Check(!Directory.EnumerateFileSystemEntries(folder, ".recam-*", SearchOption.AllDirectories).Any(), "Temporary artifacts");
         Check(jpg.All(File.Exists), "Lost source files");
         Console.WriteLine("PASS " + checks + " movie checks");
+    }
+
+    private static void CheckRecordingSpeed(ReplayExporter encoder, string[] jpg, double[] stamps)
+    {
+        // 100 Hz at quarter speed has exactly the same motion as the 25 Hz reference.
+        var fastCapture = Enumerable.Range(0, 5).Select(i => 100 + i / 100d).ToArray();
+        string file = Path.Combine(folder, "quarter-4k120.mp4");
+        encoder.ExportRecording(jpg, fastCapture, file, 120, true, true, 100, .25);
+        Wait(encoder);
+        Verify(encoder, file, 3840, 2160, 120, 24);
+        VerifyMotion(file);
+        foreach (double speed in new[] { .5, 1, 2 })
+        {
+            file = Path.Combine(folder, "speed-" + (int)(speed * 100) + ".mp4");
+            encoder.ExportRecording(jpg, stamps, file, 120, false, true, 25, speed);
+            Wait(encoder);
+            int count = (int)(24 / speed);
+            Verify(encoder, file, 320, 180, 120, count);
+            VerifyMotion(file, count, 2.5 * speed);
+        }
+        file = Path.Combine(folder, "quarter-still.mp4");
+        encoder.ExportRecording(new[] { jpg[0] }, new[] { 103d }, file, 60, false, false, 30, .25);
+        Wait(encoder);
+        Verify(encoder, file, 320, 180, 60, 8);
+        file = Path.Combine(folder, "variable-half.mp4");
+        encoder.ExportRecording(jpg, new[] { 0d, .009, .040, .076, .153 }, file, 60, false, false, 25, .5);
+        Wait(encoder);
+        Verify(encoder, file, 320, 180, 60, 23);
+    }
+
+    private static void CheckRuntime()
+    {
+        string suffix = Path.DirectorySeparatorChar == '\\' ? ".exe" : "";
+        foreach (string stem in new[] { "ffmpeg", "ffprobe", "MP4Box", "dovi_tool" })
+            Check(ReplayExporter.ToolName(stem) == stem + suffix, "Platform tool name " + stem);
+        string[] names = { "TEMP", "TMP", "TMPDIR" };
+        var previous = names.Select(key => Environment.GetEnvironmentVariable(key)).ToArray();
+        var start = ReplayExporter.ToolStartInfo(ffmpeg, "-version", folder);
+        Check(!start.UseShellExecute && start.WorkingDirectory == folder, "Child working directory");
+        for (int i = 0; i < names.Length; i++)
+        {
+            Check(start.EnvironmentVariables[names[i]] == folder, "Child temp " + names[i]);
+            Check(Environment.GetEnvironmentVariable(names[i]) == previous[i], "Parent temp changed " + names[i]);
+        }
+        Check(ReplayExporter.FrameProgress(1, 3, 10000) == 3333, "One third progress");
+        Check(ReplayExporter.FrameProgress(2, 3, 10000) == 6667, "Progress rounding");
+        Check(ReplayExporter.FrameProgress(1, 32, 10000) == 313, "Progress midpoint");
+        Check(ReplayExporter.FrameProgress(int.MaxValue, int.MaxValue, 10000) == 9999, "Premature completion");
+        Check(ReplayExporter.FrameProgress(100, 100, 9000) == 9000, "Dolby mux reserve");
     }
 
     private static void CheckOffline(ReplayExporter encoder, string[] jpg)
@@ -136,7 +193,7 @@ internal static class Program
         const string fields = "-v error -show_streams -show_frames -show_entries " +
             "stream=codec_name,pix_fmt,color_primaries,color_transfer,color_space,nb_frames,avg_frame_rate:" +
             "stream_side_data:frame_side_data=side_data_type -of default=nw=1 ";
-        string probe = Path.Combine(dir, "ffprobe.exe");
+        string probe = ReplayExporter.FindTool(dir, "ffprobe");
         string info = RunTool(probe, fields + "\"" + output + "\"");
         foreach (string token in new[] { "codec_name=hevc", "pix_fmt=yuv420p10le", "color_transfer=smpte2084",
             "color_primaries=bt2020", "color_space=bt2020nc", "avg_frame_rate=48/1", "nb_frames=5", "Mastering display metadata" })
@@ -150,9 +207,7 @@ internal static class Program
             Console.WriteLine("Decoded HDR " + key + " " + value.Trim());
             Check(Math.Abs(int.Parse(value) - (key == "YLOW" ? 573 : 703)) < 6, "PQ transfer or EXR clipping");
         }
-        if (!File.Exists(Path.Combine(dir, "dovi_tool.exe")) ||
-            (!File.Exists(Path.Combine(dir, "MP4Box.exe")) && !(Environment.GetEnvironmentVariable("PATH") ?? "")
-                .Split(Path.PathSeparator).Any(d => File.Exists(Path.Combine(d.Trim().Trim('"'), "MP4Box.exe")))))
+        if (ReplayExporter.FindTool(dir, "dovi_tool") == null || ReplayExporter.FindTool(dir, "MP4Box") == null)
         {
             Console.WriteLine("SKIP optional Dolby Vision tooling");
             return;
@@ -188,7 +243,7 @@ internal static class Program
 
     private static string MakeFrame(int index)
     {
-        string file = Path.Combine(folder, "样片 ' " + index + ".jpg");
+        string file = Path.Combine(folder, (Path.DirectorySeparatorChar == '/' ? "样片\\\" ' " : "样片 ' ") + index + ".jpg");
         using (var image = new Bitmap(320, 180, PixelFormat.Format24bppRgb))
         using (var g = Graphics.FromImage(image))
         {
@@ -219,8 +274,9 @@ internal static class Program
     private static void Verify(ReplayExporter encoder, string output, int width, int height, int fps, int count)
     {
         Check(encoder.Succeeded, encoder.Error);
-        Check(encoder.OutputFile == output && encoder.Progress == 1 && File.Exists(output), "Output not published");
-        var start = new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(ffmpeg), "ffprobe.exe"),
+        Check(encoder.OutputFile == output && encoder.Progress == 1 && encoder.ProgressPercent == 100 &&
+            File.Exists(output), "Output not published");
+        var start = new ProcessStartInfo(ReplayExporter.FindTool(Path.GetDirectoryName(ffmpeg), "ffprobe"),
             "-v error -count_frames -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,nb_read_frames,duration " +
             "-of default=nw=1 \"" + output + "\"")
         { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
@@ -249,7 +305,7 @@ internal static class Program
 
     // Measure the white rectangle after decoding. A frame-count-only check would also
     // pass an encoder that just repeated the five inputs or froze the final image.
-    private static void VerifyMotion(string file)
+    private static void VerifyMotion(string file, int countFrames = 24, double movement = 2.5)
     {
         var start = new ProcessStartInfo(ffmpeg, "-v error -i \"" + file +
             "\" -vf scale=320:180:flags=area -pix_fmt gray -f rawvideo pipe:1")
@@ -257,7 +313,7 @@ internal static class Program
         using (var child = Process.Start(start))
         using (var reader = new BinaryReader(child.StandardOutput.BaseStream))
         {
-            var centers = new int[24];
+            var centers = new int[countFrames];
             for (int i = 0; i < centers.Length; ++i)
             {
                 byte[] gray = reader.ReadBytes(320 * 180);
@@ -267,11 +323,11 @@ internal static class Program
                     if (gray[j] > 210) { x += j % 320; ++count; }
                 Check(count > 100, "Moving subject lost");
                 centers[i] = (int)Math.Round((double)x / count);
-                Check(Math.Abs(centers[i] - Math.Min(128, 80 + i * 2.5)) < 5, "Motion timing error");
+                Check(Math.Abs(centers[i] - Math.Min(128, 80 + i * movement)) < 5, "Motion timing error");
             }
             child.WaitForExit();
             Console.WriteLine("Decoded marker x " + string.Join(", ", centers));
-            Check(centers.Distinct().Count() >= 12, "Output only duplicates source frames");
+            Check(centers.Distinct().Count() >= Math.Min(12, countFrames - 2), "Output only duplicates source frames");
         }
     }
 }

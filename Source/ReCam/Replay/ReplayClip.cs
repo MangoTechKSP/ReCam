@@ -52,11 +52,22 @@ namespace ReCam
         internal static string FrameName(int sequence, string extension = ".jpg") =>
             sequence.ToString("D7", CultureInfo.InvariantCulture) + extension;
 
-        internal static bool HasSpace(string folder, bool hdr = false)
+        internal static DriveInfo Storage(string folder)
         {
-            string root = Path.GetPathRoot(Path.GetFullPath(folder));
-            return new DriveInfo(root).AvailableFreeSpace > Reserve + (hdr ? MaxExr : MaxJpeg);
+            var path=Path.GetFullPath(folder);
+            var volume=new DriveInfo(Path.GetPathRoot(path));
+            if(Path.DirectorySeparatorChar!='/') return volume;
+            // Steam libraries on Unix may be on a different mount than the OS.
+            foreach(var disk in DriveInfo.GetDrives())
+            {
+                string prefix=disk.Name.TrimEnd('/')+"/";
+                if(prefix.Length>volume.Name.Length && path.StartsWith(prefix,StringComparison.Ordinal))
+                    volume=disk;
+            }
+            return volume;
         }
+        internal static bool HasSpace(DriveInfo volume, bool hdr = false) =>
+            volume.AvailableFreeSpace > Reserve + (hdr ? MaxExr : MaxJpeg);
 
         internal ReplayClip(string folder)
         {

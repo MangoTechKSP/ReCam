@@ -15,10 +15,11 @@ namespace ReCam
         private readonly FlightData data;
         private readonly List<ModuleEngines> engines=new List<ModuleEngines>();
         private readonly List<List<Geometry>> cache=new List<List<Geometry>>();
-        private readonly List<Renderer> hidden=new List<Renderer>();
-        private readonly List<LineRenderer> flames=new List<LineRenderer>();
+        private readonly ReplayOcclusion originals=new ReplayOcclusion();
+        private ReplayPlumes flames;
         private BinaryWriter writer;
         private Vessel vessel, hiddenVessel;
+        private float refreshOriginal;
         private Transform control,root;
         private int partCount=-1, stage=-1;
         private byte[] powers;
@@ -134,28 +135,53 @@ namespace ReCam
             {
                 if(part==null || part.partInfo==null) continue;
                 var filters=part.FindModelComponents<MeshFilter>();
+                List<MeshFilter> prefab=null;
                 for(int i=0;i<filters.Count;i++)
                 {
                     var filter=filters[i];
-                    if(filter==null || filter.sharedMesh==null || !filter.gameObject.activeInHierarchy) continue;
+                    if(filter==null || filter.sharedMesh==null) continue;
                     var renderer=filter.GetComponent<MeshRenderer>();
-                    if(renderer==null || !renderer.enabled || renderer.forceRenderingOff) continue;
+                    if(renderer==null) continue;
+                    var materials=renderer.sharedMaterials;
+                    if(ReplayPlumes.IsEffect(materials))
+                    {
+                        // Runtime effects inserted among the model children can shift subsequent
+                        // indices. Match the remaining meshes against the actual prefab on disk.
+                        if(prefab==null && part.partInfo.partPrefab!=null)
+                            prefab=part.partInfo.partPrefab.FindModelComponents<MeshFilter>();
+                        continue;
+                    }
+                    if(!filter.gameObject.activeInHierarchy || !renderer.enabled || renderer.forceRenderingOff) continue;
                     var t=filter.transform;
                     var bounds=renderer.bounds;
                     layout.Radius=Mathf.Max(layout.Radius,(bounds.center-center).magnitude+bounds.extents.magnitude);
-                    layout.Meshes.Add(new FlightData.Mesh {Part=part.partInfo.name, Index=i, Layer=t.gameObject.layer,
+                    int id=i;
+                    if(prefab!=null && (i>=prefab.Count || prefab[i]==null || prefab[i].sharedMesh!=filter.sharedMesh))
+                        for(int k=Math.Min(i-1,prefab.Count-1);k>=0;k--)
+                            if(prefab[k]!=null && prefab[k].sharedMesh==filter.sharedMesh) { id=k; break; }
+                    layout.Meshes.Add(new FlightData.Mesh {Part=part.partInfo.name, Index=id, Layer=t.gameObject.layer,
                         Position=Pack(inverse*(t.position-center)), Rotation=Pack(inverse*t.rotation), Scale=Pack(t.lossyScale)});
-                    geometry.Add(new Geometry {Mesh=filter.sharedMesh,Materials=renderer.sharedMaterials});
+                    geometry.Add(new Geometry {Mesh=filter.sharedMesh,Materials=materials});
                 }
                 foreach(var motor in part.FindModulesImplementing<ModuleEngines>())
                 {
                     if(motor==null || motor.thrustTransforms==null || motor.thrustTransforms.Count==0) continue;
                     int index=engines.Count;
                     engines.Add(motor);
-                    float size=Mathf.Clamp(.12f*Mathf.Sqrt(Mathf.Max(0,motor.maxThrust)/motor.thrustTransforms.Count),.05f,20f);
-                    foreach(var nozzle in motor.thrustTransforms)
+                    int count=motor.thrustTransforms.Count;
+                    var weights=motor.thrustTransformMultipliers;
+                    float sum=0;
+                    if(weights!=null && weights.Count==count)
+                        for(int k=0;k<count;k++) sum+=Mathf.Max(0,weights[k]);
+                    for(int k=0;k<count;k++)
+                    {
+                        var nozzle=motor.thrustTransforms[k];
+                        float share=sum>0 ? Mathf.Max(0,weights[k])/sum : 1f/count;
+                        if(share<=0) continue;
+                        float size=Mathf.Clamp(.12f*Mathf.Sqrt(Mathf.Max(0,motor.maxThrust)*share),.05f,20f);
                         if(nozzle!=null) layout.Nozzles.Add(new FlightData.Nozzle {Engine=index,Size=size,
                             Position=Pack(inverse*(nozzle.position-center)),Rotation=Pack(inverse*nozzle.rotation)});
+                    }
                 }
             }
             if(geometry.Count==0) throw new InvalidOperationException("No visible vessel meshes.");
@@ -218,43 +244,56 @@ namespace ReCam
                 Altitude=a.Altitude+(b.Altitude-a.Altitude)*u;
                 Radius=data.Stages[a.Stage].Radius;
                 JetThrust=0;
-                if(hiddenVessel!=FlightGlobals.ActiveVessel) HideOriginal();
                 if(show)
                 {
                     if(stage!=a.Stage || ghost==null) BuildGhost(a.Stage);
                     ghost.transform.SetPositionAndRotation(Center,Rotation);
-                    if(!ghost.activeSelf) ghost.SetActive(true);
                     DrawPlumes(a,b,(float)u);
                 }
-                else if(ghost!=null && ghost.activeSelf) ghost.SetActive(false);
                 if(drawPath) DrawRoute(body);
-                else if(route!=null) route.enabled=false;
             }
             catch { Hide(); throw; }
         }
 
-        private void HideOriginal()
+        // KSP effects may live outside the part's model subtree. Cache the part
+        // hierarchies and explicitly owned particle systems, never the whole scene.
+        internal void BeginRender()
         {
-            RestoreOriginal();
-            hiddenVessel=FlightGlobals.ActiveVessel;
-            foreach(var part in hiddenVessel.parts)
+            var active=FlightGlobals.ActiveVessel;
+            if(active==null) throw new InvalidOperationException(RequiredBodyMessage);
+            if(hiddenVessel!=active || Time.unscaledTime>=refreshOriginal)
             {
-                if(part==null) continue;
-                foreach(var renderer in part.FindModelComponents<Renderer>())
+                originals.Clear();
+                foreach(var part in active.parts)
                 {
-                    if(renderer==null || renderer.forceRenderingOff) continue;
-                    hidden.Add(renderer);
-                    renderer.forceRenderingOff=true;
+                    if(part==null) continue;
+                    originals.Add(part.transform);
+                    if(part.fxGroups==null) continue;
+                    foreach(var group in part.fxGroups)
+                    {
+                        if(group==null || group.fxEmittersNewSystem==null) continue;
+                        foreach(var emitter in group.fxEmittersNewSystem)
+                            if(emitter!=null && !emitter.transform.IsChildOf(part.transform)) originals.Add(emitter.transform);
+                    }
                 }
+                hiddenVessel=active;
+                refreshOriginal=Time.unscaledTime+.5f;
             }
+            originals.Hide();
         }
 
-        private void RestoreOriginal()
+        internal void Present(Camera localCamera,Camera nextLocal)
         {
-            foreach(var renderer in hidden)
-                if(renderer!=null) renderer.forceRenderingOff=false;
-            hidden.Clear();
-            hiddenVessel=null;
+            bool local=localCamera!=null;
+            if(ghost!=null && ghost.activeSelf!=(local && show)) ghost.SetActive(local && show);
+            if(local && show) flames?.SelectPass(localCamera,nextLocal);
+            if(route!=null) route.enabled=local && drawPath;
+        }
+
+        internal void EndRender()
+        {
+            try { Present(null,null); }
+            finally { originals.Restore(); }
         }
 
         private static GameObject Visual(string name,Transform parent,int layer)
@@ -283,12 +322,13 @@ namespace ReCam
         {
             if(ghost!=null) { ghost.SetActive(false); Object.Destroy(ghost); }
             stage=-1;
+            flames?.Dispose();
+            flames=null;
             ghost=Visual("ReCam visual replay",null,0);
             ghost.SetActive(false);
-            flames.Clear();
             var layout=data.Stages[index];
             var prefabs=new Dictionary<string,List<MeshFilter>>();
-            int missing=0;
+            int missing=0,layer=-1;
             for(int i=0;i<layout.Meshes.Count;i++)
             {
                 var m=layout.Meshes[i];
@@ -296,6 +336,8 @@ namespace ReCam
                 if(g.Mesh==null || g.Materials==null || (g.Materials.Length>0 && g.Materials[0]==null))
                     g=Resolve(m,prefabs);
                 if(g.Mesh==null) { missing++; continue; }
+                if(ReplayPlumes.IsEffect(g.Materials)) continue;
+                if(layer<0) layer=m.Layer;
                 var obj=Visual(m.Part,ghost.transform,m.Layer);
                 obj.transform.localPosition=Unpack(m.Position);
                 obj.transform.localRotation=Unpack(m.Rotation);
@@ -303,23 +345,9 @@ namespace ReCam
                 obj.AddComponent<MeshFilter>().sharedMesh=g.Mesh;
                 obj.AddComponent<MeshRenderer>().sharedMaterials=g.Materials;
             }
-            if(missing==layout.Meshes.Count) throw new InvalidOperationException("No compatible part meshes for this replay.");
+            if(layer<0) throw new InvalidOperationException("No compatible part meshes for this replay.");
             if(missing>0) Warning=missing+MissingMeshesSuffix;
-            if(layout.Nozzles.Count>0 && LineReady())
-            {
-                foreach(var nozzle in layout.Nozzles)
-                {
-                    var line=Line("ReCam exhaust",ghost.transform);
-                    line.transform.localPosition=Unpack(nozzle.Position);
-                    line.transform.localRotation=Unpack(nozzle.Rotation);
-                    line.positionCount=2;
-                    line.startWidth=nozzle.Size*.48f;
-                    line.endWidth=nozzle.Size*.06f;
-                    line.endColor=new Color(1,.37f,.06f,0);
-                    line.SetPosition(0,Vector3.zero);
-                    flames.Add(line);
-                }
-            }
+            if(layout.Nozzles.Count>0) flames=new ReplayPlumes(ghost.transform,layout.Nozzles.Count,layer);
             stage=index;
         }
 
@@ -341,13 +369,9 @@ namespace ReCam
                     point+=Unpack(nozzle.Position)*kn;
                     JetThrust+=kn;
                 }
-                if(i>=flames.Count) continue;
-                var line=flames[i];
-                line.enabled=thrust>0;
-                if(!line.enabled) continue;
-                line.startColor=new Color(1f,.86f,.6f,Mathf.Sqrt(thrust));
-                line.SetPosition(1,Vector3.forward*(nozzle.Size*thrust*2.6f));
+                flames?.Set(i,Unpack(nozzle.Position),Unpack(nozzle.Rotation),nozzle.Size,thrust);
             }
+            flames?.Commit();
             if(JetThrust>0)
             {
                 JetStart=Center+Rotation*(point/JetThrust);
@@ -385,7 +409,7 @@ namespace ReCam
                 points=new Vector3[Math.Min(Count,512)];
                 route.positionCount=points.Length;
             }
-            route.enabled=true;
+            route.enabled=false;
             route.startWidth=route.endWidth=Mathf.Clamp(Radius*.015f,.05f,5);
             // Take one KSP origin snapshot for the whole polyline.
             Vector3d origin=body.position;
@@ -401,9 +425,9 @@ namespace ReCam
 
         public void Hide()
         {
-            RestoreOriginal();
-            if(ghost!=null) ghost.SetActive(false);
-            if(route!=null) route.enabled=false;
+            EndRender();
+            originals.Clear();
+            hiddenVessel=null;
         }
 
         public void Dispose()
@@ -418,7 +442,8 @@ namespace ReCam
                 if(route!=null) Object.Destroy(route.gameObject);
                 if(lineMaterial!=null) Object.Destroy(lineMaterial);
                 cache.Clear();
-                flames.Clear();
+                flames?.Dispose();
+                flames=null;
             }
         }
     }
