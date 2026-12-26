@@ -19,7 +19,10 @@ internal static class Program
             guide.Reset();
             guide.Configure(1920,410,dpi,96);
             float x=guide.Center,y=guide.Y;
-            Check(!guide.Sample(x,250,true,.1f) && guide.Alpha==0,"Hidden away from top");
+            Check(y==216,"Position remains independent of resolution");
+            Check(!guide.Sample(x,400,true,.1f) && guide.Alpha==0,"Hidden away from top");
+            guide.Reset();
+            Check(!guide.Sample(x,21,true,.1f) && guide.Alpha==1,"Altimeter does not open toolbar");
             Check(!guide.Sample(x,70,true,.1f) && guide.Alpha==1,"Hover must only show the hint");
             Check(guide.Sample(x,y+guide.Depth,true,.01f),"Attached tip");
             Check(!guide.Sample(x+guide.HalfBase,y+guide.Depth,true,.01f),"Outside triangle");
@@ -28,11 +31,14 @@ internal static class Program
             Check(!guide.Sample(x-207,0,true,.01f),"Outside the line span");
             Check(!guide.Sample(x,350,false,.1f),"Drag");
             Check(!guide.Sample(x,0,true,.1f),"Releasing drag should not open the bar");
-            Check(guide.Sample(x,55,true,.01f),"Downward sweep");
+            Check(guide.Sample(x,y+16,true,.01f),"Downward sweep");
             Check(guide.Sample(x,0,true,.01f),"Upward sweep");
             Check(!guide.Sample(x,220,false,.2f) && guide.Alpha==0,"Hide and fade");
             guide.Reset();
             Check(!guide.Sample(x,0,true,.016f),"No stale pointer after UI hide");
+            guide.Configure(1920,410,dpi,48,320);
+            Check(!guide.Sample(x,341,true,.1f) && guide.Alpha==1,"Moving line clears old crossing");
+            Check(guide.Sample(x,320,true,.1f),"Custom line stays reachable with shortest hint area");
         }
 
         bar.Tick(0,false,true,.36f);
@@ -204,8 +210,8 @@ internal static class Program
         for(int i=0;i<frames;i++)
         {
             guide.Configure(1920,410,1,96);
-            float y=i%120<4?15:i%120<55?50:300;
-            bar.Tick(i/60f,guide.Sample(940,y,true,1/60f),y<80,.36f);
+            float y=i%120<4?216:i%120<55?250:330;
+            bar.Tick(i/60f,guide.Sample(940,y,true,1/60f),y<280,.36f);
             if(bar.Amount<0 || bar.Amount>1.11f) throw new InvalidOperationException("Amount");
         }
     }

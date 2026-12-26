@@ -35,7 +35,7 @@ namespace ReCam
         internal bool TopBar=true,RecordSound=true;
         internal int CpuWorkers;
         internal int TopItems=31;
-        internal float TopHintHeight=96,TopDuration=.36f,TopScale=1;
+        internal float TopLineY=216,TopHintHeight=96,TopDuration=.36f,TopScale=1;
         internal float TopBounce=.32f;
         internal bool TopGlass=true;
         internal float GlassStrength=.8f;
@@ -82,6 +82,7 @@ namespace ReCam
             RecordSound=v.Bool("recordSound",true);
             CpuWorkers=Mathf.Clamp((int)v.Float("cpuWorkers",0),0,4);
             TopItems=Mathf.Clamp((int)v.Float("topItems",31),0,31);
+            TopLineY=Mathf.Clamp(v.Float("topLineY",216),32,480);
             TopHintHeight=Mathf.Clamp(v.Float("topHintHeight",96),48,200);
             TopDuration=Mathf.Clamp(v.Float("topDuration",.36f),.12f,.85f);
             TopScale=Mathf.Clamp(v.Float("topScale",1),.75f,1.5f);
@@ -181,6 +182,7 @@ namespace ReCam
             if(Language!=0) n.AddValue("languageCode",L.CodeFor(Language));
             n.AddValue("recordSound",RecordSound); n.AddValue("cpuWorkers",CpuWorkers);
             n.AddValue("topBar",TopBar); n.AddValue("topItems",TopItems);
+            n.AddValue("topLineY",Format(TopLineY));
             n.AddValue("topHintHeight",Format(TopHintHeight)); n.AddValue("topDuration",Format(TopDuration));
             n.AddValue("topScale",Format(TopScale));
             n.AddValue("topBounce",Format(TopBounce));

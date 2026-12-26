@@ -142,7 +142,7 @@ namespace ReCam
             TopOptions();
             if(GUILayout.Button(L.T("恢复默认界面")))
             {
-                state.TopBar=true; state.TopItems=31; state.TopHintHeight=96;
+                state.TopBar=true; state.TopItems=31; state.TopLineY=216; state.TopHintHeight=96;
                 state.TopDuration=.36f; state.TopScale=1; ResetTop();
                 state.TopBounce=.32f; state.TopGlass=true; state.GlassStrength=.8f;
                 state.Language=0; state.Localize(); state.Dirty=true;
@@ -207,7 +207,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.0",title);
+            GUILayout.Label("  ReCam    /    1.0.1",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("A / 文",GUILayout.Width(66))) { options=!options; ResetPage(); }

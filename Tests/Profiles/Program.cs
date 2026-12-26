@@ -102,6 +102,7 @@ internal static partial class Program
         a.Switch("FlightSceneProfile");
         Check(a.TopBar && a.TopItems==31 && a.TopHintHeight==96 && a.TopDuration==.36f && a.TopScale==1,"New toolbar defaults");
         Check(a.RecordSound && a.CpuWorkers==0,"Legacy settings default to game sound and automatic CPU compression");
+        Check(a.TopLineY==216,"Legacy settings move below the stock HUD");
         Check(a.Camera && a.Filter && a.Lens.FocalLength==300 && a.Lens.Exposure==-.75f,"Existing lens");
         Check(a.Lens.Sensor==0 && !a.Lens.SensorNoise && a.Lens.NoiseStrength==1f &&
               !a.Lens.Cooling && a.Lens.Temperature==-15f && a.Lens.Integration==0f &&
@@ -181,6 +182,7 @@ internal static partial class Program
         a.TopItems=9; a.TopBar=false; a.TopHintHeight=125.5f; a.TopDuration=.53f; a.TopScale=1.15f;
         a.TopBounce=.57f; a.TopGlass=false; a.GlassStrength=.42f;
         a.RecordSound=false; a.CpuWorkers=3;
+        a.TopLineY=190;
         a.Clean=true; a.MistUntil=10;
         var text=a.Snapshot().GetNode("RECAM_STATE").ToString();
         var snapshot=ConfigNode.Parse(text).GetNode("RECAM_STATE");
@@ -193,6 +195,8 @@ internal static partial class Program
         Check(b.TopItems==9 && !b.TopBar && b.TopScale==1.15f && b.TopHintHeight==125.5f && b.TopDuration==.53f,"Toolbar round trip");
         Check(b.TopBounce==.57f && !b.TopGlass && b.GlassStrength==.42f,"Keep bounce and glass intensity when glass is off");
         Check(!b.RecordSound && b.CpuWorkers==3,"Persist disabled sound and manual CPU workers");
+        Check(b.TopLineY==190,"Persist guide offset independently from hint height");
+        snapshot.SetValue("topLineY","1500");
         snapshot.SetValue("cpuWorkers","19");
         snapshot.SetValue("topBounce","-1");
         snapshot.SetValue("glassStrength","12");
@@ -204,6 +208,7 @@ internal static partial class Program
         Check(c.TopScale==.75f && c.TopHintHeight==200 && c.TopDuration==.36f && c.TopItems==31,"Toolbar bounds");
         Check(c.TopBounce==0 && c.GlassStrength==1,"Clamp bounce minimum and glass maximum");
         Check(c.CpuWorkers==4,"Bound compressor requests");
+        Check(c.TopLineY==480,"Clamp guide position");
         snapshot.SetValue("cpuWorkers","-3");
         snapshot.SetValue("topBounce","10");
         snapshot.SetValue("glassStrength","-0.1");

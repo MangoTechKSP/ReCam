@@ -160,6 +160,7 @@ namespace ReCam.PauseSupport
             bar.Focus(Vector2.zero, .5f);
             var window = (SettingsWindow)typeof(Flight).GetField("window", BindingFlags.Instance|BindingFlags.NonPublic).GetValue(flight);
             window.Bind(KeyCode.Pause,0);
+            window.Area.y=304; // Keep both controls visible in the compact preview.
             launcher.Button.Open();
             var liveIcon = launcher.Button.Icon;
             Check(!ToolbarProbe.Frozen, "launcher should only open settings");
@@ -410,7 +411,7 @@ namespace ReCam.PauseSupport
             var color=GUI.color;
             bar.Paint((rect,texture,tint)=> { GUI.color=tint; GUI.DrawTexture(rect,texture); },-1,0);
             GUI.color=color;
-            if (launcher.Button) GUI.DrawTexture(new Rect(Screen.width-45,104,38,38), launcher.Button.Icon);
+            if (launcher.Button) GUI.DrawTexture(new Rect(Screen.width-45,304,38,38), launcher.Button.Icon);
         }
     }
 }

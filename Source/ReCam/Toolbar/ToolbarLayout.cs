@@ -30,7 +30,7 @@ namespace ReCam
         public float Size { get; private set; }
         float x,y;
 
-        public void Arrange(int width,int height,int mask,float scale,float hintHeight=96)
+        public void Arrange(int width,int height,int mask,float scale,float hintHeight=96,float lineY=216)
         {
             Viewport=new Vector2(width,height);
             Count=0;
@@ -41,14 +41,22 @@ namespace ReCam
             float w=Count*Size;
             x=Mathf.Round((width-w)*.5f);
             int length=2*Mathf.RoundToInt(Mathf.Min(width-20,Mathf.Max(410*dpi,w+16))*.5f);
-            Guide.Configure(width,length,dpi,hintHeight);
-            y=Guide.Y+Mathf.Round(22*dpi);
+            // The guide offset uses screen pixels, independent of icon scale and
+            // hint sensitivity. On short screens leave room for the camera flyout.
+            int gap=Mathf.RoundToInt(22*dpi),flyoutGap=Mathf.RoundToInt(10*dpi);
+            const int flyoutHeight=156;
+            int limit=height-gap-(int)Size-flyoutGap-flyoutHeight-4;
+            int guideY=Mathf.Clamp(Mathf.RoundToInt(lineY),20,Mathf.Max(20,limit));
+            Guide.Configure(width,length,dpi,hintHeight,guideY);
+            y=Guide.Y+gap;
             float padding=Mathf.Max(4,Mathf.Ceil(Size*.42f));
-            Strip=new Rect((width-length)*.5f-padding,0,length+2*padding,y+Size+padding+Mathf.Ceil(.18f*(y+Size)));
+            float top=Mathf.Max(0,Guide.Y-Guide.Depth-5);
+            float bottom=y+Size+padding+Mathf.Ceil(.18f*(gap+Size));
+            Strip=new Rect((width-length)*.5f-padding,top,length+2*padding,bottom-top);
             Strip.xMin=Mathf.Max(0,Strip.xMin);
             Strip.xMax=Mathf.Min(width,Strip.xMax);
             float panelWidth=Mathf.Min(width-12,Mathf.Clamp(470*dpi,436,650));
-            Quick=new Rect(Mathf.Round((width-panelWidth)*.5f),y+Size+Mathf.Round(10*dpi),panelWidth,156);
+            Quick=new Rect(Mathf.Round((width-panelWidth)*.5f),y+Size+flyoutGap,panelWidth,flyoutHeight);
         }
 
         public Rect Bounds(int index)

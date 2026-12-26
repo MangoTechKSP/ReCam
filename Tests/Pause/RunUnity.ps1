@@ -32,7 +32,7 @@ Select-String -LiteralPath $log -Pattern 'error CS|Exception:|Batchmode quit' | 
 if ($process.ExitCode -ne 0 -or (Select-String -LiteralPath $log -Pattern 'error CS\d+' -Quiet)) { throw "Unity build failed. Inspect $log" }
 
 $log=Join-Path $output 'player.log'
-$options=@('-force-d3d11','-screen-width','690','-screen-height','304','-screen-fullscreen','0','-logFile',('"{0}"' -f $log))
+$options=@('-force-d3d11','-screen-width','690','-screen-height','510','-screen-fullscreen','0','-logFile',('"{0}"' -f $log))
 $start=Get-Date
 $process=Start-Process -FilePath "$output\Check\UnityCheck.exe" -ArgumentList $options -PassThru -WindowStyle Hidden
 if (!$process.WaitForExit(45000)) { $process.Kill(); throw "Test player timed out. Inspect $log" }

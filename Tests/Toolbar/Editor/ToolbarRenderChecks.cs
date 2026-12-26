@@ -62,8 +62,11 @@ namespace ReCam.EditorTools
                     Check(layout.Strip.xMin>=0 && layout.Strip.xMax<=width && layout.Item(layout.Count-1)==5,"bounds");
                     Check(layout.Quick.xMin>=0 && layout.Quick.xMax<=width,"camera selector");
                     Check(layout.Guide.Y+layout.Guide.Depth+1<layout.Quick.y,"guide inside screen");
+                    Check(layout.Quick.yMax<=width*9/16,"flyout inside screen");
+                    if(width>=1280) Check(layout.Guide.Y==216 && layout.Strip.yMin>150,"flight HUD clearance");
                 }
                 layout.Arrange(W,H,31,1);
+                Check(layout.Guide.Y==216 && !layout.Strip.Contains(new Vector2(W/2,72)),"altimeter remains outside UI window");
                 layout.Motion.Tick(0,true,false,.36f);
                 layout.Motion.Tick(.202f,false,true,.36f);
                 var click=new Vector2(layout.Bounds(1).center.x,layout.Bounds(1).yMax-1);
@@ -94,11 +97,11 @@ namespace ReCam.EditorTools
                 for(int f=0;f<240;f++)
                 {
                     float now=f/60f;
-                    Vector2 mouse=Vector2.Lerp(new Vector2(660,210),new Vector2(410,60),Curve(now,.12f,.55f));
-                    mouse=Vector2.Lerp(mouse,new Vector2(410,16),Curve(now,1.02f,1.32f));
-                    mouse=Vector2.Lerp(mouse,new Vector2(431,59),Curve(now,1.58f,1.92f));
-                    mouse=Vector2.Lerp(mouse,new Vector2(530,59),Curve(now,2.30f,2.60f));
-                    mouse=Vector2.Lerp(mouse,new Vector2(645,195),Curve(now,2.85f,3.10f));
+                    Vector2 mouse=Vector2.Lerp(new Vector2(660,410),new Vector2(410,260),Curve(now,.12f,.55f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(410,216),Curve(now,1.02f,1.32f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(431,259),Curve(now,1.58f,1.92f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(530,259),Curve(now,2.30f,2.60f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(645,395),Curve(now,2.85f,3.10f));
                     var guide=layout.Guide;
                     bool hit=guide.Sample(mouse.x,mouse.y,true,1/60f);
                     layout.Motion.Tick(now,hit,layout.Strip.Contains(mouse),.36f);
@@ -109,7 +112,7 @@ namespace ReCam.EditorTools
                     if(f==239) Check(!layout.Motion.Visible && guide.Alpha==0,"reverse close");
                     float row=layout.Bounds(0).y;
                     peak=Mathf.Max(peak,row);
-                    if(f==122) Check(peak>=42 && peak<=44 && row==38,"spring rebound");
+                    if(f==122) Check(peak>=242 && peak<=244 && row==238,"spring rebound");
                     for(int i=0;i<6;i++) Check(layout.Bounds(i).y==row && layout.Bounds(i).x==381+i*33,"simultaneous descent");
                     if(!demo && f!=122 && f!=48 && f!=89) continue;
                     if(layout.Motion.Visible)

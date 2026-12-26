@@ -1,4 +1,4 @@
-# ReCam 1.0.0
+# ReCam 1.0.1
 
 [简体中文](README.md) · [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -63,6 +63,10 @@ These examples use .NET 10. Windows users can also run `Video/ReCam.Export.exe`.
 
 ## EasyPause
 
+The toolbar guide sits 216 pixels below the top of the screen to clear the stock altimeter. Use **Settings → Line offset from top (px)** to adjust it from 32 to 480 pixels or click ↺ to restore 216. The marker, hit area and buttons move together. Short windows reserve space for the camera controls. The hint area height controls how early the guide appears.
+
+![Toolbar position in a standalone Unity render](docs/Toolbar.png)
+
 EasyPause is built in. In flight or flight map view, press **Pause / Break** to freeze physics and flight controls while keeping the camera and UI active. Press it again to resume. The leftmost **Ⅱ** and gold **▷** on the flight toolbar do the same. During a reshoot this button controls recorded playback while live flight stays paused. The built-in shortcut also controls playback there.
 
 The round pause icon in KSP’s app launcher opens shortcut and language settings. Preferences are saved in `GameData/ReCam/PluginData/EasyPause.cfg`. If that file is missing, ReCam reads an existing `GameData/EasyPause/PluginData/Settings.cfg`. When the standalone EasyPause assembly is loaded, it handles shortcuts and settings instead. Use the toolbar to pause or resume a reshoot in that setup.
@@ -74,7 +78,7 @@ The round pause icon in KSP’s app launcher opens shortcut and language setting
 | Component | What to expect |
 | --- | --- |
 | [TUFX profiles](docs/profiles.md) | Keep referenced textures and any required ModuleManager patches. ReCam reads profiles directly and suspends TUFX processing on affected cameras until both ReCam effects are off. |
-| [ReAtmo](docs/weather.md) | Required for ReCam 1.0.0. Automatic lens droplets require accessible cloud data. |
+| [ReAtmo](docs/weather.md) | Required for ReCam. Automatic lens droplets require accessible cloud data. |
 | Camera Tools | ReCam yields live framing while Camera Tools is active. Stop its camera motion before reshooting. |
 | KSP Replay and other replay mods | Use one pause or replay controller at a time. ReCam reads its own recordings only. |
 

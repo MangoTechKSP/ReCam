@@ -126,7 +126,7 @@ namespace ReCam
                 else top.Guide.Reset();
                 return false;
             }
-            top.Arrange(Screen.width,Screen.height,state.TopItems,state.TopScale,state.TopHintHeight);
+            top.Arrange(Screen.width,Screen.height,state.TopItems,state.TopScale,state.TopHintHeight,state.TopLineY);
             bool inBar=top.Strip.Contains(pointer) || (quickLens && top.Quick.Contains(pointer));
             bool held=Input.GetMouseButton(0);
             if(!held && !Input.GetMouseButtonUp(0)) top.ReleasePress();
@@ -157,6 +157,7 @@ namespace ReCam
                     state.TopItems=on?state.TopItems|bit:state.TopItems&~bit;
                 }
                 GUILayout.EndHorizontal();
+                state.TopLineY=Number(L.T("横线距顶部 px"),state.TopLineY,32,480,false,true,reset:216);
                 state.TopHintHeight=Number(L.T("提示区高度 px"),state.TopHintHeight,48,200,false,true,reset:96);
                 state.TopDuration=Number(L.T("展开用时 s"),state.TopDuration,.12f,.85f,reset:.36f);
                 state.TopBounce=Number(L.T("回弹强度"),state.TopBounce,0,1,reset:.32f);
@@ -194,7 +195,7 @@ namespace ReCam
             else if(top.Hovered>=0 && top.HoverTime>.55f)
             {
                 float width=Mathf.Min(Screen.width,Mathf.Max(230,topWindow.width));
-                topWindow=new Rect((Screen.width-width)*.5f,0,width,topWindow.height+28);
+                topWindow=new Rect((Screen.width-width)*.5f,topWindow.y,width,topWindow.height+28);
             }
             int id=GetInstanceID() ^ 0x3ccb77;
             GUI.Window(id,topWindow,DrawTopWindow,GUIContent.none,GUIStyle.none);
@@ -251,7 +252,7 @@ namespace ReCam
                 float center=topWindow.width*.5f;
                 for(int slot=0;slot<top.Count;slot++)
                     if(top.Item(slot)==top.Hovered) center=Local(top.Bounds(slot)).center.x;
-                var rect=new Rect(Mathf.Clamp(center-width*.5f,0,topWindow.width-width),top.Quick.y,width,26);
+                var rect=new Rect(Mathf.Clamp(center-width*.5f,0,topWindow.width-width),Local(top.Quick).y,width,26);
                 Backing(rect);
                 GUI.Label(rect,label,topLabel);
             }

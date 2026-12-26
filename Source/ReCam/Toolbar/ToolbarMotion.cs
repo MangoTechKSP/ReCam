@@ -17,12 +17,12 @@ namespace ReCam
         public float Alpha {get; private set;}
         float band;
 
-        public void Configure(int screen,int width,float dpi,float height)
+        public void Configure(int screen,int width,float dpi,float height,int lineY=216)
         {
-            if(screenWidth!=screen || Width!=width || Y!=(int)Math.Round(16*dpi)) tracking=false;
+            if(screenWidth!=screen || Width!=width || Y!=lineY) tracking=false;
             screenWidth=screen;
             Width=width;
-            Y=(int)Math.Round(16*dpi);
+            Y=lineY;
             Stroke=(int)Math.Round(dpi);
             HalfBase=(int)Math.Round(9*dpi);
             Depth=(int)Math.Round(7*dpi);
@@ -36,12 +36,15 @@ namespace ReCam
         public bool Sample(float x,float y,bool allowed,float dt)
         {
             bool valid=allowed && x>=0 && x<screenWidth && y>=0;
-            bool near=valid && y<=band;
+            // Keep the top edge discovery gesture. The approach to the relocated
+            // handle also shows the line, without claiming clicks over the altimeter.
+            float relative=x-Center;
+            bool near=valid && (y<=band || (Math.Abs(relative)<=Width*.5f+band*.5f &&
+                y<=Y+band*.5f));
             Alpha=Math.Min(1,Math.Max(0,Alpha+(near?14:-9)*Math.Max(0,dt)));
             bool touch=false;
             if(near)
             {
-                float relative=x-Center;
                 float pad=Stroke+2;
                 touch=Math.Abs(relative)<=Width*.5f && y>=Y-pad && y<=Y+pad+Tip(relative);
                 // A fast mouse can cross a two-pixel stroke between frames.
