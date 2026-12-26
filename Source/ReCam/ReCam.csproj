@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Version>0.2.3</Version>
+    <RepositoryUrl>https://github.com/MangoTechKSP/ReCam</RepositoryUrl>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <KspRoot Condition="'$(KspRoot)'==''">E:\SteamLibrary\steamapps\common\Kerbal Space Program</KspRoot>
+    <Managed>$(KspRoot)\KSP_x64_Data\Managed</Managed>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>../../build/bin/$(Configuration)/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Language/*.tsv" WithCulture="false"/>
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false"/>
+    <Reference Include="$(Managed)\Assembly-CSharp-firstpass.dll" Private="false"/>
+    <Reference Include="$(Managed)\UnityEngine.dll" Private="false"/>
+    <Reference Include="$(Managed)\UnityEngine.*.dll" Private="false"/>
+  </ItemGroup>
+</Project>

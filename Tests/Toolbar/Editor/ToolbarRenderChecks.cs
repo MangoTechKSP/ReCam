@@ -1,0 +1,179 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace ReCam.EditorTools
+{
+    public static class ToolbarRenderChecks
+    {
+        const int W=960,H=540;
+        static void Check(bool ok,string detail)
+        {
+            if(!ok) throw new InvalidOperationException("Toolbar: "+detail);
+        }
+
+        // Submit the same textured quads as the IMGUI layer to an isolated render target.
+        public static void Run(string root,Color32[] scene,Shader[] shaders)
+        {
+            bool demo=Environment.GetEnvironmentVariable("RECAM_BAR_DEMO")=="1";
+            var old=RenderTexture.active;
+            var frame=RenderTexture.GetTemporary(W,H,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
+            var sky=new Texture2D(640,360,TextureFormat.RGBA32,false,true);
+            var screen=new Texture2D(W,H,TextureFormat.RGB24,false,true);
+            var sprites=new Material(Shader.Find("Sprites/Default"));
+            sky.SetPixels32(scene); sky.Apply();
+            var layout=new ToolbarLayout();
+            var glass=new ToolbarGlass(Array.Find(shaders,s=>s.name=="Hidden/ReCam/Glass"));
+            string folder=Path.Combine(root,"BarFrames");
+            if(demo) Directory.CreateDirectory(folder);
+            void Quad(Rect r,Texture texture,Color c)
+            {
+                float upper;
+                if(!layout.Clip(ref r,texture,out upper)) return;
+                sprites.mainTexture=texture;
+                sprites.SetPass(0);
+                GL.Begin(GL.QUADS);
+                GL.Color(c);
+                GL.TexCoord2(0,upper); GL.Vertex3(r.xMin,r.yMin,0);
+                GL.TexCoord2(1,upper); GL.Vertex3(r.xMax,r.yMin,0);
+                GL.TexCoord2(1,0); GL.Vertex3(r.xMax,r.yMax,0);
+                GL.TexCoord2(0,0); GL.Vertex3(r.xMin,r.yMax,0);
+                GL.End();
+            }
+            void Pointer(Vector2 p,float size,Color tint)
+            {
+                sprites.mainTexture=Texture2D.whiteTexture;
+                sprites.SetPass(0);
+                GL.Begin(GL.TRIANGLES);
+                GL.Color(tint);
+                GL.Vertex3(p.x,p.y,0); GL.Vertex3(p.x+size,p.y+size*.83f,0); GL.Vertex3(p.x+size*.35f,p.y+size*.81f,0);
+                GL.Vertex3(p.x,p.y,0); GL.Vertex3(p.x+size*.48f,p.y+size*.70f,0); GL.Vertex3(p.x+size*.16f,p.y+size*1.27f,0);
+                GL.End();
+            }
+            try
+            {
+                foreach(int width in new[]{640,1280,1920,3840})
+                for(int mask=0;mask<32;mask++)
+                foreach(float scale in new[]{.75f,1,1.5f})
+                {
+                    layout.Arrange(width,width*9/16,mask,scale);
+                    Check(layout.Strip.xMin>=0 && layout.Strip.xMax<=width && layout.Item(layout.Count-1)==5,"bounds");
+                    Check(layout.Quick.xMin>=0 && layout.Quick.xMax<=width,"camera selector");
+                    Check(layout.Guide.Y+layout.Guide.Depth+1<layout.Quick.y,"guide inside screen");
+                }
+                layout.Arrange(W,H,31,1);
+                layout.Motion.Tick(0,true,false,.36f);
+                layout.Motion.Tick(.202f,false,true,.36f);
+                var click=new Vector2(layout.Bounds(1).center.x,layout.Bounds(1).yMax-1);
+                layout.Press(click);
+                Check(layout.Pressed && layout.Pointed(click,false),"press inside camera tile");
+                layout.Motion.Tick(.9f,false,true,.36f);
+                Check(!layout.Bounds(1).Contains(click) && layout.HitArea(1).Contains(click),"press survived rebound");
+                Check(!layout.HitArea(0).Contains(click) && !layout.HitArea(2).Contains(click),"neighbouring tiles");
+                layout.ReleasePress();
+                Check(!layout.Pointed(click,false),"released edge");
+                var blank=new Vector2(layout.Strip.x+5,layout.Row.center.y);
+                Check(layout.Strip.Contains(blank) && !layout.Pointed(blank,false),"passive margin");
+                Check(layout.Pointed(layout.Quick.center,true) && !layout.Pointed(layout.Quick.center,false),"flyout lock");
+                layout.Reset();
+                Debug.Log("[ReCamTest] Toolbar click retention and passive margins passed");
+                float Curve(float time,float start,float end) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,time));
+                float peak=-100;
+                for(int f=0;f<240;f++)
+                {
+                    float now=f/60f;
+                    Vector2 mouse=Vector2.Lerp(new Vector2(660,210),new Vector2(410,60),Curve(now,.12f,.55f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(410,16),Curve(now,1.02f,1.32f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(431,59),Curve(now,1.58f,1.92f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(530,59),Curve(now,2.30f,2.60f));
+                    mouse=Vector2.Lerp(mouse,new Vector2(645,195),Curve(now,2.85f,3.10f));
+                    var guide=layout.Guide;
+                    bool hit=guide.Sample(mouse.x,mouse.y,true,1/60f);
+                    layout.Motion.Tick(now,hit,layout.Strip.Contains(mouse),.36f);
+                    layout.Focus(mouse,1/60f);
+                    if(f==48) Check(!layout.Motion.Visible && guide.Alpha==1,"passive hint");
+                    if(f==80) Check(layout.Motion.Amount>0 && layout.Motion.Amount<1,"vertical transition");
+                    if(f==122) Check(layout.Hovered==1 && layout.Motion.Amount==1,"camera hit test");
+                    if(f==239) Check(!layout.Motion.Visible && guide.Alpha==0,"reverse close");
+                    float row=layout.Bounds(0).y;
+                    peak=Mathf.Max(peak,row);
+                    if(f==122) Check(peak>=42 && peak<=44 && row==38,"spring rebound");
+                    for(int i=0;i<6;i++) Check(layout.Bounds(i).y==row && layout.Bounds(i).x==381+i*33,"simultaneous descent");
+                    if(!demo && f!=122 && f!=48 && f!=89) continue;
+                    if(layout.Motion.Visible)
+                    {
+                        if(f==122) CheckGlass(glass,layout);
+                        glass.Render(sky,layout,.8f);
+                    }
+                    Graphics.Blit(sky,frame);
+                    RenderTexture.active=frame;
+                    GL.PushMatrix();
+                    try
+                    {
+                        GL.LoadPixelMatrix(0,W,H,0);
+                        layout.Paint(Quad,-1,3,glass);
+                        Pointer(mouse,17,new Color(.025f,.04f,.06f));
+                        Pointer(mouse+new Vector2(1.6f,3),12,Color.white);
+                    }
+                    finally { GL.PopMatrix(); }
+                    screen.ReadPixels(new Rect(0,0,W,H),0,0,false);
+                    if(f==48 || f==122)
+                    {
+                        int sign=f==48?1:-1;
+                        for(int z=0;z<=5;z++)
+                            Check(screen.GetPixel(W/2-1,H-1-guide.Y-sign*z).g>.69f,"triangle must meet line");
+                        Check(screen.GetPixel(W/2-1,H-1-guide.Y+sign*5).g<.6f,"wrong arrow orientation");
+                        Check(screen.GetPixel(W/2+65,H-1-guide.Y).g>.55f,"horizontal stroke");
+                        if(f==48) File.WriteAllBytes(Path.Combine(root,"ToolbarHint.png"),screen.EncodeToPNG());
+                    }
+                    if(f==122)
+                    {
+                        var camera=layout.Bounds(1);
+                        Color active=screen.GetPixel((int)camera.center.x,H-(int)camera.y-5);
+                        Color idle=screen.GetPixel((int)layout.Bounds(3).center.x,H-(int)layout.Bounds(3).y-5);
+                        File.WriteAllBytes(Path.Combine(root,"Toolbar.png"),screen.EncodeToPNG());
+                        Check(active.g>idle.g+.45f,"hover color");
+                    }
+                    if(demo) File.WriteAllBytes(Path.Combine(folder,f.ToString("D4")+".jpg"),screen.EncodeToJPG(96));
+                }
+                Debug.Log("[ReCamTest] Toolbar connected guide, glass, simultaneous descent and spring passed, peak="+peak);
+            }
+            finally
+            {
+                RenderTexture.active=old;
+                layout.Dispose();
+                glass.Dispose();
+                RenderTexture.ReleaseTemporary(frame);
+                Object.DestroyImmediate(sky); Object.DestroyImmediate(screen); Object.DestroyImmediate(sprites);
+            }
+        }
+
+        static void CheckGlass(ToolbarGlass glass,ToolbarLayout layout)
+        {
+            var old=RenderTexture.active;
+            var sample=new Texture2D(1,1,TextureFormat.RGBA32,false,true);
+            try
+            {
+                Color Sample(Texture background)
+                {
+                    glass.Render(background,layout,.8f);
+                    RenderTexture.active=glass.Image;
+                    sample.ReadPixels(new Rect(glass.Image.width/2,glass.Image.height/2,1,1),0,0);
+                    return sample.GetPixel(0,0);
+                }
+                var dark=Sample(Texture2D.blackTexture);
+                var bright=Sample(Texture2D.whiteTexture);
+                var fallback=Sample(null);
+                Check(bright.g>dark.g+.12f && bright.g<.65f,"adaptive background");
+                Check(fallback.a>.65f && fallback.a<1,"translucent fallback");
+                Check(glass.Image.width*glass.Image.height<13000,"glass target bounds");
+                Debug.Log("[ReCamTest] Glass region "+glass.Image.width+"x"+glass.Image.height+
+                    " brightness "+dark.g+" -> "+bright.g+" fallback opacity "+fallback.a);
+            }
+            finally { RenderTexture.active=old; Object.DestroyImmediate(sample); }
+        }
+    }
+}
+#endif

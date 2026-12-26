@@ -1,0 +1,160 @@
+using System;
+using ReCam;
+
+internal static class Program
+{
+    static int checks;
+    static void Check(bool ok,string message)
+    {
+        checks++;
+        if(!ok) throw new InvalidOperationException(message);
+    }
+
+    static void Main()
+    {
+        var guide=new ToolbarGuide();
+        var bar=new ToolbarMotion();
+        foreach(float dpi in new[]{1,1.25f,1.5f,1.7f})
+        {
+            guide.Reset();
+            guide.Configure(1920,410,dpi,96);
+            float x=guide.Center,y=guide.Y;
+            Check(!guide.Sample(x,250,true,.1f) && guide.Alpha==0,"Hidden away from top");
+            Check(!guide.Sample(x,70,true,.1f) && guide.Alpha==1,"Hover must only show the hint");
+            Check(guide.Sample(x,y+guide.Depth,true,.01f),"Attached tip");
+            Check(!guide.Sample(x+guide.HalfBase,y+guide.Depth,true,.01f),"Outside triangle");
+            for(int i=-205;i<=205;i+=5) Check(guide.Sample(x+i,y,true,.016f),"Missing line hit");
+            Check(!guide.Sample(x-207,y,true,.1f),"Outside line");
+            Check(!guide.Sample(x-207,0,true,.01f),"Outside the line span");
+            Check(!guide.Sample(x,350,false,.1f),"Drag");
+            Check(!guide.Sample(x,0,true,.1f),"Releasing drag should not open the bar");
+            Check(guide.Sample(x,55,true,.01f),"Downward sweep");
+            Check(guide.Sample(x,0,true,.01f),"Upward sweep");
+            Check(!guide.Sample(x,220,false,.2f) && guide.Alpha==0,"Hide and fade");
+            guide.Reset();
+            Check(!guide.Sample(x,0,true,.016f),"No stale pointer after UI hide");
+        }
+
+        bar.Tick(0,false,true,.36f);
+        bar.Tick(2,false,true,.36f);
+        Check(!bar.Visible,"Hovering an empty strip does not open it");
+        bar.Tick(3,true,false,.36f);
+        Check(bar.Visible && bar.Open && bar.Amount==0 && !bar.Interactive,"Instant trigger");
+        bar.Tick(3.7f,false,true,.36f);
+        Check(bar.Amount==1 && bar.Velocity==0 && bar.Interactive,"Fully open");
+        bar.Tick(4,false,false,.36f);
+        bar.Tick(4.37f,false,false,.36f);
+        Check(bar.Open && bar.Amount==1,"Leave delay");
+        bar.Tick(4.44f,false,false,.36f);
+        Check(!bar.Open && !bar.Interactive && bar.Amount>0 && bar.Amount<1,"Reverse travel");
+        float midpoint=bar.Amount,speed=bar.Velocity;
+        bar.Tick(4.44f,false,true,.36f);
+        Check(bar.Open && bar.Amount==midpoint && speed<0 && bar.Velocity==speed,"Continuous reversal");
+        bar.Tick(4.441f,false,true,.36f);
+        Check(bar.Amount<midpoint && bar.Velocity>speed,"Momentum survives retarget");
+        bar.Tick(5.2f,false,true,.36f);
+        Check(bar.Amount==1 && bar.Interactive,"Return");
+        bar.Tick(5.3f,false,false,.36f);
+        bar.Tick(6.5f,false,false,.36f);
+        Check(!bar.Visible && !bar.Interactive && bar.Velocity==0,"Closed after long frame");
+        bar.Tick(7,true,false,0);
+        Check(bar.Amount==1 && bar.Interactive,"Immediate mode");
+        bar.Tick(float.NaN,false,false,1);
+        bar.Tick(0,false,false,1);
+        Check(bar.Amount==1,"Clock reset and invalid time");
+        bar.Tick(1,false,false,0);
+        Check(bar.Amount==0 && !bar.Visible && !bar.Interactive,"Immediate close");
+        bar.Tick(2,true,false,.36f);
+        bar.Tick(2.06f,false,true,.36f);
+        Check(bar.Velocity>0,"Spring running");
+        bar.Reset();
+        Check(!bar.Visible && !bar.Open && !bar.Interactive && bar.Amount==0 && bar.Velocity==0,"Hide");
+        Dynamics();
+        FrameRateCheck();
+        AllocationCheck();
+        Console.WriteLine("PASS: "+checks+" toolbar checks");
+    }
+
+    static void Dynamics()
+    {
+        foreach(float bounce in new[]{0f,.32f,1f})
+        {
+            var bar=new ToolbarMotion();
+            float peak=0,peakTime=0,settled=0,low=1;
+            bool clickable=false;
+            bar.Tick(0,true,false,.36f,bounce);
+            for(int n=1;n<=1000;n++)
+            {
+                float now=n*.001f,prior=bar.Amount;
+                bar.Tick(now,false,true,.36f,bounce);
+                if(bar.Amount>peak) { peak=bar.Amount; peakTime=now; }
+                if(peak>1 && bar.Amount<low) low=bar.Amount;
+                if(bar.Amount==1 && bar.Velocity==0 && settled==0) settled=now;
+                if(bounce==0) Check(bar.Amount>=prior && bar.Amount<=1,"No bounce when disabled");
+                Check(!clickable || bar.Interactive,"Rebound cannot flicker input");
+                clickable=bar.Interactive;
+            }
+            Check(clickable && settled>0 && settled<.95f,"Settled spring");
+            if(bounce==.32f)
+            {
+                Check(peakTime>=.18f && peakTime<=.24f && peak>=1.08f && peak<=1.11f,"Default peak");
+                Check(low<.999f && settled>=.5f && settled<=.65f,"Rebound then settle");
+                Console.WriteLine("Default peak {0:F5} at {1:F3}s; settled {2:F3}s",peak,peakTime,settled);
+            }
+            if(bounce==1) Check(peak>1.169f && peak<=1.1701f,"Max bounce");
+            bar.Tick(1,false,false,.36f,bounce);
+            for(int n=1;n<=180;n++)
+            {
+                float previous=bar.Amount;
+                bar.Tick(1+n*.005f,false,false,.36f,bounce);
+                Check(bar.Amount>=0 && bar.Amount<=previous,"Close without a second appearance");
+            }
+            Check(!bar.Visible && !bar.Interactive && bar.Amount==0 && bar.Velocity==0,"Idle after close");
+        }
+    }
+
+    static void FrameRateCheck()
+    {
+        foreach(float duration in new[]{.12f,.36f,.85f})
+        foreach(float bounce in new[]{0f,.32f,1f})
+        {
+            var steps=new ToolbarMotion();
+            var jump=new ToolbarMotion();
+            steps.Tick(0,true,false,duration,bounce);
+            jump.Tick(0,true,false,duration,bounce);
+            for(int n=1;n<=9;n++)
+            {
+                for(int step=1;step<=20;step++)
+                    steps.Tick(duration*(20*(n-1)+step)/200f,false,true,duration,bounce);
+                jump.Tick(duration*20*n/200f,false,true,duration,bounce);
+                Check(Math.Abs(steps.Amount-jump.Amount)<.00001f,"Frame independent travel");
+                Check(Math.Abs(steps.Velocity-jump.Velocity)<.0001f,"Frame independent velocity");
+            }
+        }
+    }
+
+    static void AllocationCheck()
+    {
+        var method=typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread",Type.EmptyTypes);
+        if(method==null) return;
+        var allocated=(Func<long>)Delegate.CreateDelegate(typeof(Func<long>),method);
+        var bar=new ToolbarMotion();
+        var guide=new ToolbarGuide();
+        Step(bar,guide,1000);
+        long before=allocated();
+        Step(bar,guide,100000);
+        long bytes=allocated()-before;
+        Console.WriteLine("100000 pointer and motion ticks allocated "+bytes+" bytes");
+        Check(bytes==0,"Per-frame allocations");
+    }
+    static void Step(ToolbarMotion bar,ToolbarGuide guide,int frames)
+    {
+        for(int i=0;i<frames;i++)
+        {
+            guide.Configure(1920,410,1,96);
+            float y=i%120<4?15:i%120<55?50:300;
+            bar.Tick(i/60f,guide.Sample(940,y,true,1/60f),y<80,.36f);
+            if(bar.Amount<0 || bar.Amount>1.11f) throw new InvalidOperationException("Amount");
+        }
+    }
+}

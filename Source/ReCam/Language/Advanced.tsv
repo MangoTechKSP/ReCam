@@ -1,0 +1,33 @@
+界面	Interface	介面	インターフェース	Интерфейс	Oberfläche	Interfaz	Interface	Interfaccia	Interface	인터페이스	Interfejs
+显卡不支持部分镜头效果，已停用对应选项。	Some lens effects are disabled because the GPU does not support them.	顯示卡不支援部分鏡頭效果，已停用對應選項。	GPU が対応していないレンズ効果は無効になっています。	Некоторые эффекты объектива отключены, так как видеокарта их не поддерживает.	Einige Objektiveffekte sind deaktiviert, da die GPU sie nicht unterstützt.	Se han desactivado los efectos de lente que la GPU no admite.	Les effets d’objectif non pris en charge par le GPU sont désactivés.	Gli effetti dell’obiettivo non supportati dalla GPU sono disattivati.	Os efeitos de lente incompatíveis com a GPU foram desativados.	GPU가 지원하지 않는 렌즈 효과는 비활성화되었습니다.	Wyłączono część efektów optycznych, których nie obsługuje karta graficzna.
+跟随游戏语言	Use game language	跟隨遊戲語言	ゲームの言語を使用	Язык игры	Spielsprache nutzen	Usar idioma del juego	Langue du jeu	Usa lingua del gioco	Usar idioma do jogo	게임 언어 사용	Użyj języka gry
+云层凝结水珠	Cloud condensation	雲層凝結水珠	雲の中の結露	Конденсат в облаках	Kondensat in Wolken	Condensación en nubes	Buée dans les nuages	Condensa nelle nubi	Condensação nas nuvens	구름 통과 시 물방울 맺힘	Krople po przelocie przez chmury
+水珠数量	Droplet count	水珠數量	水滴の数	Число капель	Tropfenzahl	N.º de gotas	Nombre de gouttes	Numero gocce	Nº de gotas	물방울 수	Liczba kropli
+气流吹散强度	Airflow strength	氣流吹散強度	気流の強さ	Сила обдува	Luftstrom	Flujo de aire	Flux d’air	Flusso d’aria	Fluxo de ar	바람에 날리는 정도	Siła podmuchu
+蒸发时间 s	Evaporation s	蒸發時間 s	蒸発時間 秒	Испарение, с	Verdunstung s	Evaporación s	Évaporation s	Evaporazione s	Evaporação s	증발 시간 (s)	Czas parowania (s)
+水珠预览	Preview droplets	水珠預覽	水滴をプレビュー	Просмотр капель	Tropfenvorschau	Vista de gotas	Aperçu des gouttes	Anteprima gocce	Prévia das gotas	물방울 미리 보기	Podgląd kropli
+擦净镜头	Wipe lens	擦淨鏡頭	レンズを拭く	Протереть объектив	Linse abwischen	Limpiar lente	Essuyer l’objectif	Pulisci lente	Limpar lente	렌즈 닦기	Wytrzyj obiektyw
+已连接云层数据	Cloud data connected	已連接雲層資料	雲データ接続済み	Данные облаков доступны	Wolkendaten verbunden	Datos de nubes conectados	Données nuageuses reçues	Dati delle nubi collegati	Dados de nuvens conectados	구름 데이터 연결됨	Dane chmur dostępne
+等待云层数据	Waiting for cloud data	等待雲層資料	雲データを待機中	Ожидание данных облаков	Warte auf Wolkendaten	Esperando datos de nubes	En attente des données nuageuses	In attesa dei dati delle nubi	Aguardando dados de nuvens	구름 데이터 대기 중	Oczekiwanie na dane chmur
+高级光学	Advanced optics	進階光學	光学の詳細設定	Тонкая настройка оптики	Erweiterte Optik	Óptica avanzada	Optique avancée	Ottica avanzata	Óptica avançada	고급 광학 설정	Zaawansowana optyka
+牛反切换 mm	Newtonian mm	牛反切換 mm	反射鏡切替 mm	Рефлектор, мм	Spiegel ab mm	Reflector mm	Réflecteur mm	Riflettore mm	Refletor mm	뉴턴식 전환 (mm)	Próg Newtona (mm)
+六芒起始 f/	6 rays at f/	六芒起始 f/	6 本開始 f/	6 лучей с f/	6 Strahlen ab f/	6 rayos a f/	6 rayons dès f/	6 raggi da f/	6 raios em f/	6갈래 시작 f/	6 promieni od f/
+八芒起始 f/	8 rays at f/	八芒起始 f/	8 本開始 f/	8 лучей с f/	8 Strahlen ab f/	8 rayos a f/	8 rayons dès f/	8 raggi da f/	8 raios em f/	8갈래 시작 f/	8 promieni od f/
+星芒长度	Ray length	星芒長度	光条の長さ	Длина лучей	Strahllänge	Largo de rayos	Long. rayons	Lunghezza raggi	Extensão dos raios	빛갈라짐 길이	Długość promieni
+扰动速度	Shimmer speed	擾動速度	揺らぎ速度	Скорость ряби	Flimmertempo	Vel. turbulencia	Vitesse de l’air	Vel. turbolenza	Vel. turbulência	일렁임 속도	Tempo falowania
+尾焰热流	Exhaust haze	尾焰熱流	排気の揺らぎ	Марево струи	Abgasflimmern	Calor del escape	Chaleur du jet	Calore del getto	Calor do jato	배기열 아지랑이	Drgania powietrza za silnikiem
+重置镜头	Reset lens	重設鏡頭	レンズを初期化	Сброс оптики	Optik zurücksetzen	Restablecer lente	Réinitialiser l’objectif	Reimposta lente	Redefinir lente	렌즈 초기화	Resetuj obiektyw
+选择语言	Choose language	選擇語言	言語を選択	Выбор языка	Sprache wählen	Elegir idioma	Choisir la langue	Scegli lingua	Escolher idioma	언어 선택	Wybierz język
+窗口大小	Window size	視窗大小	ウィンドウサイズ	Размер окна	Fenstergröße	Tamaño de ventana	Taille de fenêtre	Dimensioni finestra	Tamanho da janela	창 크기	Rozmiar okna
+恢复默认界面	Reset interface	還原預設介面	表示を初期化	Сброс интерфейса	Oberfläche zurücksetzen	Restablecer interfaz	Réinitialiser l’interface	Ripristina interfaccia	Redefinir interface	인터페이스 초기화	Przywróć domyślny interfejs
+界面缩放	UI scale	介面縮放	UI 倍率	Масштаб меню	UI-Skalierung	Escala de interfaz	Échelle interface	Scala interfaccia	Escala da interface	UI 배율	Skala interfejsu
+试拍前请先结束回放	Stop replay before previewing a shot.	試拍前請先結束回放	試写前にリプレイを終了してください。	Перед пробной съёмкой остановите повтор.	Vor der Vorschau die Wiedergabe beenden.	Detén la repetición antes de probar la toma.	Arrêtez le replay avant la prise d’essai.	Termina il replay prima dell’anteprima.	Pare o replay antes de testar a tomada.	시험 촬영 전에 리플레이를 종료하세요.	Przed próbnym ujęciem zakończ powtórkę.
+镜头配置	Lens presets	鏡頭設定	レンズ設定	Профили оптики	Objektivprofile	Ajustes de lente	Profils d’objectif	Profili ottici	Perfis de lente	렌즈 프리셋	Profile obiektywu
+记录当前镜头	Save current lens	記錄目前鏡頭	現在のレンズを保存	Сохранить оптику	Aktuelle Optik speichern	Guardar lente actual	Enregistrer l’objectif	Salva lente attuale	Salvar lente atual	현재 렌즈 저장	Zapisz bieżący obiektyw
+加载镜头	Load lens	載入鏡頭	レンズを読み込む	Загрузить оптику	Optik laden	Cargar lente	Charger l’objectif	Carica lente	Carregar lente	렌즈 불러오기	Wczytaj obiektyw
+清除	Clear	清除	クリア	Очистить	Löschen	Borrar	Effacer	Cancella	Limpar	지우기	Wyczyść
+摄像机	Camera	攝影機	カメラ	Камера	Kamera	Cámara	Caméra	Camera	Câmera	카메라	Kamera
+蓝色时刻	Blue hour	藍色時刻	ブルーアワー	Синий час	Blaue Stunde	Hora azul	Heure bleue	Ora blu	Hora azul	블루 아워	Niebieska godzina
+长焦跟踪	Telephoto tracking	長焦追蹤	望遠追尾	Слежение с зумом	Tele-Verfolgung	Seguimiento con tele	Suivi au téléobjectif	Traccia con tele	Seguir com tele	망원 추적	Śledzenie teleobiektywem
+机身特写	Craft close-up	機身特寫	機体の接写	Крупный план	Nahaufnahme	Primer plano	Gros plan	Primo piano	Close da nave	기체 근접 촬영	Zbliżenie na statek
+更多设置	More settings	更多設定	その他の設定	Другие настройки	Weitere Optionen	Más ajustes	Autres réglages	Altre impostazioni	Mais ajustes	추가 설정	Więcej ustawień

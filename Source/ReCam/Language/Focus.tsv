@@ -1,0 +1,16 @@
+启用滤镜预览	Enable filter preview	啟用濾鏡預覽	フィルターをプレビュー	Предпросмотр фильтров	Filtervorschau aktivieren	Activar vista previa	Aperçu des filtres	Anteprima filtri	Ativar prévia dos filtros	필터 미리 보기 켜기	Włącz podgląd filtrów
+HDR 重拍跳过调色	HDR replay skips grading	HDR 重拍略過調色	HDR 再撮影では調色を省略	HDR-повтор без цветокоррекции	HDR-Wiedergabe ohne Farbkorrektur	Repetición HDR sin gradación	Reprise HDR sans étalonnage	Replay HDR senza correzione colore	Replay HDR sem gradação	HDR 재촬영 시 색보정 생략	Ujęcia HDR pomijają korekcję barw
+按住对比原图	Hold for original	按住對比原圖	長押しで元の画像	Удерживать для сравнения	Halten für Original	Mantén para ver original	Maintenir pour comparer	Tieni per l’originale	Segure para ver o original	길게 눌러 원본과 비교	Przytrzymaj, aby zobaczyć oryginał
+收起检查	Hide results	收起檢查	結果を閉じる	Скрыть результаты	Ergebnis ausblenden	Ocultar resultados	Masquer les résultats	Nascondi risultati	Ocultar resultados	검사 결과 접기	Ukryj wyniki
+检查全部预设	Check all profiles	檢查全部預設	全プリセットを検査	Проверить все профили	Alle Profile prüfen	Verificar perfiles	Vérifier tous les profils	Verifica profili	Verificar perfis	모든 프리셋 검사	Sprawdź wszystkie profile
+已检查	Checked	已檢查	確認済み	Проверено	Geprüft	Revisados	Vérifiés	Verificati	Verificados	검사 완료	Sprawdzono
+需核对	Review	需核對	要確認	Нужно проверить	Prüfen	Revisar	À vérifier	Da controllare	Rever	확인 필요	Do weryfikacji
+× 缺失或无效    ? 未识别	× Missing or invalid    ? Unknown	× 缺失或無效    ? 未識別	× 不足または無効    ? 不明	× Нет или ошибка    ? Неизвестно	× Fehlt oder ungültig    ? Unbekannt	× Falta o no válido    ? Desconocido	× Absent ou invalide    ? Inconnu	× Assente o non valido    ? Sconosciuto	× Ausente ou inválido    ? Desconhecido	× 누락 또는 오류    ? 알 수 없음	× Brak lub błąd    ? Nie rozpoznano
+快门 1/s	Shutter 1/s	快門 1/s	シャッター 1/s	Выдержка 1/с	Verschluss 1/s	Obturador 1/s	Obturateur 1/s	Otturatore 1/s	Obturador 1/s	셔터 1/s	Migawka (1/s)
+横风 m/s	Crosswind m/s	側風 m/s	横風 m/s	Боковой ветер м/с	Seitenwind m/s	Viento lateral m/s	Vent de travers m/s	Vento laterale m/s	Vento lateral m/s	측풍 m/s	Wiatr boczny (m/s)
+光圈衍射柔化	Diffraction softening	光圈繞射柔化	回折によるぼけ	Дифракционное размытие	Beugungsunschärfe	Suavizado por difracción	Flou de diffraction	Sfocatura da diffrazione	Suavização por difração	조리개 회절에 따른 흐림	Zmiękczenie dyfrakcyjne
+自动跟焦	Autofocus	自動跟焦	オートフォーカス	Автофокус	Autofokus	Autoenfoque	Autofocus	Autofocus	Foco automático	자동 초점	Autofokus
+锁定距离	Lock distance	鎖定距離	距離を固定	Зафиксировать фокус	Abstand fixieren	Fijar distancia	Figer la distance	Blocca distanza	Fixar distância	거리 고정	Zablokuj odległość
+焦点微调 μm	Fine focus μm	焦點微調 μm	微調整 μm	Подстройка мкм	Feinfokus μm	Ajuste fino μm	Réglage fin μm	Fuoco fine μm	Foco fino μm	초점 미세 조정 μm	Korekta ostrości (μm)
+轻微失焦	Soft focus	輕微失焦	微ぼけ	Мягкий фокус	Weichzeichnen	Foco suave	Flou léger	Fuoco morbido	Foco suave	약한 초점 흐림	Lekkie rozmycie
+微调弥散直径	Trim blur diameter	微調彌散直徑	微調整のぼけ径	Диаметр размытия	Unschärfekreis	Diámetro de desenfoque	Diamètre du flou	Diametro sfocatura	Diâmetro do desfoque	미세 조정 시 착란원 지름	Średnica krążka rozproszenia

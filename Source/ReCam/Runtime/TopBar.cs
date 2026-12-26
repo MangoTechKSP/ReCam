@@ -1,0 +1,292 @@
+using System;
+using UnityEngine;
+
+namespace ReCam
+{
+    public sealed partial class ReCamScene
+    {
+        readonly ToolbarLayout top=new ToolbarLayout();
+        static readonly string[] ZoomLabels={"24","35","50","85","100","200","500","1000"};
+        GUIStyle topLabel;
+        Rect topWindow;
+        bool quickLens,topPointed;
+        int requestedTab=-1;
+        Action<Rect,Texture,Color> paintTop;
+        static readonly Action<Rect,Texture,Color> paintPrompt=PaintPrompt;
+        ToolbarGlass glass;
+        Action<RenderTexture> sampleGlass;
+        bool glassFromEffect;
+        int glassFrame=-1;
+        Camera glassCamera;
+        bool glassFailed;
+        float nextGlassScan;
+
+        static void PaintPrompt(Rect rect,Texture image,Color tint)
+        {
+            Color previous=GUI.color;
+            try { GUI.color=tint; GUI.DrawTexture(rect,image); }
+            finally { GUI.color=previous; }
+        }
+
+        void ResetTop()
+        {
+            ReleaseGlass();
+            top.Reset();
+            quickLens=topPointed=false;
+            requestedTab=-1;
+        }
+
+        void ReleaseGlass()
+        {
+            if(glass==null) return;
+            Camera.onPostRender-=GlassAfterCamera;
+            glass.Dispose(); glass=null;
+            glassCamera=null; glassFrame=-1; nextGlassScan=0;
+        }
+
+        void GlassFault(Exception ex)
+        {
+            glassFailed=true;
+            ReleaseGlass();
+            Debug.LogWarning("[ReCam] Using flat toolbar. "+ex.Message);
+        }
+
+        void ConfigureGlass()
+        {
+            glassFromEffect=false;
+            if(!top.Motion.Visible || !state.TopGlass || state.GlassStrength<=0 ||
+                !Assets.GlassAvailable || glassFailed)
+            {
+                ReleaseGlass();
+                return;
+            }
+            try
+            {
+                if(glass==null)
+                {
+                    if(sampleGlass==null) sampleGlass=RenderGlass;
+                    glass=new ToolbarGlass(Assets.Find("Hidden/ReCam/Glass"));
+                    Camera.onPostRender+=GlassAfterCamera;
+                }
+                // Without our own post-processing, locate a world camera without
+                // installing a frame hook or touching the active TUFX layer.
+                if(primary) { glassCamera=primary; return; }
+                if(Time.unscaledTime<nextGlassScan && (!glassCamera || glassCamera.isActiveAndEnabled)) return;
+                nextGlassScan=Time.unscaledTime+.5f;
+                int count=Camera.allCamerasCount,best=1;
+                if(count>buffer.Length) buffer=new Camera[Mathf.NextPowerOfTwo(count)];
+                count=Camera.GetAllCameras(buffer);
+                glassCamera=null;
+                for(int i=0;i<count;i++)
+                {
+                    var camera=buffer[i]; buffer[i]=null;
+                    int rank=Rank(camera);
+                    if(rank>best) { glassCamera=camera; best=rank; }
+                }
+            }
+            catch(Exception ex) { GlassFault(ex); }
+        }
+
+        void GlassAfterCamera(Camera camera)
+        {
+            if(glass==null || glassFromEffect || camera!=glassCamera || glassFrame==Time.frameCount) return;
+            RenderGlass(camera.activeTexture);
+        }
+
+        void RenderGlass(RenderTexture source)
+        {
+            if(glass==null || glassFrame==Time.frameCount) return;
+            try
+            {
+                // Consume the temporary surface within the camera callback. Never
+                // hold onto it, force an MSAA resolve or request a screen capture.
+                if(source && (!source.IsCreated() || source.antiAliasing>1)) source=null;
+                glass.Render(source,top,state.GlassStrength);
+                glassFrame=Time.frameCount;
+            }
+            catch(Exception ex) { GlassFault(ex); }
+        }
+
+        bool UpdateTop(Vector2 pointer)
+        {
+            // Defer page changes until Update so the layout and repaint passes agree.
+            if(requestedTab>=0)
+            {
+                options=requestedTab==5;
+                if(!options) page=requestedTab;
+                ResetPage();
+                if(!visible) Toggle();
+                requestedTab=-1;
+                quickLens=false;
+            }
+            if(!state.TopBar || replay.Playing || studio.Exposing || !Application.isFocused)
+            {
+                if(top.Motion.Visible || quickLens) ResetTop();
+                else top.Guide.Reset();
+                return false;
+            }
+            top.Arrange(Screen.width,Screen.height,state.TopItems,state.TopScale,state.TopHintHeight);
+            bool inBar=top.Strip.Contains(pointer) || (quickLens && top.Quick.Contains(pointer));
+            bool held=Input.GetMouseButton(0);
+            if(!held && !Input.GetMouseButtonUp(0)) top.ReleasePress();
+            bool free=!held && !Input.GetMouseButton(1) && !Input.GetMouseButton(2);
+            bool trigger=top.Guide.Sample(pointer.x,pointer.y,free,Time.unscaledDeltaTime);
+            top.Motion.Tick(Time.unscaledTime,trigger,inBar || top.Pressed,state.TopDuration,state.TopBounce);
+            if(Input.GetMouseButtonDown(0)) top.Press(pointer);
+            if(!top.Motion.Open || (!inBar && Input.GetMouseButtonDown(0))) quickLens=false;
+            topPointed=top.Pointed(pointer,quickLens);
+            if(top.Motion.Visible) top.Focus(pointer,Time.unscaledDeltaTime);
+            ConfigureGlass();
+            return topPointed;
+        }
+
+        void TopOptions()
+        {
+            GUILayout.Space(10);
+            bool wasChanged=GUI.changed; GUI.changed=false;
+            state.TopBar=GUILayout.Toggle(state.TopBar,L.T("顶部快捷栏"));
+            if(state.TopBar)
+            {
+                GUILayout.Label(L.T("靠近屏幕上方显示提示线，碰到横线或倒三角时整排按钮向下展开。"),dim);
+                GUILayout.BeginHorizontal();
+                for(int i=0;i<Tabs.Length;i++)
+                {
+                    int bit=1<<i;
+                    bool on=GUILayout.Toggle((state.TopItems & bit)!=0,L.T(Tabs[i]),GUI.skin.button);
+                    state.TopItems=on?state.TopItems|bit:state.TopItems&~bit;
+                }
+                GUILayout.EndHorizontal();
+                state.TopHintHeight=Number(L.T("提示区高度 px"),state.TopHintHeight,48,200,false,true);
+                state.TopDuration=Number(L.T("展开用时 s"),state.TopDuration,.12f,.85f);
+                state.TopBounce=Number(L.T("回弹强度"),state.TopBounce,0,1);
+                state.TopScale=Number(L.T("图标大小"),state.TopScale,.75f,1.5f);
+                bool old=GUI.enabled;
+                GUI.enabled=old && Assets.GlassAvailable && !glassFailed;
+                state.TopGlass=GUILayout.Toggle(state.TopGlass,L.T("液态玻璃"));
+                if(state.TopGlass) state.GlassStrength=Number(L.T("玻璃强度"),state.GlassStrength,0,1);
+                GUI.enabled=old;
+            }
+            if(GUI.changed)
+            {
+                state.Dirty=true; lastChange=Time.unscaledTime;
+                if(!state.TopBar) ResetTop();
+            }
+            GUI.changed|=wasChanged;
+        }
+
+        void DrawTop()
+        {
+            if(paintTop==null) paintTop=PaintTile;
+            if(topLabel==null)
+            {
+                topLabel=new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter,
+                    fontSize=14, fontStyle=FontStyle.Bold, wordWrap=false };
+                topLabel.normal.textColor=Color.white;
+            }
+            topWindow=top.Strip;
+            if(quickLens)
+            {
+                topWindow.xMin=Mathf.Min(topWindow.xMin,top.Quick.xMin);
+                topWindow.xMax=Mathf.Max(topWindow.xMax,top.Quick.xMax);
+                topWindow.yMax=top.Quick.yMax+3;
+            }
+            else if(top.Hovered>=0 && top.HoverTime>.55f)
+            {
+                float width=Mathf.Min(Screen.width,Mathf.Max(230,topWindow.width));
+                topWindow=new Rect((Screen.width-width)*.5f,0,width,topWindow.height+28);
+            }
+            int id=GetInstanceID() ^ 0x3ccb77;
+            GUI.Window(id,topWindow,DrawTopWindow,GUIContent.none,GUIStyle.none);
+            if(topPointed && Event.current.type==EventType.Repaint) GUI.BringWindowToFront(id);
+        }
+
+        Rect Local(Rect bounds)
+        {
+            bounds.position-=topWindow.position;
+            return bounds;
+        }
+
+        void PaintTile(Rect rect,Texture texture,Color tint)
+        {
+            float upper;
+            if(!top.Clip(ref rect,texture,out upper)) return;
+            GUI.color=tint;
+            GUI.DrawTextureWithTexCoords(Local(rect),texture,new Rect(0,0,1,upper));
+        }
+
+        void DrawTopWindow(int id)
+        {
+            if(Event.current.type==EventType.Repaint)
+            {
+                int current=quickLens?1:visible?(options?5:page):-1;
+                int flags=(state.Filter?1:0) | (LensActive?2:0) | (director.Playing?4:0) | (replay.NeedsFrame || studio.Busy?16:0);
+                Color old=GUI.color;
+                try { top.Paint(paintTop,current,flags,glassFrame==Time.frameCount?glass:null); }
+                finally { GUI.color=old; }
+            }
+            for(int i=0;i<top.Count;i++)
+            {
+                if(!top.Motion.Interactive) continue;
+                int item=top.Item(i);
+                if(GUI.Button(Local(top.HitArea(i)),GUIContent.none,GUIStyle.none))
+                {
+                    if(item==1 && LensAllowed && !failed) quickLens=!quickLens;
+                    else { requestedTab=item; quickLens=false; }
+                }
+            }
+            if(Event.current.rawType==EventType.MouseUp) top.ReleasePress();
+            if(quickLens) QuickCamera(Local(top.Quick));
+            else if(top.Hovered>=0 && top.HoverTime>.55f)
+            {
+                string label=top.Hovered==5?L.T("界面"):L.T(Tabs[top.Hovered]);
+                float width=Mathf.Min(topWindow.width,Mathf.Max(94,topLabel.CalcSize(new GUIContent(label)).x+26));
+                float center=topWindow.width*.5f;
+                for(int slot=0;slot<top.Count;slot++)
+                    if(top.Item(slot)==top.Hovered) center=Local(top.Bounds(slot)).center.x;
+                var rect=new Rect(Mathf.Clamp(center-width*.5f,0,topWindow.width-width),top.Quick.y,width,26);
+                Backing(rect);
+                GUI.Label(rect,label,topLabel);
+            }
+        }
+
+        static void Backing(Rect area)
+        {
+            var old=GUI.color;
+            GUI.color=new Color(.025f,.066f,.1f,.96f);
+            GUI.DrawTexture(area,Texture2D.whiteTexture);
+            GUI.color=old;
+        }
+
+        void QuickCamera(Rect box)
+        {
+            Backing(box);
+            float x=box.x+8,y=box.y+7,w=box.width-16;
+            bool next=GUI.Toggle(new Rect(x,y,w*.45f,32),state.Camera,L.T("仿真相机"),GUI.skin.button);
+            if(next!=state.Camera) { state.Camera=next; state.Mark(); }
+            GUI.Label(new Rect(x+w*.45f,y,w*.25f,32),
+                (studio.Viewing?studio.Edit.Sample(studio.Timecode).Mm:(state.Scene==Flight && ShotDirector.CameraBusy)?effectiveFocal:state.Lens.FocalLength).ToString("0.#")+" mm",topLabel);
+            if(GUI.Button(new Rect(x+w*.70f,y,w*.3f,32),L.T("更多设置"))) requestedTab=1;
+            int lens=GUI.Toolbar(new Rect(x,y+37,w,34),state.Lens.Lens,L.List(LensTypes));
+            if(lens!=state.Lens.Lens) { state.Lens.Lens=lens; state.Mark(); }
+            bool old=GUI.enabled;
+            GUI.enabled=old && !director.Playing && !studio.Exposing && !studio.Encoding &&
+                (studio.Viewing || !(state.Scene==Flight && ShotDirector.CameraBusy));
+            float cell=w/ZoomLabels.Length;
+            for(int i=0;i<ZoomLabels.Length;i++)
+            {
+                var bounds=new Rect(x+i*cell,y+76,cell-1,32);
+                if(GUI.Button(bounds,ZoomLabels[i]))
+                {
+                    if(studio.Viewing)
+                    {
+                        var key=studio.Edit.Sample(studio.Timecode);
+                        key.Mm=Focals[i]; SetManual(studio.Edit,key);
+                    }
+                    else { state.Lens.FocalLength=Focals[i]; state.Mark(); }
+                    editing="";
+                }
+            }
+            GUI.enabled=old;
+        }
+    }
+}

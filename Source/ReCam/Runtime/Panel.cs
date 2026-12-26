@@ -1,0 +1,434 @@
+using System;
+using System.Globalization;
+using KSP.UI.Screens;
+using UnityEngine;
+
+namespace ReCam
+{
+    public sealed partial class ReCamScene
+    {
+        const string LockName="MangoTech.ReCam.Controls";
+        static readonly string[] Tabs={"滤镜","镜头","运镜","AI 试拍","回放"};
+        static readonly string[] Labels={"调色","辉光","自动曝光","镜头畸变","色差","暗角","胶片颗粒","景深","运动模糊","环境光遮蔽","屏幕空间反射","散射"};
+        static readonly string[] Modes={"关","FXAA","SMAA","TAA"};
+        static readonly string[] LensTypes={"自动","折射镜","牛顿反射镜"};
+        static readonly string[] Points={"自动","关","4","6","8","10","12"};
+        static readonly int[] Rays={-1,0,4,6,8,10,12};
+        static readonly int[] Focals={24,35,50,85,100,200,500,1000};
+        ApplicationLauncherButton button;
+        Texture2D icon;
+        Rect window=new Rect(36,88,460,660);
+        Vector2 scroll;
+        int page,effect=-1;
+        bool hidden,visible,locked,selecting,showAA,secondAA;
+        string editing="",entry="",search="";
+        GUIStyle title,dim,caption;
+        float lastChange;
+        int lastRev;
+        float fps;
+        bool options,advanced;
+        GUISkin localSkin;
+        Font unicode;
+        string fontLocale;
+
+        void InitUI()
+        {
+            GameEvents.onGUIApplicationLauncherReady.Add(AddButton);
+            GameEvents.onGUIApplicationLauncherDestroyed.Add(ButtonGone);
+            GameEvents.onHideUI.Add(Hide);
+            GameEvents.onShowUI.Add(Show);
+            if(ApplicationLauncher.Ready) AddButton();
+        }
+        void CloseUI()
+        {
+            ReleaseGlass();
+            top.Dispose();
+            Unlock();
+            GameEvents.onGUIApplicationLauncherReady.Remove(AddButton);
+            GameEvents.onGUIApplicationLauncherDestroyed.Remove(ButtonGone);
+            GameEvents.onHideUI.Remove(Hide);
+            GameEvents.onShowUI.Remove(Show);
+            if(button && ApplicationLauncher.Instance) ApplicationLauncher.Instance.RemoveModApplication(button);
+            if(icon) Destroy(icon);
+            if(localSkin) Destroy(localSkin);
+            if(unicode) Destroy(unicode);
+        }
+        void ButtonGone() { button=null; }
+        void AddButton()
+        {
+            // KSP owns the launcher. TUFX visibility preferences only apply to its own icon.
+            if(button || !ApplicationLauncher.Instance || state.Scene==Menu) return;
+            if(!icon)
+            {
+                icon=new Texture2D(38,38,TextureFormat.RGBA32,false);
+                for(int y=0;y<38;y++) for(int x=0;x<38;x++)
+                {
+                    float dx=x-18.5f,dy=y-18.5f,r=Mathf.Sqrt(dx*dx+dy*dy);
+                    float a=(Mathf.Atan2(dy,dx)+6.2832f)*3/Mathf.PI;
+                    float sector=(a+r*.045f)%1;
+                    Color ink=r>17.8f?Color.clear:r>16?new Color(.85f,.94f,.96f):
+                        r>14||r<5||sector<.065f?new Color(.06f,.10f,.15f):
+                        Color.Lerp(new Color(.20f,.72f,.84f),new Color(.89f,.99f,1),sector);
+                    icon.SetPixel(x,y,ink);
+                }
+                icon.Apply();
+            }
+            button=ApplicationLauncher.Instance.AddModApplication(Open,Close,null,null,null,null,
+                ApplicationLauncher.AppScenes.ALWAYS,icon);
+            if(visible && button) button.SetTrue(false);
+        }
+        void Open() { visible=true; }
+        void Close() { visible=false; Unlock(); SaveWhenIdle(); }
+        void Hide() { hidden=true; ResetTop(); Unlock(); }
+        void Show() { hidden=false; }
+        void Toggle()
+        {
+            if(visible) Close(); else Open();
+            if(button) { if(visible) button.SetTrue(false); else button.SetFalse(false); }
+        }
+
+        void Unlock()
+        {
+            if(locked) { InputLockManager.RemoveControlLock(LockName); locked=false; }
+        }
+        void UpdateUI()
+        {
+            if(state.Language==0 && L.GameLanguage!=KSP.Localization.Localizer.CurrentLanguage)
+                state.Localize();
+            if (Input.GetKeyDown(KeyCode.F8) && (Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt))) Toggle();
+            if(state.Revision!=lastRev) { lastRev=state.Revision; lastChange=Time.unscaledTime; state.Notice=null; }
+            if(state.Dirty && Time.unscaledTime-lastChange>1.5f)
+            {
+                SaveWhenIdle(); lastChange=Time.unscaledTime;
+            }
+            if(hidden) { Unlock(); return; }
+            Vector3 m=Input.mousePosition;
+            var pointer=new Vector2(m.x,Screen.height-m.y);
+            bool over=UpdateTop(pointer);
+            if(visible)
+            {
+                fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.12f);
+                over|=window.Contains(pointer);
+            }
+            StudioMouse(pointer,over);
+            if (over && !locked)
+            {
+                var flags=ControlTypes.CAMERACONTROLS|ControlTypes.MAP_UI|ControlTypes.TARGETING
+                    | ControlTypes.KSC_FACILITIES|ControlTypes.TWEAKABLES|ControlTypes.KEYBOARDINPUT;
+                if (HighLogic.LoadedScene==GameScenes.EDITOR) flags|=ControlTypes.EDITOR_LOCK;
+                InputLockManager.SetControlLock(flags,LockName); locked=true;
+            }
+            else if(!over) Unlock();
+        }
+
+        void SaveWhenIdle() { if(state.Dirty && !director.Playing) state.Save(); }
+        void ResetPage()
+        {
+            scroll=Vector2.zero; editing=""; selecting=false; search="";
+            effect=-1; showAA=false;
+        }
+        void InterfaceOptions()
+        {
+            GUILayout.Label(L.T("选择语言"),title);
+            int next=GUILayout.SelectionGrid(state.Language,L.Languages,3);
+            if(next!=state.Language)
+            {
+                state.Language=next;
+                state.Localize(); state.Dirty=true;
+                editing=""; GUI.FocusControl(null);
+            }
+            GUILayout.Label(L.T("跟随游戏语言")+"    /    "+KSP.Localization.Localizer.CurrentLanguage,dim);
+            if(GUILayout.Button(L.T("重新加载语言包")))
+            {
+                string tag=L.CodeFor(state.Language);
+                L.Discover(System.IO.Path.Combine(Library.ModDir,"PluginData","Languages"));
+                state.Language=L.Resolve(0,tag);
+                state.Localize(); state.Dirty=true;
+                editing=""; GUI.FocusControl(null);
+            }
+            TopOptions();
+            if(GUILayout.Button(L.T("恢复默认界面")))
+            {
+                state.TopBar=true; state.TopItems=31; state.TopHintHeight=96;
+                state.TopDuration=.36f; state.TopScale=1; ResetTop();
+                state.TopBounce=.32f; state.TopGlass=true; state.GlassStrength=.8f;
+                state.Language=0; state.Localize(); state.Dirty=true;
+                window.x=36; window.y=88;
+            }
+        }
+        void OnGUI()
+        {
+            if (!running) return;
+            if (studio.Viewing) studio.DrawFrame(hidden);
+            if (hidden) return;
+            var prev=GUI.skin;
+            try
+            {
+                if(HighLogic.Skin!=null) GUI.skin=HighLogic.Skin;
+                if(replay.Playing && GUI.Button(new Rect(Screen.width/2-178,12,356,30),L.T("正在回放，飞行仍在继续    /    Esc 返回实时画面"))) replay.Stop();
+                if(!top.Motion.Visible && top.Guide.Alpha>0 && Event.current.type==EventType.Repaint)
+                    top.PaintGuide(paintPrompt);
+                if (!visible && !top.Motion.Visible) return;
+                if(!localSkin || fontLocale!=L.Locale)
+                {
+                    if(localSkin) Destroy(localSkin);
+                    if(unicode) Destroy(unicode);
+                    fontLocale=L.Locale;
+                    localSkin=Instantiate(GUI.skin);
+                    string preferred=fontLocale.StartsWith("ko")?"Malgun Gothic":
+                        fontLocale.StartsWith("ja")?"Yu Gothic UI":
+                        fontLocale.StartsWith("zh")?(fontLocale=="zh-cn" || fontLocale.Contains("hans")?
+                        "Microsoft YaHei UI":"Microsoft JhengHei UI"):"Segoe UI";
+                    unicode=Font.CreateDynamicFontFromOSFont(new[]{preferred,"Segoe UI","Microsoft YaHei UI","Microsoft JhengHei UI","Yu Gothic UI","Malgun Gothic","Arial"},14);
+                    if(unicode) localSkin.font=unicode;
+                    localSkin.button.wordWrap=true;
+                    localSkin.toggle.wordWrap=true;
+                    localSkin.label.wordWrap=true;
+                    localSkin.button.fontSize=13;
+                    topLabel=null;
+                    title=null;
+                }
+                GUI.skin=localSkin;
+                if(top.Motion.Visible) DrawTop();
+                if(!visible) return;
+                if(title==null)
+                {
+                    title=new GUIStyle(GUI.skin.label) { fontSize=17,fontStyle=FontStyle.Bold };
+                    title.normal.textColor=new Color(.51f,.93f,1);
+                    dim=new GUIStyle(GUI.skin.label) { fontSize=12,wordWrap=true };
+                    dim.normal.textColor=new Color(.78f,.84f,.89f);
+                    caption=new GUIStyle(GUI.skin.label) { fontSize=14,wordWrap=true };
+                }
+                window.height=Mathf.Min(692,Screen.height-18);
+                window.width=Mathf.Min(L.Locale.StartsWith("zh")?460:544,Screen.width-12);
+                window.x=Mathf.Clamp(window.x,0,Screen.width-window.width);
+                window.y=Mathf.Clamp(window.y,0,Screen.height-window.height);
+                window=GUILayout.Window(GetInstanceID(),window,DrawWindow,"",GUILayout.Width(window.width),GUILayout.Height(window.height));
+            }
+            finally { GUI.skin=prev; }
+        }
+
+        void DrawWindow(int id)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("  ReCam    /    0.2.3",title);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
+            if(GUILayout.Button("A / 文",GUILayout.Width(66))) { options=!options; ResetPage(); }
+            if(GUILayout.Button("×",GUILayout.Width(32))) Toggle();
+            GUILayout.EndHorizontal();
+            if(failed) GUILayout.Label(L.T("渲染已停用，详见 KSP.log。"),caption);
+            if(studio.Exposing)
+            {
+                GUILayout.Label(L.T("离线渲染")+"    "+studio.Info,caption);
+                if(GUILayout.Button(L.T("取消导出"))) studio.CancelExport();
+                GUI.DragWindow(new Rect(0,0,window.width-55,45));
+                return;
+            }
+            GUILayout.BeginHorizontal();
+            bool filter=GUILayout.Toggle(state.Filter,L.T("滤镜"),GUI.skin.button);
+            bool lens=GUILayout.Toggle(state.Camera,L.T("仿真相机"),GUI.skin.button);
+            if(filter!=state.Filter || lens!=state.Camera)
+            {
+                state.Camera=lens; state.Filter=filter; state.Mark();
+            }
+            GUILayout.EndHorizontal();
+            if(tufxType!=null && !studio.Viewing)
+                GUILayout.Label(Replacing && !failed?L.T("ReCam 接管画面时暂停 TUFX 后处理"):L.T("TUFX 保持原样。开启上方开关后接管。"),dim);
+            int chosen=GUILayout.Toolbar(options?-1:page,L.List(Tabs));
+            if(chosen>=0 && (options || chosen!=page)) { options=false; page=chosen; ResetPage(); GUI.FocusControl(null); }
+            scroll=GUILayout.BeginScrollView(scroll);
+            GUILayout.Space(5);
+            if(options) InterfaceOptions();
+            else if(page==0) Filters();
+            else if(page==1) LensPanel();
+            else if(page==2 || page==3)
+            {
+                if(!LensActive || state.Scene!=Flight) GUILayout.Label(L.T("在飞行外部视角开启仿真相机后可试拍。"),caption);
+                if(ShotDirector.CameraToolsActive) GUILayout.Label(L.T("Camera Tools 正控制机位，ReCam 仅处理镜头与画面。"),caption);
+                if(replay.Playing || studio.Viewing) GUILayout.Label(L.T("试拍前请先结束回放"),caption);
+                else
+                {
+                    bool canPlay=!failed && LensActive && state.Scene==Flight && !ShotDirector.CameraBusy;
+                    if(page==2) director.Draw(state.Lens,canPlay);
+                    else assistant.Draw(director,state.Lens,canPlay);
+                }
+            }
+            else ReplayPanel();
+            GUILayout.EndScrollView();
+            if(!string.IsNullOrEmpty(state.Notice)) GUILayout.Label(L.Message(state.Notice),dim);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button(L.T("保存设置"))) { if(!director.Playing) state.Save(); else state.Notice="运镜停止后再保存"; }
+            if(GUILayout.Button(L.T("导出 TUFX 预设"))) state.Export();
+            GUILayout.Label("Alt + F8",dim,GUILayout.Width(65));
+            GUILayout.EndHorizontal();
+            GUI.DragWindow(new Rect(0,0,window.width-55,45));
+        }
+
+        void LensPanel()
+        {
+            if(studio.Viewing) { CameraControls(studio); KeyControls(studio); return; }
+            var c=state.Lens;
+            if(!LensAllowed) GUILayout.Label(L.T("地图、舱内、编辑器及主菜单暂停镜头，保留滤镜。"),dim);
+            bool passive=state.Scene==Flight && ShotDirector.CameraBusy;
+            if(passive) GUILayout.Label(L.T(ShotDirector.CameraToolsActive?"Camera Tools 控制视场角，按实时焦距计算镜头效果。":"当前相机由其他控制器接管。"),dim);
+            bool reflected=passive?mirror:c.IsReflector;
+            int count=passive && c.Spikes<0?(reflected?4:c.Aperture<c.SixAt?0:c.Aperture<c.EightAt?6:8):c.SpikeCount;
+            GUILayout.Label((Linked?L.T("ReAtmo 联动"):L.T("独立光学"))+"    "+(reflected?L.T("牛反"):L.T("折射"))+"    "+count+L.T(" 条星芒"),title);
+            if(passive) GUILayout.Label(L.T("焦距 mm")+"    "+effectiveFocal.ToString("F1"),dim);
+            bool before=GUI.changed; GUI.changed=false;
+            bool enabledBefore=GUI.enabled;
+            GUI.enabled=!director.Playing && !passive;
+            c.FocalLength=Number(L.T("焦距 mm"),c.FocalLength,8,2000,true);
+            GUILayout.BeginHorizontal();
+            foreach(int f in Focals) if(GUILayout.Button(f.ToString())) { c.FocalLength=f; editing=""; GUI.changed=true; }
+            GUILayout.EndHorizontal();
+            GUI.enabled=enabledBefore;
+            FormatControls(c,ref c.FocalLength,primary?primary.aspect:1.7778f,passive,director.Playing);
+            c.Lens=GUILayout.Toolbar(c.Lens,L.List(LensTypes));
+            GUILayout.Label(L.T("自动模式超过 100 mm 切换牛反，抑制色差和镜片鬼影。").Replace("100",c.ReflectorAt.ToString("0.#")),dim);
+            SensorControls(c);
+            c.Turbulence=Number(L.T("空气扰动"),c.Turbulence,0,4);
+            FocusControls(ref c.DepthOfField,ref c.FocusDistance,ref c.FocusTrim,c.Aperture,c.SensorWidth,
+                primary?primary.pixelWidth:Screen.width,AutoDistance());
+            GUILayout.Label(L.T("光圈星芒"),caption);
+            c.Spikes=Rays[GUILayout.Toolbar(Math.Max(0,Array.IndexOf(Rays,c.Spikes)),L.List(Points))];
+            c.FlareStrength=Number(L.T("耀斑强度"),c.FlareStrength,0,3);
+            GUI.enabled=enabledBefore && Assets.GlintsAvailable;
+            state.Glints=GUILayout.Toggle(state.Glints,L.T("高亮物体星芒"));
+            if(state.Glints && Assets.GlintsAvailable)
+            {
+                state.Threshold=Number(L.T("高光阈值"),state.Threshold,.6f,16,true);
+                state.GlintGain=Number(L.T("星芒强度"),state.GlintGain,0,3);
+            }
+            GUI.enabled=enabledBefore && Assets.DropsAvailable;
+            state.Droplets=GUILayout.Toggle(state.Droplets,L.T("云层凝结水珠"));
+            if(state.Droplets && Assets.DropsAvailable)
+            {
+                GUILayout.Label(weather?L.T("已连接云层数据"):L.T("等待云层数据"),dim);
+                state.Water=Number(L.T("水珠数量"),state.Water,.1f,3);
+                state.Wind=Number(L.T("气流吹散强度"),state.Wind,0,3);
+                state.Evaporate=Number(L.T("蒸发时间 s"),state.Evaporate,1,60);
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button(L.T("水珠预览"))) state.MistUntil=Time.unscaledTime+3;
+                if(GUILayout.Button(L.T("擦净镜头"))) { state.MistUntil=0; state.Clean=true; }
+                GUILayout.EndHorizontal();
+            }
+            GUI.enabled=enabledBefore;
+            if(!Assets.GlintsAvailable || !Assets.DropsAvailable) GUILayout.Label(L.T("显卡不支持部分镜头效果，已停用对应选项。"),dim);
+            if(GUILayout.Button(L.T("高级光学"))) advanced=!advanced;
+            if(advanced)
+            {
+                c.Crosswind=Number(L.T("横风 m/s"),c.Crosswind,-40,40);
+                c.Diffraction=GUILayout.Toggle(c.Diffraction,L.T("光圈衍射柔化"));
+                c.ReflectorAt=Number(L.T("牛反切换 mm"),c.ReflectorAt,8,2000,true);
+                c.SixAt=Number(L.T("六芒起始 f/"),c.SixAt,1,31);
+                c.EightAt=Number(L.T("八芒起始 f/"),c.EightAt,c.SixAt+.1f,32);
+                c.SpikeLength=Number(L.T("星芒长度"),c.SpikeLength,.1f,2);
+                c.FlowRate=Number(L.T("扰动速度"),c.FlowRate,0,4);
+                c.Exhaust=Number(L.T("尾焰热流"),c.Exhaust,0,4);
+            }
+            if(!director.Playing && GUILayout.Button(L.T("重置镜头")))
+            {
+                state.Lens=new CameraSettings();
+                state.Clean=true; state.MistUntil=0;
+                state.Glints=state.Droplets=true;
+                state.Threshold=1.5f; state.Evaporate=12;
+                state.Water=state.Wind=state.GlintGain=1;
+                GUI.changed=true;
+            }
+            if(GUI.changed) { state.Dirty=true; lastChange=Time.unscaledTime; }
+            GUI.changed|=before;
+        }
+
+        void SensorControls(CameraSettings c)
+        {
+            c.Aperture=Number(L.T("光圈  f /"),c.Aperture,1,32,true);
+            c.AutoExposure=GUILayout.Toggle(c.AutoExposure,L.T("自动补偿光圈和快门，保留 ISO 增益"));
+            c.ShutterSpeed=Number(L.T("快门 1/s"),c.ShutterSpeed,15,8000,true,true);
+            float iso=Number("ISO",c.Iso,25,12800,true,true);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("ISO ÷ 2")) iso=Mathf.Max(25,Mathf.Round(iso*.5f));
+            if(GUILayout.Button("ISO 100")) iso=100;
+            if(GUILayout.Button("ISO × 2")) iso=Mathf.Min(12800,iso*2);
+            GUILayout.EndHorizontal();
+            if(c.Iso!=iso)
+            {
+                if(Event.current.type==EventType.Used && Event.current.rawType==EventType.MouseUp) editing="";
+                c.Iso=iso;
+                GUI.changed=true;
+            }
+            c.Exposure=Number(L.T("曝光 EV"),c.Exposure,-5,5);
+        }
+
+        float AutoDistance()
+        {
+            if(!primary || state.Scene!=Flight || !FlightGlobals.ready || FlightGlobals.ActiveVessel==null) return 1500;
+            var tr=primary.transform;
+            float z=Vector3.Dot(FlightGlobals.ActiveVessel.CoM-tr.position,tr.forward);
+            return z>.1f?z:1500;
+        }
+        void FocusControls(ref bool on,ref float distance,ref float trim,float aperture,float gate,int width,float target)
+        {
+            bool previous=on;
+            on=GUILayout.Toggle(on,L.T("物理景深   ·   覆盖滤镜景深"));
+            float old=distance,initial=trim;
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button(L.T("自动跟焦"))) { distance=0; trim=0; on=true; editing=""; }
+            if(GUILayout.Button(L.T("锁定距离"))) { distance=Mathf.Clamp(target,.1f,100000); on=true; editing=""; }
+            if(GUILayout.Button("∞",GUILayout.Width(50))) { distance=100000; trim=0; on=true; editing=""; }
+            GUILayout.EndHorizontal();
+            distance=Number(L.T("对焦距离 m"),distance,0,100000,true);
+            trim=Number(L.T("焦点微调 μm"),trim,-300,300);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("−5 μm")) { trim=Mathf.Max(-300,trim-5); editing=""; }
+            if(GUILayout.Button("0 μm")) { trim=0; editing=""; }
+            if(GUILayout.Button("+5 μm")) { trim=Mathf.Min(300,trim+5); editing=""; }
+            if(GUILayout.Button(L.T("轻微失焦")))
+            {
+                // At the tracked plane target a circle of confusion of ~1.2 pixels in diameter.
+                trim=Mathf.Clamp(1.2f*gate*aperture/Mathf.Max(1,width)*1000,1,300);
+                on=true; editing="";
+            }
+            GUILayout.EndHorizontal();
+            if(old!=distance || initial!=trim) { on=true; GUI.changed=true; }
+            if(previous!=on) GUI.changed=true;
+            if(on)
+            {
+                float diameter=Mathf.Abs(trim)*.001f*width/(gate*aperture);
+                GUILayout.Label((distance==0?"AF   "+target.ToString("0.##"):"MF   "+distance.ToString("0.##"))+
+                    " m     ·     "+L.T("微调弥散直径")+" ≈ "+diameter.ToString("0.00")+" px",dim);
+            }
+            else GUILayout.Label(L.T("距离为 0 时自动对焦活动飞船。"),dim);
+        }
+
+        float Number(string label,float value,float low,float high,bool log=false,bool integer=false)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label,caption,GUILayout.Width(149));
+            float offset=low<=0?1-low:0;
+            float v=Mathf.Clamp(value,low,high);
+            float t=log?Mathf.InverseLerp(Mathf.Log(low+offset),Mathf.Log(high+offset),Mathf.Log(v+offset)):Mathf.InverseLerp(low,high,v);
+            float moved=GUILayout.HorizontalSlider(t,0,1);
+            if(!Mathf.Approximately(t,moved))
+            {
+                value=log?Mathf.Exp(Mathf.Lerp(Mathf.Log(low+offset),Mathf.Log(high+offset),moved))-offset:Mathf.Lerp(low,high,moved);
+                editing=""; GUI.FocusControl(null);
+            }
+            string display=value.ToString("0.####",CultureInfo.InvariantCulture);
+            GUI.SetNextControlName(label);
+            string old=editing==label?entry:display;
+            string text=GUILayout.TextField(old,12,GUILayout.Width(84));
+            if(text!=old)
+            {
+                editing=label; entry=text;
+                float number;
+                if(ProfileNumbers.TryFloat(text.Replace(',','.'),out number) && number>=low && number<=high) value=number;
+            }
+            if(editing==label && (GUI.GetNameOfFocusedControl()!=label || Event.current.keyCode==KeyCode.Return))
+            { editing=""; GUI.FocusControl(null); }
+            GUILayout.EndHorizontal();
+            return integer?Mathf.Round(value):value;
+        }
+    }
+}

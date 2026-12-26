@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <OutputType>Exe</OutputType>
+    <DebugType>none</DebugType>
+    <Version>0.2.3</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Source/ReCam/Movies/*.cs" />
+    <Compile Include="../../Source/ReCam/Replay/ReplayClip.cs" />
+    <Compile Include="../../Source/ReCam/Language/L.cs" />
+    <EmbeddedResource Include="../../Source/ReCam/Language/*.tsv" WithCulture="false" />
+  </ItemGroup>
+</Project>

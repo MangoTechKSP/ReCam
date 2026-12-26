@@ -1,0 +1,69 @@
+画面录像	Video capture	畫面錄影	画面録画	Видеозапись	Videoaufnahme	Grabar vídeo	Capture vidéo	Registrazione video	Gravar vídeo	화면 녹화	Nagrywanie obrazu
+轨迹重拍	Reshoot flight	軌跡重拍	飛行を再撮影	Пересъёмка	Flug neu filmen	Volver a filmar	Refilmer le vol	Riprendi il volo	Refilmar voo	비행 재촬영	Ponowne ujęcie
+录制飞行轨迹	Record flight path	記錄飛行軌跡	飛行経路を記録	Записать траекторию	Flugbahn aufzeichnen	Grabar trayectoria	Enregistrer la trajectoire	Registra traiettoria	Gravar trajetória	비행 경로 기록	Nagraj trajektorię lotu
+飞行记录	Flight recordings	飛行紀錄	飛行記録	Записи полётов	Flugaufnahmen	Vuelos grabados	Vols enregistrés	Voli registrati	Voos gravados	비행 기록	Nagrania lotów
+在飞行外部视角使用	Use the external flight view	請在飛行外部視角使用	飛行中の外部視点で使用してください	Перейдите к внешнему виду в полёте	Im Flug zur Außenansicht wechseln	Usa la vista exterior en vuelo	Passez en vue externe en vol	Usa la visuale esterna in volo	Use a vista externa durante o voo	비행 외부 시점에서 사용하세요	Użyj widoku zewnętrznego podczas lotu
+刷新列表	Refresh list	重新整理清單	一覧を更新	Обновить список	Liste aktualisieren	Actualizar lista	Actualiser la liste	Aggiorna elenco	Atualizar lista	목록 새로 고침	Odśwież listę
+打开文件夹	Open folder	開啟資料夾	フォルダーを開く	Открыть папку	Ordner öffnen	Abrir carpeta	Ouvrir le dossier	Apri cartella	Abrir pasta	폴더 열기	Otwórz folder
+载入	Load	載入	読み込む	Загрузить	Laden	Cargar	Charger	Carica	Carregar	불러오기	Wczytaj
+改名	Rename	重新命名	名前を変更	Переименовать	Umbenennen	Renombrar	Renommer	Rinomina	Renomear	이름 변경	Zmień nazwę
+重拍预览	Preview reshoot	重拍預覽	再撮影プレビュー	Просмотр пересъёмки	Vorschau der Neuaufnahme	Ver nueva toma	Aperçu de la prise	Anteprima ripresa	Prévia da nova tomada	재촬영 미리 보기	Podgląd ujęcia
+退出预览	Exit preview	退出預覽	プレビューを終了	Закрыть просмотр	Vorschau schließen	Salir de la vista previa	Quitter l’aperçu	Chiudi anteprima	Sair da prévia	미리 보기 종료	Zamknij podgląd
+前一帧	Previous frame	上一影格	前のフレーム	Пред. кадр	Vorheriges Bild	Fotograma anterior	Image précédente	Fotogramma prec.	Quadro anterior	이전 프레임	Poprzednia klatka
+后一帧	Next frame	下一影格	次のフレーム	След. кадр	Nächstes Bild	Fotograma siguiente	Image suivante	Fotogramma succ.	Próximo quadro	다음 프레임	Następna klatka
+机位	Camera view	機位	カメラ視点	Ракурс	Kamerablick	Vista de cámara	Point de vue	Inquadratura	Vista da câmera	카메라 시점	Ujęcie
+自由机位	Free camera	自由機位	自由視点	Свободная камера	Freie Kamera	Cámara libre	Caméra libre	Camera libera	Câmera livre	자유 시점	Wolna kamera
+跟随飞船	Follow craft	跟隨飛船	機体を追尾	За аппаратом	Schiff folgen	Seguir nave	Suivre le vaisseau	Segui veicolo	Seguir nave	기체 추적	Śledź statek
+飞越	Fly-by	飛越	フライバイ	Пролёт	Vorbeiflug	Sobrevuelo	Survol	Sorvolo	Sobrevoo	플라이바이	Przelot
+无人机	Drone	無人機	ドローン	Дрон	Drohne	Dron	Drone	Drone	Drone	드론	Dron
+前视	Forward view	前視	前方視点	Вид вперёд	Blick nach vorn	Vista al frente	Vue vers l’avant	Vista in avanti	Vista para a frente	전방 시점	Widok w przód
+船头	Nose	船頭	機首	Нос	Bug	Proa	Nez	Prua	Proa	기수	Dziób
+船尾	Tail	船尾	機尾	Хвост	Heck	Popa	Arrière	Poppa	Popa	꼬리	Rufa
+侧面	Side	側面	側面	Сбоку	Seite	Lateral	Côté	Lato	Lateral	측면	Bok
+俯仰角 °	Pitch °	俯仰角 °	ピッチ °	Тангаж °	Nickwinkel °	Cabeceo °	Tangage °	Beccheggio °	Arfagem °	피치 (°)	Pochylenie (°)
+距离 m	Distance (m)	距離 m	距離 (m)	Расстояние (м)	Abstand (m)	Distancia (m)	Distance (m)	Distanza (m)	Distância (m)	거리 (m)	Odległość (m)
+横滚 °	Roll °	橫滾 °	ロール °	Крен °	Rollwinkel °	Alabeo °	Roulis °	Rollio °	Rolagem °	롤 (°)	Przechylenie (°)
+水平偏转 °	Pan offset °	水平偏轉 °	水平オフセット °	Поворот °	Schwenk °	Giro horizontal °	Décalage horiz. °	Rotazione orizz. °	Desvio horiz. °	가로 회전 (°)	Odchylenie w poziomie (°)
+垂直偏转 °	Tilt offset °	垂直偏轉 °	垂直オフセット °	Наклон °	Neigung °	Giro vertical °	Décalage vert. °	Rotazione vert. °	Desvio vert. °	세로 회전 (°)	Odchylenie w pionie (°)
+显示飞船	Show craft	顯示飛船	機体を表示	Показать аппарат	Schiff anzeigen	Mostrar nave	Afficher le vaisseau	Mostra veicolo	Mostrar nave	기체 표시	Pokaż statek
+显示轨迹	Show path	顯示軌跡	軌跡を表示	Показать траекторию	Flugbahn anzeigen	Mostrar trayectoria	Afficher la trajectoire	Mostra traiettoria	Mostrar trajetória	경로 표시	Pokaż trajektorię
+跟随关键帧	Follow keyframes	跟隨關鍵影格	キーフレームに従う	По ключевым кадрам	Keyframes folgen	Seguir fotogramas clave	Suivre les images clés	Segui fotogrammi chiave	Seguir quadros-chave	키프레임 따라가기	Podążaj za klatkami kluczowymi
+新增或更新	Add or update	新增或更新	追加または更新	Добавить или обновить	Neu oder aktualisieren	Añadir o actualizar	Ajouter ou modifier	Aggiungi o aggiorna	Adicionar ou atualizar	추가 또는 갱신	Dodaj lub zaktualizuj
+删除此帧	Delete keyframe	刪除此影格	キーを削除	Удалить ключ	Keyframe löschen	Borrar fotograma clave	Supprimer la clé	Elimina fotogramma chiave	Excluir quadro-chave	키프레임 삭제	Usuń klatkę kluczową
+硬切	Hard cut	硬切	カット切替	Резкая склейка	Harter Schnitt	Corte directo	Coupe franche	Stacco netto	Corte seco	즉시 전환	Ostre cięcie
+保存机位	Save camera setup	儲存機位	視点を保存	Сохранить ракурс	Kamera speichern	Guardar cámara	Enregistrer la caméra	Salva inquadratura	Salvar câmera	카메라 설정 저장	Zapisz ustawienie kamery
+加载机位	Load camera setup	載入機位	視点を読み込む	Загрузить ракурс	Kamera laden	Cargar cámara	Charger la caméra	Carica inquadratura	Carregar câmera	카메라 설정 불러오기	Wczytaj ustawienie kamery
+导入运镜	Import camera moves	匯入運鏡	カメラワークを取り込む	Импорт движения камеры	Kamerafahrt importieren	Importar movimiento	Importer le mouvement	Importa movimento	Importar movimento	카메라 경로 가져오기	Importuj ruch kamery
+离线渲染	Offline render	離線算圖	オフライン描画	Офлайн-рендер	Offline rendern	Render sin conexión	Rendu hors ligne	Rendering offline	Render offline	오프라인 렌더링	Renderowanie offline
+输出尺寸	Output size	輸出尺寸	出力サイズ	Разрешение	Ausgabegröße	Tamaño de salida	Taille de sortie	Dimensioni di uscita	Tamanho de saída	출력 크기	Rozdzielczość wyjściowa
+原生渲染	Full resolution	原生解析度	フル解像度	Полное разрешение	Volle Auflösung	Resolución completa	Pleine résolution	Risoluzione piena	Resolução total	원본 해상도	Pełna rozdzielczość
+半分辨率渲染	Half resolution	半解析度	半分の解像度	Половина разрешения	Halbe Auflösung	Media resolución	Demi-résolution	Metà risoluzione	Metade da resolução	절반 해상도	Połowa rozdzielczości
+仅保存序列	Image sequence only	僅儲存影格序列	連番画像のみ保存	Только кадры	Nur Bildsequenz	Solo secuencia de imágenes	Séquence d’images seule	Solo sequenza di immagini	Só sequência de imagens	이미지 시퀀스만 저장	Zapisz tylko sekwencję obrazów
+每轮帧数	Frames per batch	每批影格數	一括描画枚数	Кадров за цикл	Bilder pro Durchlauf	Fotogramas por lote	Images par lot	Fotogrammi per ciclo	Quadros por lote	한 번에 처리할 프레임 수	Klatki na partię
+播放时暂停飞行	Pause flight during playback	回放時暫停飛行	再生中は飛行を一時停止	Останавливать полёт при просмотре	Flug bei Wiedergabe pausieren	Pausar vuelo al reproducir	Suspendre le vol pendant la lecture	Pausa volo in riproduzione	Pausar voo durante a reprodução	재생 중 비행 일시 정지	Wstrzymaj lot na czas odtwarzania
+暂停飞行中	Flight paused	飛行已暫停	飛行を一時停止中	Полёт приостановлен	Flug pausiert	Vuelo en pausa	Vol en pause	Volo in pausa	Voo em pausa	비행 일시 정지 중	Lot wstrzymany
+不包含界面和声音	No interface or audio	不含介面和聲音	UI と音声は含みません	Без интерфейса и звука	Ohne Oberfläche und Ton	Sin interfaz ni sonido	Sans interface ni son	Senza interfaccia e audio	Sem interface nem áudio	UI와 오디오 제외	Bez interfejsu i dźwięku
+运动补偿升帧	Motion interpolation	運動補償補幀	動き補償フレーム補間	Интерполяция движения	Bewegungskompensation	Interpolación de movimiento	Interpolation de mouvement	Interpolazione del moto	Interpolação de movimento	모션 보상 프레임 보간	Interpolacja z kompensacją ruchu
+自动重定位 m	Reposition at (m)	自動移位距離 m	自動再配置距離 (m)	Смена точки (м)	Neuposition ab (m)	Reposicionar a (m)	Replacer à (m)	Riposiziona a (m)	Reposicionar a (m)	자동 재배치 거리 (m)	Zmień pozycję po (m)
+剩余空间	Free space	可用空間	空き容量	Свободно	Freier Speicher	Espacio libre	Espace libre	Spazio libero	Espaço livre	여유 공간	Wolne miejsce
+请先停止录像	Stop video capture first	請先停止錄影	先に録画を停止してください	Сначала остановите запись	Zuerst die Aufnahme stoppen	Detén antes la grabación	Arrêtez d’abord la capture	Prima interrompi la registrazione	Pare a gravação primeiro	먼저 녹화를 중지하세요	Najpierw zatrzymaj nagrywanie obrazu
+已保存机位	Camera setup saved	已儲存機位	視点を保存しました	Ракурс сохранён	Kamera gespeichert	Cámara guardada	Caméra enregistrée	Inquadratura salvata	Câmera salva	카메라 설정 저장됨	Zapisano ustawienie kamery
+无记录	No recordings	無紀錄	記録なし	Нет записей	Keine Aufnahmen	Sin grabaciones	Aucun enregistrement	Nessuna registrazione	Sem gravações	기록 없음	Brak nagrań
+轨迹文件夹	Flight path folder	軌跡資料夾	飛行経路フォルダー	Папка траекторий	Flugbahnordner	Carpeta de trayectorias	Dossier des trajectoires	Cartella traiettorie	Pasta de trajetórias	비행 경로 폴더	Folder trajektorii
+飞行数据	Flight data	飛行資料	飛行データ	Данные полёта	Flugdaten	Datos de vuelo	Données de vol	Dati di volo	Dados de voo	비행 데이터	Dane lotu
+机位关键帧	Camera keyframes	機位關鍵影格	カメラのキーフレーム	Ключевые кадры камеры	Kamera-Keyframes	Fotogramas clave de cámara	Images clés de caméra	Fotogrammi chiave camera	Quadros-chave da câmera	카메라 키프레임	Klatki kluczowe kamery
+载入需要同一天体	Return to the same celestial body to load	請回到相同天體再載入	同じ天体に戻って読み込んでください	Вернитесь к тому же небесному телу для загрузки	Zum Laden zum selben Himmelskörper zurückkehren	Vuelve al mismo cuerpo celeste para cargar	Revenez au même astre pour charger	Torna allo stesso corpo celeste per caricare	Volte ao mesmo corpo celeste para carregar	기록한 천체에서만 불러올 수 있습니다	Aby wczytać nagranie, wróć na to samo ciało niebieskie
+切换模式将停止预览	Switching modes ends the preview	切換模式會停止預覽	モードを変えるとプレビューが終了します	Смена режима завершит просмотр	Moduswechsel beendet die Vorschau	Cambiar de modo cierra la vista previa	Changer de mode ferme l’aperçu	Cambiare modalità chiude l’anteprima	Mudar de modo encerra a prévia	모드를 바꾸면 미리 보기가 종료됩니다	Zmiana trybu zakończy podgląd
+相机位置	Camera position	相機位置	カメラ位置	Положение камеры	Kameraposition	Posición de cámara	Position de la caméra	Posizione camera	Posição da câmera	카메라 위치	Pozycja kamery
+工作目录	Working folder	工作目錄	作業フォルダー	Рабочая папка	Arbeitsordner	Carpeta de trabajo	Dossier de travail	Cartella di lavoro	Pasta de trabalho	작업 폴더	Folder roboczy
+目标帧率	Target frame rate	目標影格率	目標フレームレート	Целевая частота кадров	Zielbildrate	FPS objetivo	Cadence cible	FPS desiderati	FPS desejados	목표 프레임 속도	Docelowe kl./s
+预览	Preview	預覽	プレビュー	Просмотр	Vorschau	Vista previa	Aperçu	Anteprima	Prévia	미리 보기	Podgląd
+入点	In point	入點	イン点	Вход	In-Punkt	Entrada	Point d’entrée	Inizio	Entrada	시작점	Początek
+出点	Out point	出點	アウト点	Выход	Out-Punkt	Salida	Point de sortie	Fine	Saída	종료점	Koniec
+帧序列	Frame sequence	影格序列	連番画像	Последовательность кадров	Bildsequenz	Secuencia de imágenes	Séquence d’images	Sequenza di immagini	Sequência de imagens	프레임 시퀀스	Sekwencja klatek
+暂停后调整机位	Pause to adjust the camera	暫停後調整機位	一時停止して視点を調整	Для смены ракурса нажмите паузу	Zum Einstellen der Kamera pausieren	Pausa para ajustar la cámara	Mettez en pause pour régler la caméra	Metti in pausa per regolare la camera	Pause para ajustar a câmera	일시 정지 후 카메라 위치를 조정하세요	Wstrzymaj odtwarzanie, aby ustawić kamerę
+按右键拖动旋转，滚轮调整距离。	Right-drag to rotate. Scroll to change distance.	按住右鍵拖曳旋轉，滾輪調整距離。	右ドラッグで回転、ホイールで距離を調整。	Вращайте правой кнопкой мыши, меняйте расстояние колёсиком.	Zum Drehen mit rechts ziehen. Mausrad für den Abstand.	Arrastra con el botón derecho para girar. Rueda para ajustar la distancia.	Faites glisser avec le bouton droit pour tourner. Réglez la distance à la molette.	Trascina con il tasto destro per ruotare. Usa la rotella per la distanza.	Arraste com o botão direito para girar. Use a roda para ajustar a distância.	마우스 오른쪽 버튼을 누른 채 드래그해 회전하고 휠로 거리를 조절하세요.	Przeciągnij prawym przyciskiem myszy, aby obrócić kamerę. Kółkiem zmienisz odległość.
+HDR 需要浮点渲染目标	HDR requires an ARGBHalf or ARGBFloat target	HDR 需要浮點算圖目標	HDR には浮動小数点の描画先が必要です	Для HDR нужен буфер с плавающей точкой	HDR erfordert einen Gleitkommapuffer	HDR requiere un búfer de punto flotante	Le HDR requiert un tampon en virgule flottante	HDR richiede un buffer in virgola mobile	HDR requer um buffer de ponto flutuante	HDR에는 ARGBHalf 또는 ARGBFloat 렌더 타깃이 필요합니다	HDR wymaga bufora ARGBHalf lub ARGBFloat
+需要离线录制器	Offline recorder required	需要離線錄製器	オフライン録画が必要です	Нужна офлайн-запись	Offline-Aufnahme erforderlich	Se requiere grabación sin conexión	Enregistrement hors ligne requis	Serve la registrazione offline	Gravação offline necessária	오프라인 녹화기가 필요합니다	Wymagany jest rejestrator offline
+离线帧数不符	Offline frame count mismatch	離線影格數不符	オフラインのフレーム数が一致しません	Не совпадает число кадров	Bildanzahl weicht ab	No coincide el número de fotogramas	Nombre d’images incorrect	Numero di fotogrammi errato	Número de quadros incorreto	오프라인 프레임 수가 일치하지 않습니다	Niezgodna liczba klatek renderowanych offline
+图像编码失败	Image encoding failed	影像編碼失敗	画像のエンコード失敗	Ошибка кодирования кадра	Bildcodierung fehlgeschlagen	Error al codificar imagen	Échec de l’encodage de l’image	Codifica immagine non riuscita	Falha na codificação da imagem	이미지 인코딩 실패	Błąd kodowania obrazu

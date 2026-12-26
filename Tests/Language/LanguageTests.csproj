@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Source/ReCam/Language/L.cs" />
+    <Compile Include="../../Source/ReCam/Profiles/EffectCatalog.cs" />
+    <EmbeddedResource Include="../../Source/ReCam/Language/*.tsv" WithCulture="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace ReCam.EditorTools
+{
+    public static class ColorRenderChecks
+    {
+        const int N=8, W=64, H=32;
+        static float Display(float linear) => Mathf.LinearToGammaSpace(linear);
+        static float Linear(float display) => Mathf.GammaToLinearSpace(display);
+        static bool Gamma => QualitySettings.activeColorSpace==ColorSpace.Gamma;
+
+        static Texture2D Strip(bool vertical)
+        {
+            var t=new Texture2D(vertical?N:N*N,vertical?N*N:N,TextureFormat.RGBAFloat,false,true)
+                {filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+            for(int z=0;z<N;z++) for(int y=0;y<N;y++) for(int x=0;x<N;x++)
+            {
+                float d=N-1;
+                t.SetPixel(vertical?y:z*N+x,vertical?z*N+x:y,new Color(1-x/d,y/d,z/d,1));
+            }
+            t.Apply();
+            return t;
+        }
+        static Texture3D Cube()
+        {
+            var cube=new Texture3D(N,N,N,TextureFormat.RGBAHalf,false)
+                {filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+            var data=new Color[N*N*N];
+            for(int z=0;z<N;z++) for(int y=0;y<N;y++) for(int x=0;x<N;x++)
+                data[(z*N+y)*N+x]=new Color(z/(N-1f),x/(N-1f),y/(N-1f),1);
+            cube.SetPixels(data);
+            cube.Apply();
+            return cube;
+        }
+        static float LogC(float v) => v<.011361f ? v*5.301883f+.092814f :
+            .244161f*Mathf.Log10(5.555556f*v+.047996f)+.386036f;
+
+        public static void Run(Shader[] shaders,string root)
+        {
+            var old=RenderTexture.active;
+            var chart=new Texture2D(W,H,TextureFormat.RGBAFloat,false,true);
+            var pixel=new Texture2D(1,1,TextureFormat.RGBAFloat,false,true);
+            var input=new RenderTexture(W,H,0,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear);
+            var output=new RenderTexture(W,H,0,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear);
+            var map=new Dictionary<string,Texture> { ["flat"]=Strip(false),["vertical"]=Strip(true),["cube"]=Cube() };
+            var report=new List<string> {"case\tactual\texpected\ttolerance"};
+            int revision=0;
+            try
+            {
+                void Fill(float r,float g,float b)
+                {
+                    var c=Gamma ? new Color(r,g,b,.75f) : new Color(Linear(r),Linear(g),Linear(b),.75f);
+                    for(int i=0;i<W*H;i++) chart.SetPixel(i%W,i/W,c);
+                    chart.Apply();
+                    Graphics.Blit(chart,input);
+                }
+                void Check(string label,float actual,float expected,float tolerance=.008f)
+                {
+                    report.Add(FormattableString.Invariant($"{label}\t{actual:R}\t{expected:R}\t{tolerance:R}"));
+                    if(!(Mathf.Abs(actual-expected)<tolerance))
+                        throw new Exception("Color check "+label+" got "+actual+" expected "+expected);
+                }
+                Texture Find(string id) => map.TryGetValue(id,out var t)?t:null;
+                using(var stage=new FinishPipeline(name=>Array.Find(shaders,s=>s.name==name),Find))
+                {
+                    Color Read(CamProfile p,int x=W/2)
+                    {
+                        stage.Configure(p,++revision,false,false,0);
+                        stage.Render(input,output);
+                        RenderTexture.active=output;
+                        pixel.ReadPixels(new Rect(x,H/2,1,1),0,0,false);
+                        var raw=pixel.GetPixel(0,0);
+                        return Gamma?raw:new Color(Display(raw.r),Display(raw.g),Display(raw.b),raw.a);
+                    }
+                    Fill(.2f,.45f,.8f);
+                    var profile=new CamProfile();
+                    var grade=profile.Ensure("ColorGrading");
+                    grade.Set("GradingMode","LowDefinitionRange");
+                    grade.Set("Tonemapper","ACES");
+                    grade.Set("PostExposure",4);
+                    grade.Set("LdrLut","flat");
+                    var v=Read(profile);
+                    Check("LDR prior to grading",v.r,.8f);
+                    Check("LDR green",v.g,.45f);
+                    Check("LDR blue",v.b,.8f);
+                    Check("alpha preservation",v.a,.75f);
+                    grade.Set("LdrLut","vertical");
+                    Check("vertical strip",Read(profile).r,.8f);
+                    grade.Set("LdrLutContribution",.5f);
+                    Check("display-domain LUT blend",Read(profile).r,.5f);
+                    grade.Set("Brightness",-50);
+                    Check("brightness applied after lookup",Read(profile).r,.25f);
+                    grade.Set("GradingMode","HighDefinitionRange");
+                    grade.Set("Tonemapper","None");
+                    grade.Set("PostExposure",0);
+                    Check("HDR isolates LDR controls",Read(profile).r,.2f);
+                    int bakes=stage.GradeBakes;
+                    for(int i=0;i<128;i++) stage.Configure(profile,++revision,(i&1)>0,false,i*.001f);
+                    Check("no rebakes during unrelated changes",stage.GradeBakes,bakes,.5f);
+                    grade.Set("PostExposure",1);
+                    Check("HDR post exposure",Linear(Read(profile).b),2*Linear(.8f),.012f);
+                    Check("grade change baked once",stage.GradeBakes,bakes+1,.5f);
+                    grade.Set("GradingMode","External");
+                    grade.Set("ExternalLut","cube");
+                    grade.Set("Saturation",-100);
+                    v=Read(profile);
+                    Check("LogC3 cube R from B",Linear(v.r),LogC(2*Linear(.8f)));
+                    Check("LogC3 cube G from R",Linear(v.g),LogC(2*Linear(.2f)));
+                    Check("LogC3 cube B from G",Linear(v.b),LogC(2*Linear(.45f)));
+                    grade.Set("ExternalLut","flat");
+                    Check("LogC3 strip",Linear(Read(profile).r),1-LogC(2*Linear(.2f)));
+                    grade.Set("ExternalLut","not-found");
+                    Check("missing LUT bypass",Linear(Read(profile).b),2*Linear(.8f),.012f);
+                    profile=new CamProfile();
+                    grade=profile.Ensure("ColorGrading");
+                    grade.Set("GradingMode","LowDefinitionRange");
+                    grade.Curves["MasterCurve"]=new CamCurve(new[]{"0,0.4","1,0.4"});
+                    grade.Curves["RedCurve"]=new CamCurve(new[]{"0,1,-1,-1","1,0,-1,-1"});
+                    v=Read(profile);
+                    Check("master spline",v.b,.4f);
+                    Check("per-channel spline",v.r,.6f);
+                    profile=new CamProfile();
+                    var vignette=profile.Ensure("Vignette");
+                    vignette.Set("Intensity",1);
+                    vignette.Set("Mode","Masked");
+                    vignette.Set("Mask","flat");
+                    vignette.Set("Opacity",0);
+                    Check("zero mask opacity",Read(profile,1).b,.8f);
+                    Fill(.6f,.6f,.6f);
+                    profile=new CamProfile();
+                    var bloom=profile.Ensure("Bloom");
+                    bloom.Set("Threshold",.5f);
+                    bloom.Set("SoftKnee",0);
+                    Check("zero default bloom",Read(profile).r,.6f);
+                    bloom.Set("Intensity",10);
+                    Check("gamma threshold",Linear(Read(profile).r),2*Linear(.6f)-Linear(.5f),.012f);
+                    bloom.Set("Clamp",.45f);
+                    Check("gamma clamp",Read(profile).r,.6f);
+                    profile=new CamProfile();
+                    var meter=profile.Ensure("AutoExposure");
+                    Check("default exposure",Read(profile).r,.6f);
+                    meter.Set("EyeAdaption","Fixed");
+                    meter.Set("KeyValue",.5f);
+                    Check("fixed exposure",Linear(Read(profile).r),.5f*Linear(.6f));
+                }
+                Debug.Log("[ReCamTest] TUFX color modes, LUT strips and 3D volume, curves, cache, mask and bloom passed ("+(report.Count-1)+" probes)");
+            }
+            finally
+            {
+                RenderTexture.active=old;
+                Object.DestroyImmediate(chart); Object.DestroyImmediate(pixel);
+                Object.DestroyImmediate(input); Object.DestroyImmediate(output);
+                foreach(var t in map.Values) Object.DestroyImmediate(t);
+                File.WriteAllLines(Path.Combine(root,"ColorChecks.tsv"),report);
+            }
+        }
+    }
+}

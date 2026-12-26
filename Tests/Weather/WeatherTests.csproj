@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>7.3</LangVersion>
+    <KspRoot Condition="'$(KspRoot)'==''">E:\SteamLibrary\steamapps\common\Kerbal Space Program</KspRoot>
+    <Managed>$(KspRoot)\KSP_x64_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Managed)\UnityEngine.dll" Private="false"/>
+    <Reference Include="$(Managed)\UnityEngine.CoreModule.dll" Private="false"/>
+    <Compile Include="../../Source/ReCam/Weather/CloudProbe.cs"/>
+  </ItemGroup>
+</Project>

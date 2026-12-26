@@ -1,0 +1,129 @@
+饱和度	Saturation	飽和度	彩度	Насыщенность	Sättigung	Saturación	Saturation	Saturazione	Saturação	채도	Nasycenie
+对比度	Contrast	對比度	コントラスト	Контраст	Kontrast	Contraste	Contraste	Contrasto	Contraste	대비	Kontrast
+后期曝光 EV	Post exposure EV	後製曝光 EV	後処理露出 EV	Экспокорр. EV	Nachbelichtung EV	Expos. final EV	Expos. finale EV	Espos. finale EV	Exposição final EV	후처리 노출 EV	Ekspozycja po korekcji (EV)
+亮度	Brightness	亮度	明るさ	Яркость	Helligkeit	Brillo	Luminosité	Luminosità	Brilho	밝기	Jasność
+色温	Temperature	色溫	色温度	Температура	Farbtemperatur	Temperatura	Température	Temperatura	Temperatura	색온도	Temperatura barwowa
+色调	Tint	色調	色かぶり補正	Оттенок	Farbstich	Matiz	Teinte	Tinta	Matiz	색조	Zabarwienie
+色相偏移	Hue shift	色相偏移	色相シフト	Сдвиг тона	Farbtonversatz	Giro de tono	Décalage de teinte	Rotazione tinta	Desvio de matiz	색상 이동	Przesunięcie barwy
+颜色滤镜	Color filter	色彩濾鏡	カラーフィルター	Цветофильтр	Farbfilter	Filtro de color	Filtre de couleur	Filtro colore	Filtro de cor	컬러 필터	Filtr barwny
+调色模式	Grading mode	調色模式	カラー調整モード	Цветокоррекция	Farbkorrektur	Ajuste de color	Étalonnage	Correzione colore	Ajuste de cor	색보정 모드	Tryb korekcji
+色调映射	Tone mapping	色調映射	トーンマッピング	Тональная кривая	Tonemapping	Mapeo de tonos	Mappage tonal	Mappatura toni	Mapeamento tonal	톤 매핑	Mapowanie tonów
+外部 LUT	External LUT	外部 LUT	外部 LUT	Внешняя LUT	Externe LUT	LUT externa	LUT externe	LUT esterna	LUT externa	외부 LUT	Zewnętrzna LUT
+LDR LUT	LDR LUT	LDR LUT	LDR LUT	LUT для LDR	LDR-LUT	LUT de LDR	LUT LDR	LUT LDR	LUT LDR	LDR LUT	LUT LDR
+LUT 混合	LUT blend	LUT 混合	LUT 混合率	Влияние LUT	LUT-Anteil	Mezcla LUT	Intensité LUT	Miscela LUT	Mistura LUT	LUT 혼합	Udział LUT
+暗部强度	Toe strength	暗部強度	暗部の強さ	Сила теней	Schattenstärke	Fuerza sombras	Force des ombres	Intensità ombre	Força das sombras	암부 강도	Siła w cieniach
+暗部长度	Toe length	暗部長度	暗部の長さ	Длина теней	Schattenlänge	Tramo de sombras	Plage des ombres	Ampiezza ombre	Faixa de sombras	암부 길이	Długość w cieniach
+高光强度	Shoulder strength	高光強度	ハイライト強度	Сила светов	Lichterstärke	Fuerza de luces	Force des blancs	Intensità luci	Força das luzes	명부 강도	Siła w światłach
+高光长度	Shoulder length	高光長度	ハイライト幅	Длина светов	Lichterlänge	Tramo de luces	Plage des blancs	Ampiezza luci	Faixa de luzes	명부 길이	Długość w światłach
+高光角度	Shoulder angle	高光角度	ハイライト角度	Угол светов	Lichterwinkel	Ángulo de luces	Angle des blancs	Angolo luci	Ângulo das luzes	명부 각도	Kąt w światłach
+曲线伽马	Curve gamma	曲線 Gamma	カーブのガンマ	Гамма кривой	Kurvengamma	Gamma de curva	Gamma courbe	Gamma curva	Gama da curva	곡선 감마	Gamma krzywej
+阴影	Shadows	陰影	シャドウ	Тени	Schatten	Sombras	Ombres	Ombre	Sombras	그림자	Cienie
+中间调	Midtones	中間調	中間調	Средние тона	Mitteltöne	Tonos medios	Tons moyens	Mezzi toni	Tons médios	중간 톤	Półtony
+高光	Highlights	高光	ハイライト	Света	Lichter	Altas luces	Hautes lumières	Alte luci	Altas luzes	하이라이트	Światła
+红 → 红 (%)	Red → Red (%)	紅 → 紅 (%)	赤 → 赤 (%)	Кр. → Кр. (%)	Rot → Rot (%)	Rojo → Rojo (%)	Rouge → Rouge (%)	Rosso → Rosso (%)	Verm. → Verm. (%)	빨강 → 빨강 (%)	Czerwony → czerwony (%)
+绿 → 红 (%)	Green → Red (%)	綠 → 紅 (%)	緑 → 赤 (%)	Зел. → Кр. (%)	Grün → Rot (%)	Verde → Rojo (%)	Vert → Rouge (%)	Verde → Rosso (%)	Verde → Verm. (%)	초록 → 빨강 (%)	Zielony → czerwony (%)
+蓝 → 红 (%)	Blue → Red (%)	藍 → 紅 (%)	青 → 赤 (%)	Син. → Кр. (%)	Blau → Rot (%)	Azul → Rojo (%)	Bleu → Rouge (%)	Blu → Rosso (%)	Azul → Verm. (%)	파랑 → 빨강 (%)	Niebieski → czerwony (%)
+红 → 绿 (%)	Red → Green (%)	紅 → 綠 (%)	赤 → 緑 (%)	Кр. → Зел. (%)	Rot → Grün (%)	Rojo → Verde (%)	Rouge → Vert (%)	Rosso → Verde (%)	Verm. → Verde (%)	빨강 → 초록 (%)	Czerwony → zielony (%)
+绿 → 绿 (%)	Green → Green (%)	綠 → 綠 (%)	緑 → 緑 (%)	Зел. → Зел. (%)	Grün → Grün (%)	Verde → Verde (%)	Vert → Vert (%)	Verde → Verde (%)	Verde → Verde (%)	초록 → 초록 (%)	Zielony → zielony (%)
+蓝 → 绿 (%)	Blue → Green (%)	藍 → 綠 (%)	青 → 緑 (%)	Син. → Зел. (%)	Blau → Grün (%)	Azul → Verde (%)	Bleu → Vert (%)	Blu → Verde (%)	Azul → Verde (%)	파랑 → 초록 (%)	Niebieski → zielony (%)
+红 → 蓝 (%)	Red → Blue (%)	紅 → 藍 (%)	赤 → 青 (%)	Кр. → Син. (%)	Rot → Blau (%)	Rojo → Azul (%)	Rouge → Bleu (%)	Rosso → Blu (%)	Verm. → Azul (%)	빨강 → 파랑 (%)	Czerwony → niebieski (%)
+绿 → 蓝 (%)	Green → Blue (%)	綠 → 藍 (%)	緑 → 青 (%)	Зел. → Син. (%)	Grün → Blau (%)	Verde → Azul (%)	Vert → Bleu (%)	Verde → Blu (%)	Verde → Azul (%)	초록 → 파랑 (%)	Zielony → niebieski (%)
+蓝 → 蓝 (%)	Blue → Blue (%)	藍 → 藍 (%)	青 → 青 (%)	Син. → Син. (%)	Blau → Blau (%)	Azul → Azul (%)	Bleu → Bleu (%)	Blu → Blu (%)	Azul → Azul (%)	파랑 → 파랑 (%)	Niebieski → niebieski (%)
+TAA 抖动	TAA jitter	TAA 抖動	TAA ジッター	Смещение TAA	TAA-Jitter	Jitter TAA	Décalage TAA	Jitter TAA	Jitter TAA	TAA 지터	Drgania TAA
+TAA 锐度	TAA sharpness	TAA 銳利度	TAA 鮮鋭度	Резкость TAA	TAA-Schärfe	Nitidez TAA	Netteté TAA	Nitidezza TAA	Nitidez TAA	TAA 선명도	Ostrość TAA
+TAA 静态混合	TAA static blend	TAA 靜態混合	TAA 静止時混合	TAA в покое	TAA bei Stillstand	TAA en reposo	TAA à l’arrêt	TAA statico	TAA estático	TAA 정지 혼합	TAA na postoju
+TAA 运动混合	TAA motion blend	TAA 動態混合	TAA 移動時混合	TAA в движении	TAA in Bewegung	TAA en movimiento	TAA en mouvement	TAA in moto	TAA em movimento	TAA 이동 혼합	TAA w ruchu
+SMAA 质量	SMAA quality	SMAA 品質	SMAA 品質	Качество SMAA	SMAA-Qualität	Calidad SMAA	Qualité SMAA	Qualità SMAA	Qualidade SMAA	SMAA 품질	Jakość SMAA
+FXAA 快速模式	Fast FXAA	FXAA 快速模式	高速 FXAA	Быстрый FXAA	Schnelles FXAA	FXAA rápido	FXAA rapide	FXAA veloce	FXAA rápido	FXAA 고속 모드	Szybki FXAA
+FXAA 保留透明度	FXAA keep alpha	FXAA 保留透明度	FXAA α 保持	Альфа в FXAA	FXAA mit Alpha	FXAA con alfa	FXAA avec alpha	FXAA con alfa	FXAA com alfa	FXAA 투명도 유지	Zachowaj alfę FXAA
+强度	Intensity	強度	強度	Сила	Stärke	Intensidad	Intensité	Intensità	Intensidade	강도	Intensywność
+阈值	Threshold	閾值	しきい値	Порог	Schwellenwert	Umbral	Seuil	Soglia	Limiar	임계값	Próg
+柔和过渡	Soft knee	柔和過渡	しきい値の幅	Мягкий переход	Weicher Übergang	Transición suave	Seuil progressif	Soglia morbida	Transição suave	부드러운 전환	Miękkość przejścia
+亮度上限	Brightness cap	亮度上限	輝度上限	Предел яркости	Helligkeitslimit	Límite de brillo	Limite de lumière	Limite luminosità	Limite de brilho	밝기 상한	Limit jasności
+扩散	Diffusion	擴散	拡散	Рассеивание	Streuung	Difusión	Diffusion	Diffusione	Difusão	확산	Rozproszenie
+变形比	Anamorphic ratio	變形比	アナモルフ比	Анаморфизм	Stauchfaktor	Anamorfosis	Anamorphose	Anamorfosi	Anamorfose	아나모픽 비율	Anamorfoza
+颜色	Color	顏色	色	Цвет	Farbe	Color	Couleur	Colore	Cor	색상	Kolor
+快速模式	Fast mode	快速模式	高速モード	Быстрый режим	Schnellmodus	Modo rápido	Mode rapide	Modalità rapida	Modo rápido	고속 모드	Tryb szybki
+镜头污渍	Lens dirt	鏡頭髒污	レンズの汚れ	Грязь на линзе	Linsenschmutz	Suciedad de lente	Saleté optique	Sporco lente	Sujeira na lente	렌즈 얼룩	Brud na obiektywie
+污渍强度	Dirt intensity	髒污強度	汚れの強さ	Степень грязи	Schmutzstärke	Nivel de suciedad	Niveau de saleté	Intensità sporco	Nível de sujeira	얼룩 강도	Widoczność brudu
+亮度分位 (%)	Percentiles (%)	亮度百分位 (%)	輝度百分位 (%)	Перцентили (%)	Perzentile (%)	Percentiles (%)	Centiles (%)	Percentili (%)	Percentis (%)	휘도 백분위 (%)	Percentyle jasności (%)
+最低亮度 EV	Min luminance EV	最低亮度 EV	最低輝度 EV	Мин. яркость EV	Min. Helligkeit EV	Lumin. mín. EV	Luminance min. EV	Lumin. min. EV	Lumin. mín. EV	최소 휘도 EV	Min. luminancja (EV)
+最高亮度 EV	Max luminance EV	最高亮度 EV	最高輝度 EV	Макс. яркость EV	Max. Helligkeit EV	Lumin. máx. EV	Luminance max. EV	Lumin. max. EV	Lumin. máx. EV	최대 휘도 EV	Maks. luminancja (EV)
+曝光补偿	Exposure comp.	曝光補償	露出補正	Экспокоррекция	Belichtungskorr.	Comp. exposición	Corr. exposition	Comp. esposizione	Comp. exposição	노출 보정	Kompensacja ekspozycji
+曝光适应	Adaptation	曝光調適	露出順応	Адаптация	Lichtanpassung	Adaptación	Adaptation	Adattamento	Adaptação	노출 적응	Adaptacja ekspozycji
+变亮速度	Brightening rate	變亮速度	増光速度	Осветление	Aufhelltempo	Vel. aclarado	Éclaircissement	Vel. schiarita	Clareamento	밝아지는 속도	Tempo rozjaśniania
+变暗速度	Dimming rate	變暗速度	減光速度	Затемнение	Abdunkeltempo	Vel. oscurecido	Assombrissement	Vel. scurimento	Escurecimento	어두워지는 속도	Tempo ściemniania
+畸变强度	Distortion	畸變強度	歪みの強さ	Искажение	Verzeichnung	Distorsión	Distorsion	Distorsione	Distorção	왜곡 강도	Siła dystorsji
+画面缩放	Image scale	畫面縮放	画像倍率	Масштаб	Bildskalierung	Escala de imagen	Échelle d’image	Scala immagine	Escala da imagem	화면 배율	Skala obrazu
+水平强度	X intensity	水平強度	水平強度	Сила по X	Stärke X	Intensidad X	Intensité X	Intensità X	Intensidade X	가로 강도	Siła w poziomie
+垂直强度	Y intensity	垂直強度	垂直強度	Сила по Y	Stärke Y	Intensidad Y	Intensité Y	Intensità Y	Intensidade Y	세로 강도	Siła w pionie
+中心水平偏移	Center offset X	中心水平偏移	中心のずれ X	Сдвиг центра X	Mittenversatz X	Desvío centro X	Décalage centre X	Scarto centro X	Desvio do centro X	중심 가로 이동	Przesunięcie środka X
+中心垂直偏移	Center offset Y	中心垂直偏移	中心のずれ Y	Сдвиг центра Y	Mittenversatz Y	Desvío centro Y	Décalage centre Y	Scarto centro Y	Desvio do centro Y	중심 세로 이동	Przesunięcie środka Y
+色差强度	Color fringing	色差強度	色収差強度	Хром. аберрация	Farbsäume	Aberración crom.	Aberration chrom.	Aberraz. cromatica	Aberração crom.	색수차 강도	Siła aberracji
+光谱 LUT	Spectral LUT	光譜 LUT	スペクトル LUT	Спектр LUT	Spektral-LUT	LUT espectral	LUT spectrale	LUT spettrale	LUT espectral	스펙트럼 LUT	Widmowa LUT
+暗角模式	Vignette mode	暗角模式	周辺減光モード	Виньетирование	Vignettenmodus	Modo de viñeta	Type de vignette	Vignettatura	Modo de vinheta	비네팅 모드	Tryb winiety
+平滑度	Smoothness	平滑度	滑らかさ	Плавность	Weichheit	Suavidad	Progressivité	Morbidezza	Suavidade	부드러움	Wygładzenie
+圆度	Roundness	圓度	丸み	Округлость	Rundung	Redondez	Arrondi	Rotondità	Arredondamento	둥근 정도	Zaokrąglenie
+保持正圆	Keep circular	保持正圓	真円を維持	Сохранять круг	Kreisförmig	Círculo perfecto	Garder circulaire	Mantieni cerchio	Manter circular	원형 유지	Zachowaj kształt koła
+中心位置	Center	中心位置	中心位置	Центр	Mittelpunkt	Centro	Centre	Centro	Centro	중심 위치	Środek
+遮罩	Mask	遮罩	マスク	Маска	Maske	Máscara	Masque	Maschera	Máscara	마스크	Maska
+不透明度	Opacity	不透明度	不透明度	Непрозрачность	Deckkraft	Opacidad	Opacité	Opacità	Opacidade	불투명도	Krycie
+颗粒强度	Grain intensity	顆粒強度	粒子の強さ	Сила зерна	Kornstärke	Intensidad grano	Intensité du grain	Intensità grana	Força do grão	입자 강도	Siła ziarna
+颗粒大小	Grain size	顆粒大小	粒子サイズ	Размер зерна	Korngröße	Tamaño de grano	Taille du grain	Dimensione grana	Tamanho do grão	입자 크기	Rozmiar ziarna
+亮度影响	Luma influence	亮度影響	輝度の影響	Влияние яркости	Luma-Einfluss	Influencia de luz	Effet luminance	Peso luminanza	Peso da luminância	휘도 영향	Wpływ jasności
+彩色颗粒	Colored grain	彩色顆粒	カラー粒子	Цветное зерно	Farbiges Korn	Grano de color	Grain coloré	Grana colorata	Grão colorido	컬러 입자	Kolorowe ziarno
+对焦距离 m	Focus distance m	對焦距離 m	ピント距離 m	Фокусировка, м	Fokusabstand m	Dist. de enfoque m	Mise au point m	Distanza fuoco m	Dist. de foco m	피사체 거리 (m)	Odległość ostrzenia (m)
+光圈 f/	Aperture f/	光圈 f/	絞り f/	Диафрагма f/	Blende f/	Apertura f/	Ouverture f/	Diaframma f/	Abertura f/	조리개 f/	Przysłona f/
+焦距 mm	Focal length mm	焦距 mm	焦点距離 mm	Фокусное, мм	Brennweite mm	Distancia focal mm	Focale mm	Focale mm	Distância focal mm	초점 거리 (mm)	Ogniskowa (mm)
+模糊范围	Blur size	模糊範圍	ぼかし範囲	Радиус размытия	Unschärferadius	Radio desenfoque	Rayon de flou	Raggio sfocatura	Raio de desfoque	흐림 범위	Rozmiar rozmycia
+跟随相机视角	Use camera FOV	跟隨相機視角	カメラ画角に追従	Угол поля камеры	Kamera-FOV	Usar FOV cámara	Suivre le champ	Usa FOV camera	Usar FOV	카메라 화각 사용	Użyj pola widzenia kamery
+快门角度	Shutter angle	快門角度	シャッター角度	Угол затвора	Verschlusswinkel	Ángulo obturador	Angle obturateur	Angolo otturatore	Ângulo obturador	셔터 각도	Kąt migawki
+采样数	Samples	取樣數	サンプル数	Число выборок	Abtastungen	Muestras	Échantillons	Campioni	Amostras	샘플 수	Liczba próbek
+算法	Algorithm	演算法	アルゴリズム	Алгоритм	Verfahren	Algoritmo	Algorithme	Algoritmo	Algoritmo	알고리즘	Algorytm
+半径	Radius	半徑	半径	Радиус	Radius	Radio	Rayon	Raggio	Raio	반경	Promień
+质量	Quality	品質	品質	Качество	Qualität	Calidad	Qualité	Qualità	Qualidade	품질	Jakość
+仅环境光	Ambient only	僅環境光	環境光のみ	Только фон. свет	Nur Umgebungslicht	Solo luz ambiental	Lumière ambiante	Solo luce ambiente	Só luz ambiente	환경광만	Tylko światło otoczenia
+降噪容差	Denoise tolerance	降噪容差	ノイズ除去許容値	Допуск шума	Rauschtoleranz	Tolerancia ruido	Tolérance bruit	Tolleranza rumore	Tolerância a ruído	노이즈 제거 허용치	Tolerancja odszumiania
+模糊容差	Blur tolerance	模糊容差	ぼかし許容値	Допуск размытия	Unschärfetoleranz	Tol. de desenfoque	Tolérance flou	Tolleranza sfoc.	Toler. de desfoque	흐림 허용치	Tolerancja rozmycia
+上采样容差	Upsample tol.	升頻取樣容差	拡大時の許容値	Допуск увелич.	Skaliertoleranz	Toler. de ampliación	Tolérance agrand.	Tolleranza scala	Toler. de ampliação	업샘플링 허용치	Tolerancja skalowania
+厚度修正	Thickness scale	厚度修正	厚み補正	Поправка толщины	Dickenkorrektur	Ajuste de grosor	Échelle épaisseur	Scala spessore	Ajuste de espessura	두께 보정	Skala grubości
+深度偏移	Depth bias	深度偏移	深度バイアス	Сдвиг глубины	Tiefenversatz	Sesgo de prof.	Biais de profondeur	Scarto profondità	Viés de prof.	깊이 편향	Przesunięcie głębi
+直射光强度	Direct light	直射光強度	直接光の強さ	Прямой свет	Direktlicht	Luz directa	Lumière directe	Luce diretta	Luz direta	직사광 강도	Światło bezpośrednie
+预设	Preset	預設	プリセット	Пресет	Vorgabe	Preajuste	Préréglage	Predefinito	Predefinição	프리셋	Profil
+最大迭代数	Max iterations	最大迭代次數	最大反復回数	Макс. итераций	Max. Iterationen	Iteraciones máx.	Itérations max.	Iterazioni max.	Iterações máx.	최대 반복 횟수	Maks. liczba iteracji
+分辨率	Resolution	解析度	解像度	Разрешение	Auflösung	Resolución	Résolution	Risoluzione	Resolução	해상도	Rozdzielczość
+厚度	Thickness	厚度	厚み	Толщина	Dicke	Grosor	Épaisseur	Spessore	Espessura	두께	Grubość
+最远追踪距离	Max ray distance	最遠追蹤距離	最大追跡距離	Дальность луча	Max. Strahllänge	Alcance del rayo	Portée du rayon	Distanza raggio	Alcance do raio	최대 추적 거리	Maks. zasięg promienia
+距离衰减	Distance fade	距離衰減	距離減衰	Спад с дистанцией	Distanzabfall	Caída por distancia	Attén. distance	Atten. distanza	Aten. por distância	거리에 따른 감쇠	Zanik z odległością
+边缘衰减	Edge fade	邊緣衰減	周辺減衰	Спад по краям	Randabfall	Caída en bordes	Attén. des bords	Atten. bordi	Aten. das bordas	가장자리 감쇠	Zanik przy krawędzi
+散射曝光	Scatter exposure	散射曝光	散乱光の露出	Экспоз. рассеяния	Streulicht-EV	Exp. de dispersión	Expo. diffusion	Espos. diffusione	Exp. de dispersão	산란 노출	Ekspozycja rozpraszania
+白平衡	White balance	白平衡	ホワイトバランス	Баланс белого	Weißabgleich	Balance de blancos	Balance des blancs	Bilanc. del bianco	Balanço de branco	화이트 밸런스	Balans bieli
+FastApproximateAntialiasing	FXAA	FXAA	FXAA	FXAA	FXAA	FXAA	FXAA	FXAA	FXAA	FXAA	FXAA
+SubpixelMorphologicalAntialiasing	SMAA	SMAA	SMAA	SMAA	SMAA	SMAA	SMAA	SMAA	SMAA	SMAA	SMAA
+TemporalAntialiasing	TAA	TAA	TAA	TAA	TAA	TAA	TAA	TAA	TAA	TAA	TAA
+LowDefinitionRange	LDR	低動態範圍	LDR	LDR	LDR	LDR	LDR	LDR	LDR	LDR	LDR
+HighDefinitionRange	HDR	高動態範圍	HDR	HDR	HDR	HDR	HDR	HDR	HDR	HDR	HDR
+External	External	外部	外部	Внешний	Extern	Externo	Externe	Esterno	Externo	외부	Zewnętrzny
+Neutral	Neutral	中性	ニュートラル	Нейтральный	Neutral	Neutro	Neutre	Neutro	Neutro	중립	Neutralny
+ACES	ACES	ACES	ACES	ACES	ACES	ACES	ACES	ACES	ACES	ACES	ACES
+Custom	Custom	自訂	カスタム	Свой	Benutzerdef.	Personalizado	Personnalisé	Personalizzato	Personalizado	사용자 지정	Własny
+Lowest	Lowest	最低	最低	Минимум	Minimal	Mínima	Minimale	Minima	Mínima	최저	Najniższa
+Lower	Very low	很低	非常に低い	Очень низкое	Sehr niedrig	Muy baja	Très basse	Molto bassa	Muito baixa	매우 낮음	Bardzo niska
+Low	Low	低	低	Низкое	Niedrig	Baja	Basse	Bassa	Baixa	낮음	Niska
+Medium	Medium	中	中	Среднее	Mittel	Media	Moyenne	Media	Média	보통	Średnia
+High	High	高	高	Высокое	Hoch	Alta	Haute	Alta	Alta	높음	Wysoka
+Higher	Very high	很高	非常に高い	Очень высокое	Sehr hoch	Muy alta	Très haute	Molto alta	Muito alta	매우 높음	Bardzo wysoka
+Ultra	Ultra	超高	ウルトラ	Ультра	Ultra	Ultra	Ultra	Ultra	Ultra	울트라	Ultra
+Overkill	Extreme	極致	極限	Экстремальное	Extrem	Extrema	Extrême	Estrema	Extrema	극한	Ekstremalna
+Progressive	Progressive	漸進	段階的	Плавная	Stufenlos	Progresiva	Progressive	Progressivo	Progressiva	점진적	Stopniowa
+Fixed	Fixed	固定	固定	Фиксированная	Fest	Fija	Fixe	Fisso	Fixa	고정	Stała
+Classic	Classic	經典	クラシック	Классический	Klassisch	Clásico	Classique	Classico	Clássico	기본	Klasyczna
+Masked	Masked	使用遮罩	マスク使用	По маске	Mit Maske	Con máscara	Par masque	Con maschera	Com máscara	마스크 사용	Z maską
+Small	Small	小	小	Малый	Klein	Pequeño	Petit	Piccolo	Pequeno	작게	Mały
+Large	Large	大	大	Большой	Groß	Grande	Grand	Grande	Grande	크게	Duży
+VeryLarge	Very large	特大	特大	Очень большой	Sehr groß	Muy grande	Très grand	Molto grande	Muito grande	매우 크게	Bardzo duży
+ScalableAmbientObscurance	Scalable AO	可縮放 AO	スケーラブル AO	Масштаб. AO	Skalierbares AO	AO escalable	AO adaptable	AO scalabile	AO escalável	가변형 AO	Skalowalne AO
+MultiScaleVolumetricObscurance	Multiscale AO	多尺度體積 AO	多段階 AO	Объёмное AO	Mehrstufiges AO	AO multiescala	AO multi-échelle	AO multiscala	AO multiescala	다중 스케일 AO	Wieloskalowe AO
+Downsampled	Reduced	降採樣	低解像度	Пониженное	Reduziert	Reducida	Réduite	Ridotta	Reduzida	축소	Obniżona
+FullSize	Full size	原始尺寸	等倍	Полное	Originalgröße	Tamaño real	Taille réelle	Dimensione piena	Tamanho real	원본 크기	Pełna
+Supersampled	Supersampled	超取樣	スーパーサンプル	Сверхвыборка	Supersampling	Supermuestreo	Suréchantillonné	Supercampionata	Superamostragem	슈퍼샘플링	Superpróbkowanie
