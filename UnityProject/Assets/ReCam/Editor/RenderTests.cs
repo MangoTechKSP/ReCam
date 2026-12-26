@@ -155,6 +155,8 @@ namespace ReCam.EditorTools
                 PanelRenderChecks.Run();
                 PlumeRenderChecks.Run();
                 TransparentRenderChecks.Run();
+                FreeTakeRenderChecks.Run();
+                PreviewAudioRenderChecks.Run();
                 SlowRenderChecks.Run(root);
                 FocusRenderChecks.Run(shaders,root);
                 SensorRenderChecks.Run(shaders,root);

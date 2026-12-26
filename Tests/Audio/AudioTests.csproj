@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Source/ReCam/Audio/PcmCapture.cs" />
+    <Compile Include="../../Source/ReCam/Audio/AudioTimeline.cs" />
+  </ItemGroup>
+</Project>

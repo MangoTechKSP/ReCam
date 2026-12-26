@@ -29,6 +29,7 @@ namespace ReCam
         bool options,advanced;
         GUISkin localSkin;
         readonly PanelStyles panelStyles=new PanelStyles();
+        readonly RoundedSkin roundedSkin=new RoundedSkin();
         Font unicode;
         string fontLocale;
 
@@ -44,6 +45,7 @@ namespace ReCam
         {
             FocalSlider.Release();
             panelStyles.Dispose();
+            roundedSkin.Dispose();
             ReleaseGlass();
             top.Dispose();
             Unlock();
@@ -61,21 +63,7 @@ namespace ReCam
         {
             // KSP owns the launcher. TUFX visibility preferences only apply to its own icon.
             if(button || !ApplicationLauncher.Instance || state.Scene==Menu) return;
-            if(!icon)
-            {
-                icon=new Texture2D(38,38,TextureFormat.RGBA32,false);
-                for(int y=0;y<38;y++) for(int x=0;x<38;x++)
-                {
-                    float dx=x-18.5f,dy=y-18.5f,r=Mathf.Sqrt(dx*dx+dy*dy);
-                    float a=(Mathf.Atan2(dy,dx)+6.2832f)*3/Mathf.PI;
-                    float sector=(a+r*.045f)%1;
-                    Color ink=r>17.8f?Color.clear:r>16?new Color(.85f,.94f,.96f):
-                        r>14||r<5||sector<.065f?new Color(.06f,.10f,.15f):
-                        Color.Lerp(new Color(.20f,.72f,.84f),new Color(.89f,.99f,1),sector);
-                    icon.SetPixel(x,y,ink);
-                }
-                icon.Apply();
-            }
+            if(!icon) icon=RoundedSkin.LauncherIcon();
             button=ApplicationLauncher.Instance.AddModApplication(Open,Close,null,null,null,null,
                 ApplicationLauncher.AppScenes.ALWAYS,icon);
             if(visible && button) button.SetTrue(false);
@@ -104,7 +92,7 @@ namespace ReCam
             {
                 SaveWhenIdle(); lastChange=Time.unscaledTime;
             }
-            if(hidden) { Unlock(); return; }
+            if(hidden) { StudioMouse(Vector2.zero,false); Unlock(); return; }
             Vector3 m=Input.mousePosition;
             var pointer=new Vector2(m.x,Screen.height-m.y);
             if(!Application.isFocused || (!Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0))) FocalSlider.Release();
@@ -170,7 +158,8 @@ namespace ReCam
             try
             {
                 if(HighLogic.Skin!=null) GUI.skin=HighLogic.Skin;
-                if(replay.Playing && GUI.Button(new Rect(Screen.width/2-178,12,356,30),L.T("正在回放，飞行仍在继续    /    Esc 返回实时画面"))) replay.Stop();
+                if(replay.Playing && GUI.Button(new Rect(Screen.width/2-178,12,356,30),
+                    L.T("正在回放，飞行仍在继续    /    Esc 返回实时画面"),localSkin?localSkin.button:GUI.skin.button)) replay.Stop();
                 if(!top.Motion.Visible && top.Guide.Alpha>0 && Event.current.type==EventType.Repaint)
                     top.PaintGuide(paintPrompt);
                 if (!visible && !top.Motion.Visible) return;
@@ -191,6 +180,7 @@ namespace ReCam
                         "Noto Sans "+region,"Segoe UI","Microsoft YaHei UI","Microsoft JhengHei UI",
                         "Yu Gothic UI","Malgun Gothic","Arial","DejaVu Sans"},14);
                     panelStyles.Apply(localSkin,unicode);
+                    roundedSkin.Apply(localSkin);
                     topLabel=null;
                     title=null;
                 }
@@ -217,7 +207,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    0.2.4",title);
+            GUILayout.Label("  ReCam    /    1.0.0",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("A / 文",GUILayout.Width(66))) { options=!options; ResetPage(); }
@@ -292,27 +282,27 @@ namespace ReCam
             c.Lens=GUILayout.Toolbar(c.Lens,L.List(LensTypes));
             GUILayout.Label(L.T("自动模式超过 100 mm 切换牛反，抑制色差和镜片鬼影。").Replace("100",c.ReflectorAt.ToString("0.#")),dim);
             SensorControls(c);
-            c.Turbulence=Number(L.T("空气扰动"),c.Turbulence,0,4);
+            c.Turbulence=Number(L.T("空气扰动"),c.Turbulence,0,4,reset:DefaultLens.Turbulence);
             FocusControls(ref c.DepthOfField,ref c.FocusDistance,ref c.FocusTrim,c.Aperture,c.SensorWidth,
                 primary?primary.pixelWidth:Screen.width,AutoDistance());
             GUILayout.Label(L.T("光圈星芒"),caption);
             c.Spikes=Rays[GUILayout.Toolbar(Math.Max(0,Array.IndexOf(Rays,c.Spikes)),L.List(Points))];
-            c.FlareStrength=Number(L.T("耀斑强度"),c.FlareStrength,0,3);
+            c.FlareStrength=Number(L.T("耀斑强度"),c.FlareStrength,0,3,reset:DefaultLens.FlareStrength);
             GUI.enabled=enabledBefore && Assets.GlintsAvailable;
             state.Glints=GUILayout.Toggle(state.Glints,L.T("高亮物体星芒"));
             if(state.Glints && Assets.GlintsAvailable)
             {
-                state.Threshold=Number(L.T("高光阈值"),state.Threshold,.6f,16,true);
-                state.GlintGain=Number(L.T("星芒强度"),state.GlintGain,0,3);
+                state.Threshold=Number(L.T("高光阈值"),state.Threshold,.6f,16,true,reset:1.5f);
+                state.GlintGain=Number(L.T("星芒强度"),state.GlintGain,0,3,reset:1);
             }
             GUI.enabled=enabledBefore && Assets.DropsAvailable;
             state.Droplets=GUILayout.Toggle(state.Droplets,L.T("云层凝结水珠"));
             if(state.Droplets && Assets.DropsAvailable)
             {
                 GUILayout.Label(weather?L.T("已连接云层数据"):L.T("等待云层数据"),dim);
-                state.Water=Number(L.T("水珠数量"),state.Water,.1f,3);
-                state.Wind=Number(L.T("气流吹散强度"),state.Wind,0,3);
-                state.Evaporate=Number(L.T("蒸发时间 s"),state.Evaporate,1,60);
+                state.Water=Number(L.T("水珠数量"),state.Water,.1f,3,reset:1);
+                state.Wind=Number(L.T("气流吹散强度"),state.Wind,0,3,reset:1);
+                state.Evaporate=Number(L.T("蒸发时间 s"),state.Evaporate,1,60,reset:12);
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button(L.T("水珠预览"))) state.MistUntil=Time.unscaledTime+3;
                 if(GUILayout.Button(L.T("擦净镜头"))) { state.MistUntil=0; state.Clean=true; }
@@ -323,14 +313,14 @@ namespace ReCam
             if(GUILayout.Button(L.T("高级光学"))) advanced=!advanced;
             if(advanced)
             {
-                c.Crosswind=Number(L.T("横风 m/s"),c.Crosswind,-40,40);
+                c.Crosswind=Number(L.T("横风 m/s"),c.Crosswind,-40,40,reset:DefaultLens.Crosswind);
                 c.Diffraction=GUILayout.Toggle(c.Diffraction,L.T("光圈衍射柔化"));
-                c.ReflectorAt=Number(L.T("牛反切换 mm"),c.ReflectorAt,8,2000,true);
-                c.SixAt=Number(L.T("六芒起始 f/"),c.SixAt,1,31);
-                c.EightAt=Number(L.T("八芒起始 f/"),c.EightAt,c.SixAt+.1f,32);
-                c.SpikeLength=Number(L.T("星芒长度"),c.SpikeLength,.1f,2);
-                c.FlowRate=Number(L.T("扰动速度"),c.FlowRate,0,4);
-                c.Exhaust=Number(L.T("尾焰热流"),c.Exhaust,0,4);
+                c.ReflectorAt=Number(L.T("牛反切换 mm"),c.ReflectorAt,8,2000,true,reset:DefaultLens.ReflectorAt);
+                c.SixAt=Number(L.T("六芒起始 f/"),c.SixAt,1,31,reset:DefaultLens.SixAt);
+                c.EightAt=Number(L.T("八芒起始 f/"),c.EightAt,c.SixAt+.1f,32,reset:Mathf.Max(c.SixAt+.1f,DefaultLens.EightAt));
+                c.SpikeLength=Number(L.T("星芒长度"),c.SpikeLength,.1f,2,reset:DefaultLens.SpikeLength);
+                c.FlowRate=Number(L.T("扰动速度"),c.FlowRate,0,4,reset:DefaultLens.FlowRate);
+                c.Exhaust=Number(L.T("尾焰热流"),c.Exhaust,0,4,reset:DefaultLens.Exhaust);
             }
             if(!director.Playing && GUILayout.Button(L.T("重置镜头")))
             {
@@ -347,10 +337,10 @@ namespace ReCam
 
         void SensorControls(CameraSettings c)
         {
-            c.Aperture=Number(L.T("光圈  f /"),c.Aperture,1,32,true);
+            c.Aperture=Number(L.T("光圈  f /"),c.Aperture,1,32,true,reset:DefaultLens.Aperture);
             c.AutoExposure=GUILayout.Toggle(c.AutoExposure,L.T("自动补偿光圈和快门，保留 ISO 增益"));
-            c.ShutterSpeed=Number(L.T("快门 1/s"),c.ShutterSpeed,15,8000,true,true);
-            float iso=Number("ISO",c.Iso,25,12800,true,true);
+            c.ShutterSpeed=Number(L.T("快门 1/s"),c.ShutterSpeed,15,8000,true,true,reset:DefaultLens.ShutterSpeed);
+            float iso=Number("ISO",c.Iso,25,12800,true,true,reset:DefaultLens.Iso);
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("ISO ÷ 2")) iso=Mathf.Max(25,Mathf.Round(iso*.5f));
             if(GUILayout.Button("ISO 100")) iso=100;
@@ -362,7 +352,7 @@ namespace ReCam
                 c.Iso=iso;
                 GUI.changed=true;
             }
-            c.Exposure=Number(L.T("曝光 EV"),c.Exposure,-5,5);
+            c.Exposure=Number(L.T("曝光 EV"),c.Exposure,-5,5,reset:DefaultLens.Exposure);
         }
 
         float AutoDistance()
@@ -435,24 +425,29 @@ namespace ReCam
             return moved;
         }
 
-        float Number(string label,float value,float low,float high,bool log=false,bool integer=false)
+        static readonly CameraSettings DefaultLens=new CameraSettings();
+        float Number(string label,float value,float low,float high,bool log=false,bool integer=false,float reset=0)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label,caption,GUILayout.Width(Mathf.Min(170,window.width*.335f)));
+            GUILayout.Label(label,caption);
+            value=NumericField(label,value,low,high);
+            GUILayout.EndHorizontal();
             float offset=low<=0?1-low:0;
             float v=Mathf.Clamp(value,low,high);
             float t=log?Mathf.InverseLerp(Mathf.Log(low+offset),Mathf.Log(high+offset),Mathf.Log(v+offset)):Mathf.InverseLerp(low,high,v);
-            var track=GUILayoutUtility.GetRect(0,28,GUILayout.ExpandWidth(true));
-            float trackHeight=GUI.skin.horizontalSlider.fixedHeight;
-            if(trackHeight>0) { track.y+=Mathf.Max(0,(track.height-trackHeight)*.5f); track.height=trackHeight; }
-            float moved=GUI.HorizontalSlider(track,t,0,1);
+            float moved=FocalSlider.Unit(t,out bool restore);
+            if(restore)
+            {
+                editing=""; GUI.FocusControl(null);
+                return reset;
+            }
             if(!Mathf.Approximately(t,moved))
             {
-                value=log?Mathf.Exp(Mathf.Lerp(Mathf.Log(low+offset),Mathf.Log(high+offset),moved))-offset:Mathf.Lerp(low,high,moved);
+                value=moved<=0?low:moved>=1?high:log?
+                    Mathf.Clamp(Mathf.Exp(Mathf.Lerp(Mathf.Log(low+offset),Mathf.Log(high+offset),moved))-offset,low,high):
+                    Mathf.Lerp(low,high,moved);
                 editing=""; GUI.FocusControl(null);
             }
-            value=NumericField(label,value,low,high);
-            GUILayout.EndHorizontal();
             return integer?Mathf.Round(value):value;
         }
 

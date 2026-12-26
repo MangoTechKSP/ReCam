@@ -1,4 +1,4 @@
-# ReCam 0.2.4
+# ReCam 1.0.0
 
 [简体中文](README.md) · [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -8,9 +8,13 @@ ReCam adds photographic controls, TUFX profiles and editable flight replays to *
 
 ## Install
 
-Copy the release ZIP’s `GameData/ReCam` folder into KSP’s `GameData`. Preserve `ReCam/PluginData` on updates. No other mods are required. Frame compression, interpolation and video encoding use the CPU. Devices without asynchronous GPU readback can use the slower synchronous fallback.
+![Representative Unity panel preview with the lens slider and per-control reset](docs/Panel.png)
+
+Install [ReAtmo](https://github.com/MangoTechKSP/ReAtmo/releases/latest) first. Check its [compatibility table](https://github.com/MangoTechKSP/ReAtmo#compatibility), especially if you use Scatterer or EVE. Copy the ReCam release ZIP’s `GameData/ReCam` folder into KSP’s `GameData`. Preserve `GameData/ReCam/PluginData` on updates. CKAN can resolve the required dependency once both mods are indexed. See the [metadata and verification steps](Distribution/README.md). Frame compression, interpolation and video encoding use the CPU. Devices without asynchronous GPU readback can use the slower synchronous fallback.
 
 At the Space Center or in flight, click the blue aperture in KSP’s app launcher or press **Alt + F8**. Use **A / 文** to follow KSP’s language or select one of 12 languages, including Korean and Polish.
+
+Hold **Shift** while dragging a numeric slider for one-tenth sensitivity. Click **↺** beside a slider to reset that setting. The reset beside the in and out points restores the entire flight range.
 
 Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/Languages/<language-code>.tsv` (UTF-8). Each line contains a Chinese key or English label, a tab and its translation.
 
@@ -24,20 +28,53 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 ## Record and reshoot
 
 1. Before launch, choose **Replay → Reshoot flight → Record flight path**. After the maneuver, click **Stop and save**. **Video capture** saves only the original view, and flight continues during video playback.
-2. **Preview reshoot** requests a game pause. Scrub the timeline, right-drag to orbit and scroll to change distance. Left Shift + scroll changes focal length. Set keyframes with **Add or update**, then enable **Follow keyframes**.
-3. Drag the 8–2000 mm slider in Lens, the quick camera menu or the reshoot panel. Hold Shift for fine adjustment. Changing the live focal length enables the simulation when the camera is available.
-4. Set IN, OUT and **Playback and export speed**. Under **Offline render**, choose **4K 120 · Full resolution** or the experimental **4K 120 · Dolby Vision 8.1** preset. Both enable **Full-quality playback**. Each frame is drawn at the target resolution, with slower playback under load to avoid skipping poses. A one-second shot at 0.25× gives a four-second, 480-frame video. For lower power use, disable full-quality playback and use the 720p preview.
+2. **Preview reshoot** waits for KSP to pause live flight. Set the in and out points and **Playback and export speed**. Right-drag to orbit, scroll to change distance and use Shift + scroll for focal length. In **Drone**, hold the right mouse button outside the panel, fly with WASD and use Q to descend or E to climb. In Drone and forward views, scrolling alone changes focal length.
+3. Select **Record camera move** to play from the in point. Use **Pause to reframe** and **Resume recording** as needed. Reaching the out point, clicking **Finish take** or pressing Esc saves the move in `CameraTakes/`. **Discard take** restores the previous camera. Open **Camera takes** to reuse a saved move. To animate manually, set keyframes with **Add or update**, enable **Follow keyframes** and click **Save camera setup** to write `camera.csv`.
+4. Under **Offline render**, choose **4K 120 · Full resolution** to render SDR. For experimental Dolby Vision, click **Render in Dolby Vision** to select the 4K120 HDR preset, review the disk estimate, then click **Export MP4 / Dolby Vision 8.1**. Both presets enable **Full-quality playback**. Preview slows down under load to avoid skipping poses. At 120 fps, a one-second shot at 0.25× yields four seconds and 480 frames. Turn full-quality playback off for a lighter preview up to 720p.
 
-Keep the files under `Screenshots/ReCam` for future edits. Silent MP4 export needs FFmpeg. [HDR10 and experimental Dolby Vision 8.1](docs/movies.md) are off by default. The latter requires ffprobe, dovi_tool and MP4Box.
+The Lens panel, quick camera menu and reshoot panel all offer 8–2000 mm controls. Adjusting live focal length enables camera simulation when the camera is available. Outside camera recording, press Esc to leave the preview. Stay in flight until export finishes or cancel the export in the panel.
 
-Reshoots save to `Screenshots/ReCam/Flights/flight-…/Renders/take-…/ReCam.mp4` under the game root. On Linux and macOS put executable tools on PATH or in `GameData/ReCam/PluginData/Video`. The optional standalone exporter runs with `dotnet Video/ReCam.Export.dll <take-folder>` using .NET 10. In-game export does not require .NET 10.
+## Recordings and audio
+
+Keep complete recording folders under **`ReCam/` in the KSP installation directory**. This folder is separate from the plugin in `GameData/ReCam/`.
+
+| Contents | Location relative to KSP |
+| --- | --- |
+| Video capture, frame index and MP4 | `ReCam/take-…/` |
+| Flight track, camera takes and edits | `ReCam/Flights/flight-…/` |
+| Reshoot frames and finished video | `ReCam/Flights/flight-…/Renders/take-…/ReCam.mp4` |
+
+On upgrade, ReCam moves recognized recordings from `Screenshots/ReCam/`, including flight folders under `Flights/`, if their destinations are free. Conflicting folders, unrecognized screenshots and folders skipped during migration stay in place. Back up the whole take, including its source frames or flight data.
+
+**Replay → Record game audio** is on by default for both modes. ReCam saves the game mix in `audio.wav` beside `frames.tsv` or `flight.bin`. The microphone is never used. Older clips without a WAV remain silent. In-game playback changes pitch with speed. Export keeps the original pitch and trims or pads the audio to fit the video. A new camera angle reuses the recorded mix.
+
+Under **Replay → CPU compression threads**, choose automatic or 1–4 workers. The frame buffer and logical processor count limit parallelism. A single writer saves frames and the index. This setting does not change FFmpeg's encoder threads.
+
+MP4 export requires FFmpeg. Audio uses 48 kHz stereo AAC. [HDR10 and experimental Dolby Vision 8.1](docs/movies.md) are off by default. Dolby Vision also requires ffprobe, dovi_tool and MP4Box. On Linux and macOS, install native executables on PATH or in `GameData/ReCam/PluginData/Video`.
+
+The standalone exporter accepts a folder containing `frames.tsv` and looks for `audio.wav` there. Use `--no-audio` to mute it. For a reshoot sequence, supply the flight's WAV, source in point in seconds and playback speed (0.05–5). These options retime only the audio. The rendered frames already include the camera edit.
+
+```sh
+dotnet Video/ReCam.Export.dll "ReCam/take-example" --4k --fps 120
+dotnet Video/ReCam.Export.dll "ReCam/Flights/flight-example/Renders/take-example" --audio "ReCam/Flights/flight-example/audio.wav" --audio-start 2.5 --audio-speed 0.5
+```
+
+These examples use .NET 10. Windows users can also run `Video/ReCam.Export.exe`. In-game export does not require .NET 10. The CLI encodes an existing sequence and cannot reconstruct a new camera angle from `flight.bin`.
+
+## EasyPause
+
+EasyPause is built in. In flight or flight map view, press **Pause / Break** to freeze physics and flight controls while keeping the camera and UI active. Press it again to resume. The leftmost **Ⅱ** and gold **▷** on the flight toolbar do the same. During a reshoot this button controls recorded playback while live flight stays paused. The built-in shortcut also controls playback there.
+
+The round pause icon in KSP’s app launcher opens shortcut and language settings. Preferences are saved in `GameData/ReCam/PluginData/EasyPause.cfg`. If that file is missing, ReCam reads an existing `GameData/EasyPause/PluginData/Settings.cfg`. When the standalone EasyPause assembly is loaded, it handles shortcuts and settings instead. Use the toolbar to pause or resume a reshoot in that setup.
+
+![Transparent toolbar and pause controls in a standalone Unity preview](docs/EasyPause.png)
 
 ## Compatibility and limits
 
 | Component | What to expect |
 | --- | --- |
 | [TUFX profiles](docs/profiles.md) | Keep referenced textures and any required ModuleManager patches. ReCam reads profiles directly and suspends TUFX processing on affected cameras until both ReCam effects are off. |
-| [ReAtmo](docs/weather.md) | Optional sun flare integration. Automatic lens droplets require accessible cloud data. |
+| [ReAtmo](docs/weather.md) | Required for ReCam 1.0.0. Automatic lens droplets require accessible cloud data. |
 | Camera Tools | ReCam yields live framing while Camera Tools is active. Stop its camera motion before reshooting. |
 | KSP Replay and other replay mods | Use one pause or replay controller at a time. ReCam reads its own recordings only. |
 

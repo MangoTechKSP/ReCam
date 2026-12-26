@@ -28,7 +28,7 @@ namespace ReCam
             GUILayout.EndHorizontal();
             if (Playing)
             {
-                float position = GUILayout.HorizontalSlider(Progress, 0, 1);
+                float position = FocalSlider.Range(Progress);
                 if (Mathf.Abs(position - Progress) > 0.00001f) elapsed = position * path.Duration;
             }
             GUILayout.Label(L.Message(Status));
@@ -85,14 +85,10 @@ namespace ReCam
         private static float Slide(string label, float current, float min, float max)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label, GUILayout.Width(100));
-            GUILayout.BeginVertical();
-            GUILayout.Space(6);
-            float next = GUILayout.HorizontalSlider(current, min, max);
-            GUILayout.EndVertical();
-            GUILayout.Label(next.ToString("0.00"), GUILayout.Width(48));
+            GUILayout.Label(label);
+            GUILayout.Label(current.ToString("0.00"), GUILayout.Width(60));
             GUILayout.EndHorizontal();
-            return next;
+            return FocalSlider.Range(current,min,max);
         }
 
         private void Preset(string label, Move move, CameraSettings settings)

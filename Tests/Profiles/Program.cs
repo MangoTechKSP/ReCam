@@ -101,6 +101,7 @@ internal static partial class Program
         var a=new Library(true,Entries(),old);
         a.Switch("FlightSceneProfile");
         Check(a.TopBar && a.TopItems==31 && a.TopHintHeight==96 && a.TopDuration==.36f && a.TopScale==1,"New toolbar defaults");
+        Check(a.RecordSound && a.CpuWorkers==0,"Legacy settings default to game sound and automatic CPU compression");
         Check(a.Camera && a.Filter && a.Lens.FocalLength==300 && a.Lens.Exposure==-.75f,"Existing lens");
         Check(a.Lens.Sensor==0 && !a.Lens.SensorNoise && a.Lens.NoiseStrength==1f &&
               !a.Lens.Cooling && a.Lens.Temperature==-15f && a.Lens.Integration==0f &&
@@ -179,6 +180,7 @@ internal static partial class Program
         Check(!from012.TopBar && from012.TopHintHeight==125.5f && from012.TopItems==9 && from012.TopScale==1.15f && from012.TopDuration==.53f,"Keep 0.1.2 toolbar choices");
         a.TopItems=9; a.TopBar=false; a.TopHintHeight=125.5f; a.TopDuration=.53f; a.TopScale=1.15f;
         a.TopBounce=.57f; a.TopGlass=false; a.GlassStrength=.42f;
+        a.RecordSound=false; a.CpuWorkers=3;
         a.Clean=true; a.MistUntil=10;
         var text=a.Snapshot().GetNode("RECAM_STATE").ToString();
         var snapshot=ConfigNode.Parse(text).GetNode("RECAM_STATE");
@@ -190,6 +192,8 @@ internal static partial class Program
         Check(b.Profile.Name=="B" && b.Profile.Get("ColorGrading").Float("Saturation")==19,"Round trip edits");
         Check(b.TopItems==9 && !b.TopBar && b.TopScale==1.15f && b.TopHintHeight==125.5f && b.TopDuration==.53f,"Toolbar round trip");
         Check(b.TopBounce==.57f && !b.TopGlass && b.GlassStrength==.42f,"Keep bounce and glass intensity when glass is off");
+        Check(!b.RecordSound && b.CpuWorkers==3,"Persist disabled sound and manual CPU workers");
+        snapshot.SetValue("cpuWorkers","19");
         snapshot.SetValue("topBounce","-1");
         snapshot.SetValue("glassStrength","12");
         snapshot.SetValue("topHintHeight","1000");
@@ -199,10 +203,13 @@ internal static partial class Program
         var c=new Library(true,Entries(),snapshot);
         Check(c.TopScale==.75f && c.TopHintHeight==200 && c.TopDuration==.36f && c.TopItems==31,"Toolbar bounds");
         Check(c.TopBounce==0 && c.GlassStrength==1,"Clamp bounce minimum and glass maximum");
+        Check(c.CpuWorkers==4,"Bound compressor requests");
+        snapshot.SetValue("cpuWorkers","-3");
         snapshot.SetValue("topBounce","10");
         snapshot.SetValue("glassStrength","-0.1");
         var d=new Library(true,Entries(),snapshot);
         Check(d.TopBounce==1 && d.GlassStrength==0,"Clamp bounce maximum and glass minimum");
+        Check(d.CpuWorkers==0,"Negative worker counts select automatic compression");
         snapshot.SetValue("topBounce","NaN");
         snapshot.SetValue("glassStrength","Infinity");
         var e=new Library(true,Entries(),snapshot);

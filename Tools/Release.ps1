@@ -14,6 +14,8 @@ if (!$PSBoundParameters.ContainsKey('Unity') -and (Test-Path "$root\build\multip
 if (Test-Path -LiteralPath 'D:\MangoTech-Backups\ReCam') { & "$PSScriptRoot\Backup.ps1" }
 $build=Join-Path $root 'build'
 $version=([xml](Get-Content -Raw "$root\Source\ReCam\ReCam.csproj")).Project.PropertyGroup.Version
+if (([xml](Get-Content -Raw "$PSScriptRoot\Video\ReCam.Export.csproj")).Project.PropertyGroup.Version -ne $version) { throw 'Exporter and plugin versions differ' }
+if (!(Select-String -SimpleMatch "ReCam    /    $version" -Quiet -LiteralPath "$root\Source\ReCam\Runtime\Panel.cs")) { throw 'Panel version differs' }
 New-Item -ItemType Directory -Path $build -Force | Out-Null
 if (!(Test-Path -LiteralPath "$Ksp\KSP_x64_Data\Managed\Assembly-CSharp.dll")) {throw 'Invalid KSP path.'}
 function Build-ReCamTarget([string]$file) {
@@ -49,6 +51,7 @@ Invoke-ReCamTest 'Optics' 'OpticsTests' @($Ksp)
 Invoke-ReCamTest 'Director' 'DirectorTests' @()
 Invoke-ReCamTest 'Toolbar' 'ToolbarTests' @()
 Invoke-ReCamTest 'Replay' 'ReplayTests' @()
+Invoke-ReCamTest 'Audio' 'AudioTests' @()
 Invoke-ReCamTest 'FlightReplay' 'FlightReplayTests' @()
 Invoke-ReCamTest 'Movies' 'MovieTests' @("$tools\ffmpeg.exe")
 if (Test-Path "$root\Tests\Weather\WeatherTests.csproj") {
@@ -65,7 +68,7 @@ foreach($mark in @("[ReCamTest] Profile frames $($rows.Count),",'[ReCamTest] Too
 }
 $sample=Get-Content -LiteralPath "$build\request-test.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','CameraApi projection 8-2000mm','Studio trim, keyed framing','Paused preview cache 600 requests','Studio shots share one trajectory','Offline gamma to linear EXR','Flight HUD SDR + HDR',
-    'Full playback','Sync fallback PNG','Sync fallback linear EXR','ISO 25-12800 linear HDR gain, 20 exposures passed','Focus trim, depth-gated heat, shutter and vacuum passed','Manual focus with replay depth and air disabled passed',
+    'Free take','Preview audio','Ordered CPU frames','Full playback','Sync fallback PNG','Sync fallback linear EXR','ISO 25-12800 linear HDR gain, 20 exposures passed','Focus trim, depth-gated heat, shutter and vacuum passed','Manual focus with replay depth and air disabled passed',
     'Sensor gates at fixed 16 mm lens','Sensor GPU 8 formats, seed, alpha, HDR, sRGB and cooling passed','Sensor gate 144 projections',
     'UHD HDR focus batch ms/frame','TextureSource RGB domain readback','TUFX color modes','Spatial TUFX defaults',"Filter report $($rows.Count) frames,") {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] $mark" -SimpleMatch -Quiet)) {throw "Missing render check $mark"}
@@ -94,6 +97,7 @@ foreach($ext in 'dll','deps.json','runtimeconfig.json') {
 & dotnet "$standalone\ReCam.Export.dll" --lang en --help
 if ($LASTEXITCODE -ne 0) { throw 'Portable exporter smoke check failed.' }
 Copy-Item -LiteralPath "$root\docs" -Destination $stage -Recurse
+Copy-Item -LiteralPath "$root\Distribution" -Destination $stage -Recurse
 Copy-Item -LiteralPath "$root\README.md","$root\README.en.md","$root\LICENSE" -Destination $stage
 Copy-Item -LiteralPath "$build\Optics.png","$build\Toolbar.png","$build\ToolbarHint.png" -Destination "$stage\docs"
 Copy-Item -LiteralPath "$build\StudioViews.png","$build\FlightHud.png","$build\FocusViews.png" -Destination "$stage\docs"

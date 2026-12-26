@@ -70,6 +70,16 @@ namespace ReCam.EditorTools
                 layout.Press(click);
                 Check(layout.Pressed && layout.Pointed(click,false),"press inside camera tile");
                 layout.Motion.Tick(.9f,false,true,.36f);
+                int bare=0;
+                layout.Paint((rect,texture,tint)=>
+                {
+                    if(rect.yMax<=layout.Guide.Y+layout.Guide.Depth+3) return;
+                    Check(rect.width<layout.Size && rect.height<layout.Size && texture.name.StartsWith("ReCam toolbar "),"icon-only idle row");
+                    bare++;
+                },3,31);
+                Check(bare>=layout.Count,"idle icons missing");
+                glass.Render(sky,layout,.8f);
+                Check(!glass.Image,"no glass allocation while idle");
                 Check(!layout.Bounds(1).Contains(click) && layout.HitArea(1).Contains(click),"press survived rebound");
                 Check(!layout.HitArea(0).Contains(click) && !layout.HitArea(2).Contains(click),"neighbouring tiles");
                 layout.ReleasePress();
@@ -134,7 +144,7 @@ namespace ReCam.EditorTools
                         Color active=screen.GetPixel((int)camera.center.x,H-(int)camera.y-5);
                         Color idle=screen.GetPixel((int)layout.Bounds(3).center.x,H-(int)layout.Bounds(3).y-5);
                         File.WriteAllBytes(Path.Combine(root,"Toolbar.png"),screen.EncodeToPNG());
-                        Check(active.g>idle.g+.45f,"hover color");
+                        Check(active.g>idle.g+.1f,"hover color");
                     }
                     if(demo) File.WriteAllBytes(Path.Combine(folder,f.ToString("D4")+".jpg"),screen.EncodeToJPG(96));
                 }
@@ -166,9 +176,11 @@ namespace ReCam.EditorTools
                 var dark=Sample(Texture2D.blackTexture);
                 var bright=Sample(Texture2D.whiteTexture);
                 var fallback=Sample(null);
-                Check(bright.g>dark.g+.12f && bright.g<.65f,"adaptive background");
-                Check(fallback.a>.65f && fallback.a<1,"translucent fallback");
-                Check(glass.Image.width*glass.Image.height<13000,"glass target bounds");
+                Check(bright.g>dark.g+.12f && dark.g>.48f,"adaptive bright hover");
+                Check(fallback.a>.65f && fallback.a<1 && fallback.g>.75f,"translucent fallback");
+                sample.ReadPixels(new Rect(4,4,1,1),0,0);
+                Check(sample.GetPixel(0,0).a<.01f,"transparent rounded highlight corners");
+                Check(glass.Image.width*glass.Image.height<1600,"single glyph glass target");
                 Debug.Log("[ReCamTest] Glass region "+glass.Image.width+"x"+glass.Image.height+
                     " brightness "+dark.g+" -> "+bright.g+" fallback opacity "+fallback.a);
             }

@@ -75,6 +75,9 @@ namespace ReCam
 
         void Fields(CamEffect e,string name,int mode=-1)
         {
+            CamEffect original;
+            if(name=="Antialiasing") original=secondAA?state.Original.SecondaryAA:state.Original.PrimaryAA;
+            else state.Original.Effects.TryGetValue(name,out original);
             foreach(var f in EffectCatalog.Fields(name))
             {
                 if(mode>=0 && (mode==0 || !f.Label.StartsWith(Modes[mode],StringComparison.Ordinal))) continue;
@@ -99,13 +102,17 @@ namespace ReCam
                 else if(f.Components>1)
                 {
                     string[] items=ProfileNumbers.Components(old);
+                    var defaults=ProfileNumbers.Components(original?.Text(f.Key,f.DefaultText)??f.DefaultText);
+                    if(defaults.Length!=f.Components) defaults=ProfileNumbers.Components(f.DefaultText);
                     if(items.Length!=f.Components) items=ProfileNumbers.Components(f.DefaultText);
                     bool changed=false;
                     for(int j=0;j<items.Length;j++)
                     {
                         float item;
                         if(!ProfileNumbers.TryFloat(items[j],out item)) item=0;
-                        float edited=Number(L.T(f.Label)+" / "+(items.Length==2?"XY":"RGBA")[j],item,f.Min,f.Max);
+                        float reset;
+                        if(!ProfileNumbers.TryFloat(defaults[j],out reset)) reset=f.Default;
+                        float edited=Number(L.T(f.Label)+" / "+(items.Length==2?"XY":"RGBA")[j],item,f.Min,f.Max,reset:reset);
                         if(item!=edited) { items[j]=Library.Format(edited); changed=true; }
                     }
                     if(changed) value=string.Join(",",items);
@@ -113,7 +120,7 @@ namespace ReCam
                 else
                 {
                     float item=e.Float(f.Key,f.Default);
-                    float edited=Number(L.T(f.Label),item,f.Min,f.Max,f.Max>500,f.Integer);
+                    float edited=Number(L.T(f.Label),item,f.Min,f.Max,f.Max>500,f.Integer,original?.Float(f.Key,f.Default)??f.Default);
                     if(item!=edited) value=Library.Format(edited);
                 }
                 if(old!=value) { e.Set(f.Key,value); state.Mark(true); }

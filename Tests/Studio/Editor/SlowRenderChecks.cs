@@ -14,7 +14,23 @@ namespace ReCam.EditorTools
             if(Environment.GetEnvironmentVariable("RECAM_UHD_TEST")!="1") return;
             var saved=RenderTexture.active;
             var dir=Path.Combine(root,"ReplayChecks");
-            var plan=new FramePlan(1,1.05,120,.25f);
+            var old=new EditTrack(1.05) { Start=1, Speed=.25f };
+            old.Manual.Mode=Rig.Drone;
+            old.Manual.North=-14; old.Manual.Pitch=old.Manual.Yaw=0;
+            var flight=Path.Combine(dir,"flight-"+Guid.NewGuid().ToString("N"));
+            var take=new TakeSession(flight,old.End,old);
+            take.Start();
+            take.Edit.Manual.Mm=60;
+            take.Edit.Manual.East=.25f;
+            take.Sample(1.025);
+            take.Edit.Manual.Mm=75;
+            take.Edit.Manual.East=.5f;
+            if(!take.Finish(1.05)) throw new Exception("Free camera recording failed");
+            take.Restore();
+            take.Refresh(); take.Load(0);
+            var edit=take.Edit;
+            if(!edit.Follow || edit.Sample(1.025).Mm!=60) throw new Exception("Free camera reload failed");
+            var plan=new FramePlan(edit.Start,edit.End,120,edit.Speed);
             var recorder=new ReplayRecorder(dir,3840,2160,0,plan.Rate,98,false,true,true,true,false);
             var target=new RenderTexture(3840,2160,24,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear);
             var cam=new GameObject("Studio slow motion").AddComponent<Camera>();
@@ -41,7 +57,10 @@ namespace ReCam.EditorTools
                         ship.transform.position=new Vector3(1.4f-dx,0,0);
                         jet.Set(0,Vector3.right*.5f,Quaternion.Euler(0,90,0),1.2f,1);
                         jet.Commit();
-                        StudioCamera.Configure(cam,source,target,new Vector3(0,0,-14),Quaternion.identity,50,true,36,true);
+                        var key=edit.Sample(at);
+                        StudioCamera.Pose(key,ship.transform.position,Quaternion.identity,Vector3.up,Vector3.forward,
+                            Vector3.zero,1,out var eye,out var rotation);
+                        StudioCamera.Configure(cam,source,target,eye,rotation,key.Mm,true,36,true);
                         cam.Render();
                         int tries=0;
                         while(!recorder.TryFrame(target,i))

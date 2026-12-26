@@ -13,6 +13,9 @@ internal static class Program
 
     private static void Main()
     {
+        Check(ReplayRecorder.WorkerCount(0,4,1)==1 && ReplayRecorder.WorkerCount(0,4,8)==4 &&
+            ReplayRecorder.WorkerCount(4,2,16)==2 && ReplayRecorder.WorkerCount(1,4,32)==1 &&
+            ReplayRecorder.WorkerCount(4,4,3)==3,"CPU compressor capacity");
         foreach (int fps in new[] { 15, 24, 30, 60, 120 })
         {
             var clock = new CaptureClock(fps);
@@ -41,6 +44,7 @@ internal static class Program
         Check(w * h <= 4096 * 2304 && slots == 2, "high resolution cap");
 
         string baseDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "probe");
+        CheckMigration(Path.Combine(baseDir,"KSP 安装 "+Guid.NewGuid().ToString("N")));
         string folder = Path.Combine(baseDir, "take-2");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, ReplayClip.IndexName),
@@ -50,6 +54,7 @@ internal static class Program
         Check(clip.Paths.Length == 3, "ignore interrupted index rows");
         Check(clip.Fps == 120 && Math.Abs(clip.Duration - (.25 + 1.0 / 120)) < 1e-7, "tail duration");
         Check(clip.Seconds[0] == 0 && clip.Seconds[2] == .25, "normalize time base");
+        Check(clip.FirstSecond == 7, "keep audio origin when the first frames are missing");
         Check(clip.At(-1) == 0 && clip.At(0) == 0, "seek lower bound");
         Check(clip.At(.15) == 1 && clip.At(.24) == 1, "hold across drops");
         Check(clip.At(.25) == 2 && clip.At(99) == 2, "seek upper bound");
@@ -78,5 +83,35 @@ internal static class Program
         for (int i = 1; i < 0x7c00; ++i)
             Check(linear[i] == i && gamma[i] >= gamma[i - 1] && gamma[i] <= 0x7bff, "monotonic HDR transfer");
         Console.WriteLine("Replay checks passed: " + total);
+    }
+
+    private static void CheckMigration(string game)
+    {
+        var root=RecordingPaths.Root(game);
+        var old=Path.Combine(game,"Screenshots","ReCam");
+        var flights=RecordingPaths.Flights(game);
+        Check(root==Path.Combine(game,"ReCam") && flights==Path.Combine(root,"Flights"),"root");
+        var take=Path.Combine(old,"take-01");
+        var live=Path.Combine(old,"take-02");
+        var flight=Path.Combine(old,"Flights","flight-1");
+        var same=Path.Combine(old,"take-03");
+        var existing=Path.Combine(root,"take-03");
+        var unrelated=Path.Combine(old,"take-something");
+        foreach(var dir in new[]{take,flight,same,existing,unrelated,Path.Combine(live,".recam-current")})
+            Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(take,"frames.tsv"),"120\n0\t0\n");
+        File.WriteAllText(Path.Combine(take,"0000000.jpg"),"frame");
+        File.WriteAllText(Path.Combine(live,"frames.tsv"),"active");
+        File.WriteAllText(Path.Combine(flight,"flight.bin"),"trajectory");
+        File.WriteAllText(Path.Combine(same,"frames.tsv"),"old");
+        File.WriteAllText(Path.Combine(existing,"frames.tsv"),"keep");
+        for(int i=0;i<2;i++) RecordingPaths.Import(game,msg=>throw new IOException(msg));
+        Check(!Directory.Exists(take) && !Directory.Exists(flight),"move old takes and flights");
+        Check(File.ReadAllText(Path.Combine(flights,"flight-1","flight.bin"))=="trajectory","flight intact");
+        Check(File.ReadAllText(Path.Combine(root,"take-01","0000000.jpg"))=="frame","frame intact");
+        Check(Directory.Exists(live) && Directory.Exists(unrelated) && !Directory.Exists(Path.Combine(root,"take-02")),
+            "skip active exports and non-recordings");
+        Check(File.ReadAllText(Path.Combine(same,"frames.tsv"))=="old" &&
+            File.ReadAllText(Path.Combine(existing,"frames.tsv"))=="keep","never overwrite colliding names");
     }
 }

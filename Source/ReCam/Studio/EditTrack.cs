@@ -38,6 +38,46 @@ namespace ReCam
             a.East=Mix(a.East,b.East); a.Height=Mix(a.Height,b.Height); a.North=Mix(a.North,b.North);
             return a;
         }
+
+        // Free camera samples carry a velocity across key boundaries. Limit the
+        // tangent to avoid overshooting a reversal, a parked camera or lens limits.
+        static double Slope(double left,double right,double dt0,double dt1)
+        {
+            if(left*right<=0) return 0;
+            double w0=2*dt1+dt0,w1=dt1+2*dt0;
+            return (w0+w1)/(w0/left+w1/right);
+        }
+        internal static Framing Motion(Framing p,Framing a,Framing b,Framing n,double time)
+        {
+            if(time>=b.Time) return b;
+            if(time<=a.Time || b.Cut || b.Mode!=a.Mode) return a;
+            double left=a.Cut || p.Mode!=a.Mode ? 0 : a.Time-p.Time;
+            double right=n.Cut || n.Mode!=b.Mode ? 0 : n.Time-b.Time;
+            double span=b.Time-a.Time,t=(time-a.Time)/span,v=1-t;
+            float Curve(double prior,double from,double to,double next)
+            {
+                if(from==to) return (float)from;
+                double slope=(to-from)/span;
+                double enter=left>0 ? Slope((from-prior)/left,slope,left,span) : slope;
+                double exit=right>0 ? Slope(slope,(next-to)/right,span,right) : slope;
+                return (float)(from+t*((to-from)*t*(3-2*t)+span*v*(v*enter-t*exit)));
+            }
+            double Dioptres(Framing key) => 1d/(key.Focus>0 ? key.Focus : key.Range);
+            if(a.Focus!=b.Focus)
+                a.Focus=Math.Min(100000f,1f/Curve(Dioptres(p),Dioptres(a),Dioptres(b),Dioptres(n)));
+            a.Trim=Curve(p.Trim,a.Trim,b.Trim,n.Trim);
+            a.Yaw=Curve(p.Yaw,a.Yaw,b.Yaw,n.Yaw);
+            a.Pitch=Curve(p.Pitch,a.Pitch,b.Pitch,n.Pitch);
+            a.Roll=Curve(p.Roll,a.Roll,b.Roll,n.Roll);
+            a.Pan=Curve(p.Pan,a.Pan,b.Pan,n.Pan);
+            a.Tilt=Curve(p.Tilt,a.Tilt,b.Tilt,n.Tilt);
+            a.East=Curve(p.East,a.East,b.East,n.East);
+            a.Height=Curve(p.Height,a.Height,b.Height,n.Height);
+            a.North=Curve(p.North,a.North,b.North,n.North);
+            a.Range=Curve(p.Range,a.Range,b.Range,n.Range);
+            a.Mm=Curve(p.Mm,a.Mm,b.Mm,n.Mm);
+            return a;
+        }
         internal string Serialize() => FormattableString.Invariant(
             $"{Time:R},{(int)Mode},{(Cut?1:0)},{Yaw:R},{Pitch:R},{Range:R},{Mm:R},{Roll:R},{Pan:R},{Tilt:R},{East:R},{Height:R},{North:R},{(Dof?1:0)},{Focus:R},{Trim:R}");
         internal static Framing Read(string line,double length)
@@ -76,6 +116,7 @@ namespace ReCam
 
     internal sealed class EditTrack
     {
+        internal const int MaxKeys=2048;
         readonly List<Framing> keys=new List<Framing>();
         internal int Count => keys.Count;
         internal Framing this[int i] => keys[i];
@@ -83,35 +124,38 @@ namespace ReCam
         internal float Speed=1;
         internal Framing Manual=Framing.Default;
         internal bool Follow;
+        internal bool Continuous;
         internal EditTrack(double length) { End=length; }
 
         internal int Index(double seconds)
         {
             int lo=0,hi=keys.Count;
+            double lower=seconds-(Continuous ? 1e-9 : .0001);
             while(lo<hi)
             {
                 int m=(lo+hi)/2;
-                if(keys[m].Time<seconds-.0001) lo=m+1;
+                if(keys[m].Time<lower) lo=m+1;
                 else hi=m;
             }
             return lo;
         }
-        internal bool At(double time,int i) => i<Count && Math.Abs(keys[i].Time-time)<.00011;
+        internal bool At(double time,int i) => i<Count && Math.Abs(keys[i].Time-time)<(Continuous ? 1.1e-9 : .00011);
         internal void Put(double time,Framing pose)
         {
             int i=Index(time);
             pose.Time=time;
             if(At(time,i)) keys[i]=pose;
-            else if(Count<2048) keys.Insert(i,pose);
+            else if(Count<MaxKeys) keys.Insert(i,pose);
             else throw new InvalidOperationException("2048 keys");
         }
-        internal void Delete(int index) { keys.RemoveAt(index); if(Count==0) Follow=false; }
+        internal void Delete(int index) { keys.RemoveAt(index); if(Count==0) Follow=Continuous=false; }
         internal Framing Sample(double time)
         {
             if(!Follow || Count==0) return Manual;
             int i=Index(time);
             if(i==0 || At(time,i)) return keys[i];
             if(i==Count) return keys[i-1];
+            if(Continuous) return Framing.Motion(keys[Math.Max(0,i-2)],keys[i-1],keys[i],keys[Math.Min(i+1,Count-1)],time);
             return Framing.Blend(keys[i-1],keys[i],time);
         }
         internal void Import(string text)
@@ -119,6 +163,7 @@ namespace ReCam
             string issue=ShotPath.Parse(text,out var path);
             if(issue!=null) throw new InvalidDataException(issue);
             keys.Clear();
+            Continuous=false;
             for(int i=0;i<path.Count;i++)
             {
                 var k=path[i];
@@ -133,7 +178,8 @@ namespace ReCam
             string temp=path+".tmp";
             using(var w=new StreamWriter(temp,false,new UTF8Encoding(false)))
             {
-                w.WriteLine(Speed==1 ? FormattableString.Invariant($"ReCam1,{Start:R},{End:R},{(Follow?1:0)}") :
+                if(Continuous) w.WriteLine(FormattableString.Invariant($"ReCam3,{Start:R},{End:R},{(Follow?1:0)},{Speed:R}"));
+                else w.WriteLine(Speed==1 ? FormattableString.Invariant($"ReCam1,{Start:R},{End:R},{(Follow?1:0)}") :
                     FormattableString.Invariant($"ReCam2,{Start:R},{End:R},{(Follow?1:0)},{Speed:R}"));
                 w.WriteLine(Manual.Serialize());
                 foreach(var key in keys) w.WriteLine(key.Serialize());
@@ -147,10 +193,10 @@ namespace ReCam
             using(var r=new StreamReader(path))
             {
                 var fields=(r.ReadLine()??"").Split(',');
-                bool timed=fields.Length==5 && fields[0]=="ReCam2";
+                bool timed=fields.Length==5 && (fields[0]=="ReCam2" || fields[0]=="ReCam3");
                 if(!timed && (fields.Length!=4 || fields[0]!="ReCam1")) throw new InvalidDataException("Unknown camera format");
                 var edit=new EditTrack(length) { Start=double.Parse(fields[1],CultureInfo.InvariantCulture),
-                    End=double.Parse(fields[2],CultureInfo.InvariantCulture), Follow=fields[3]=="1" };
+                    End=double.Parse(fields[2],CultureInfo.InvariantCulture), Follow=fields[3]=="1", Continuous=fields[0]=="ReCam3" };
                 if(!(edit.Start>=0 && edit.Start<edit.End && edit.End<=length)) throw new InvalidDataException("Invalid IN/OUT");
                 if(timed)
                 {
@@ -166,6 +212,124 @@ namespace ReCam
                 }
                 return edit;
             }
+        }
+    }
+
+    // Capture in source time. Slowing down playback must not stretch the keys
+    // twice, and cancelling a take must leave the original edit untouched.
+    internal sealed class FreeTake
+    {
+        const int Limit=EditTrack.MaxKeys;
+        const double Epsilon=1e-8;
+        readonly double start,limit;
+        readonly Framing[] keys=new Framing[Limit];
+        double[] costs;
+        int[] order;
+        bool[] removed;
+        internal int Count { get; private set; }
+        internal EditTrack Previous { get; }
+        internal EditTrack Edit { get; }
+
+        internal FreeTake(EditTrack previous,double start)
+        {
+            Previous=previous ?? throw new ArgumentNullException(nameof(previous));
+            limit=previous.End;
+            this.start=start;
+            Edit=new EditTrack(limit) { Start=start,Speed=previous.Speed,Manual=previous.Sample(start) };
+            Sample(start);
+        }
+
+        internal void Sample(double sourceTime)
+        {
+            if(!(start>=0 && start<limit && sourceTime>=start) || double.IsInfinity(sourceTime)) return;
+            double t=Math.Min(sourceTime,limit);
+            var pose=Edit.Manual;
+            pose.Time=t;
+            pose.Cut=false; // Never propagate the previous track's cut to every sample.
+            if(Count>0)
+            {
+                double delta=t-keys[Count-1].Time;
+                if(delta < -Epsilon) return;
+                if(delta<=Epsilon)
+                {
+                    pose.Time=keys[Count-1].Time;
+                    keys[Count-1]=pose;
+                    return;
+                }
+            }
+            // Keep the beginning of a hold and its last two timestamps. Editing
+            // the paused final sample then leaves the preceding hold intact.
+            if(Count>=3 && keys[Count-1].Equals(pose) && keys[Count-2].Equals(pose) && keys[Count-3].Equals(pose))
+            {
+                keys[Count-2]=keys[Count-1];
+                keys[Count-1]=pose;
+                return;
+            }
+            if(Count==Limit) Reduce();
+            keys[Count++]=pose;
+        }
+
+        // Estimate the error of skipping one key, weighted by the time it
+        // affects. View changes, hold boundaries and focus switches take priority.
+        static double Cost(Framing prior,Framing a,Framing b,Framing c,Framing next)
+        {
+            double dt=c.Time-a.Time;
+            if(a.Mode!=b.Mode || b.Mode!=c.Mode || a.Dof!=b.Dof || b.Dof!=c.Dof ||
+               (a.Focus>0)!=(b.Focus>0) || (b.Focus>0)!=(c.Focus>0)) return 1e15+dt;
+            if(a.Equals(b)!=b.Equals(c)) return 1e12+dt;
+            var estimate=Framing.Motion(prior,a,c,next,b.Time);
+            double angle=Math.Abs(b.Yaw-estimate.Yaw)+Math.Abs(b.Pitch-estimate.Pitch)+
+                Math.Abs(b.Roll-estimate.Roll)+Math.Abs(b.Pan-estimate.Pan)+Math.Abs(b.Tilt-estimate.Tilt);
+            double move=Math.Abs(b.East-estimate.East)+Math.Abs(b.Height-estimate.Height)+
+                Math.Abs(b.North-estimate.North)+Math.Abs(b.Range-estimate.Range);
+            double lens=Math.Abs(b.Mm-estimate.Mm)/Math.Max(8,b.Mm)+Math.Abs(b.Focus-estimate.Focus)/Math.Max(1,b.Focus);
+            return dt*(.0001+angle+57*(move/Math.Max(.1,b.Range)+lens)+.01*Math.Abs(b.Trim-estimate.Trim));
+        }
+
+        // Remove only non-adjacent samples in each batch. This bounds both
+        // memory and sort frequency without progressively starving the first
+        // seconds of a long take or shifting the time of either endpoint.
+        void Reduce()
+        {
+            if(costs==null)
+            {
+                costs=new double[Limit-3];
+                order=new int[costs.Length];
+                removed=new bool[Limit];
+            }
+            else Array.Clear(removed,0,Limit);
+            for(int i=0;i<order.Length;i++)
+            {
+                order[i]=i+1;
+                costs[i]=Cost(keys[Math.Max(0,i-1)],keys[i],keys[i+1],keys[i+2],keys[i+3]);
+            }
+            Array.Sort(costs,order);
+            int left=Limit/4;
+            foreach(int i in order)
+            {
+                if(removed[i-1] || removed[i+1]) continue;
+                removed[i]=true;
+                if(--left==0) break;
+            }
+            int written=0;
+            for(int i=0;i<Count;i++) if(!removed[i]) keys[written++]=keys[i];
+            Count=written;
+        }
+
+        internal EditTrack Finish(double end)
+        {
+            if(Count==0 || !(end>start+Epsilon) || double.IsInfinity(end) ||
+                end<keys[Count-1].Time-Epsilon || !(Edit.Speed>=.05f && Edit.Speed<=5)) return null;
+            Sample(end);
+            if(Count<2) return null;
+            var last=keys[Count-1];
+            var result=new EditTrack(last.Time) { Start=start,Speed=Edit.Speed,Manual=last,Follow=true,Continuous=true };
+            for(int i=0;i<Count;i++)
+            {
+                if(i>0 && i+1<Count && keys[i-1].Equals(keys[i]) && keys[i].Equals(keys[i+1])) continue;
+                result.Put(keys[i].Time,keys[i]);
+            }
+            return result;
         }
     }
 

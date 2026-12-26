@@ -5,6 +5,8 @@ namespace ReCam
 {
     public static class ToolbarIcons
     {
+        internal const int Resume=7;
+
         public static Texture2D Create(int index)
         {
             var ink = new Ink();
@@ -52,6 +54,17 @@ namespace ReCam
                 case 5:
                     for (int a = 30; a < 360; a += 60) ink.Tooth(a);
                     ink.Arc(16, 16, 4.2f);
+                    break;
+                case ToolbarApi.PauseId:
+                    ink.Arc(16, 16, 12);
+                    ink.Line(12.5f, 11, 12.5f, 21);
+                    ink.Line(19.5f, 11, 19.5f, 21);
+                    break;
+                case Resume:
+                    ink.Arc(16, 16, 12);
+                    ink.Line(13, 10.5f, 21.5f, 16);
+                    ink.Line(21.5f, 16, 13, 21.5f);
+                    ink.Line(13, 21.5f, 13, 10.5f);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));

@@ -9,14 +9,22 @@ namespace ReCam
     {
         const string Lock="MangoTech.ReCam.FlightStudio";
         readonly object owner;
-        internal readonly string Root=Path.Combine(KSPUtil.ApplicationRootPath,"Screenshots","ReCam","Flights");
+        internal readonly string Root=RecordingPaths.Flights(KSPUtil.ApplicationRootPath);
         internal FlightTrack Track { get; private set; }
-        internal EditTrack Edit { get; private set; }
+        internal TakeSession Takes { get; private set; }
+        internal EditTrack Edit => Takes?.Edit;
+        internal bool RecordingCamera => Takes!=null && Takes.Recording;
         internal bool Recording { get; private set; }
         internal bool Viewing => stage!=null;
         internal bool Exposing => writer!=null;
         internal bool Encoding => encoder!=null && encoder.Busy;
-        internal bool Busy => Recording || Viewing || Exposing || Encoding;
+        readonly ReplaySound sound=new ReplaySound();
+        internal bool RecordSound=true;
+        internal int CpuWorkers;
+        internal bool HasAudio => sound.FileName!=null;
+        internal bool SavingAudio => sound.Saving;
+        internal bool AudioWarning => sound.Warning;
+        internal bool Busy => Recording || Viewing || Exposing || Encoding || SavingAudio;
         internal string Title,LastFolder;
         string message;
         object[] arguments;
@@ -35,7 +43,7 @@ namespace ReCam
         internal int SourceHeight => Half ? Height/2 & ~1 : Height;
         internal string[] Folders=new string[0],Labels=new string[0];
         internal string Info => Exposing ? writer.Written+" / "+plan.Count+"    "+
-            ReplayDisplay.Percent(writer.Written*100d/plan.Count)+"    "+(writer.Bytes>>20)+" MiB" :
+            ReplayDisplay.Percent(writer.Written*100d/plan.Count)+"    "+(writer.Bytes>>20)+" MiB   CPU × "+writer.Workers :
             Encoding ? ReplayDisplay.Encoding(encoder) :
             arguments==null ? L.Message(message) : L.Format(message,arguments);
 
@@ -68,7 +76,7 @@ namespace ReCam
         FramePlan plan;
         PreviewStamp cached;
         int index;
-        bool ownPause,aborted;
+        bool ownPause,aborted,exitAfterKeyUp;
         double anchorTime,lastTime;
         float lastLimit;
         string EditFile => Path.Combine(Track.Folder,"camera.csv");
@@ -106,6 +114,7 @@ namespace ReCam
             var next=FlightTrack.Record(folder);
             Track?.Dispose(); Track=next;
             Recording=true; LastFolder=null; Title=Track.VesselName; Status();
+            sound.Begin(Track.Folder,RecordSound);
         }
         internal void Sample()
         {
@@ -116,6 +125,7 @@ namespace ReCam
         {
             if(!Recording) return;
             Recording=false;
+            sound.Stop(Track.Duration);
             try { Track.Finish(); Reset(); Rename(); }
             catch(Exception e) { Report(e); }
         }
@@ -123,17 +133,72 @@ namespace ReCam
         {
             var loaded=FlightTrack.Load(folder);
             Track?.Dispose(); Track=loaded;
+            sound.Load(Track.Folder);
             Reset(); Title=ReadTitle(folder);
             if(File.Exists(EditFile)) RestoreEdit();
         }
         void Reset()
         {
             Timecode=0; lastTime=-1; LastFolder=null; Status();
-            Edit=new EditTrack(Track.Duration);
+            Takes=new TakeSession(Track.Folder,Track.Duration,new EditTrack(Track.Duration));
             Edit.Manual.Range=Mathf.Clamp(Track.Radius*5,10,60000);
         }
-        internal void SaveEdit() { Edit.Save(EditFile); Status("已保存机位"); }
-        internal void RestoreEdit() { Edit=EditTrack.Load(EditFile,Track.Duration); Seek(Edit.Start); }
+        internal void SaveEdit()
+        {
+            if(RecordingCamera) return;
+            Edit.Save(EditFile); Status("已保存机位");
+        }
+        internal void RestoreEdit()
+        {
+            if(RecordingCamera) return;
+            Takes=new TakeSession(Track.Folder,Track.Duration,EditTrack.Load(EditFile,Track.Duration));
+            Seek(Edit.Start);
+        }
+        internal void StartCamera()
+        {
+            if(!Viewing || !FlightDriver.Pause || Exposing || Encoding || RecordingCamera) return;
+            Takes.Start();
+            Seek(Edit.Start);
+            lastTime=-1; Play=true; LastFolder=null;
+            Status();
+        }
+        internal void FinishCamera()
+        {
+            if(!RecordingCamera) return;
+            Play=false;
+            try
+            {
+                Takes.Sample(Timecode);
+                if(!Takes.Finish(Timecode)) { Status("运镜片段太短，请播放轨迹后再结束。"); return; }
+                Status("运镜已保存");
+            }
+            catch(Exception e)
+            {
+                Debug.LogWarning("[ReCam] Could not save camera take: "+e);
+                if(RecordingCamera) { Report(e); return; }
+                Status("运镜已录完，但文件保存失败。");
+            }
+            Seek(Edit.Start);
+        }
+        internal void DiscardCamera()
+        {
+            Takes.Discard();
+            Seek(Edit.Start);
+            Status("已还原之前的机位");
+        }
+        internal void PreviousCamera()
+        {
+            Takes.Restore();
+            Seek(Edit.Start);
+            Status("已还原之前的机位");
+        }
+        internal void LoadTake(int index)
+        {
+            Takes.Load(index);
+            Seek(Edit.Start);
+            LastFolder=null;
+            Status();
+        }
         internal void Csv()
         {
             string path=Path.Combine(Track.Folder,"telemetry.csv");
@@ -142,6 +207,7 @@ namespace ReCam
         internal void Enter()
         {
             if(Viewing) return;
+            if(Exposing || Encoding) throw new InvalidOperationException("请先完成当前视频导出。");
             if(Track==null || Track.Count<2 || Track.Duration<=0) throw new InvalidOperationException("至少需要两帧。");
             if(!HighLogic.LoadedSceneIsFlight || FlightGlobals.ActiveVessel==null ||
                 FlightGlobals.ActiveVessel.mainBody.bodyName!=Track.BodyName)
@@ -155,6 +221,8 @@ namespace ReCam
                     ControlTypes.VESSEL_SWITCHING | ControlTypes.QUICKSAVE | ControlTypes.QUICKLOAD,Lock);
                 ownPause=!FlightDriver.Pause;
                 if(ownPause) FlightDriver.SetPause(true,false);
+                if(!FlightDriver.Pause) throw new InvalidOperationException("暂停实飞失败，无法重拍。");
+                exitAfterKeyUp=false;
                 Play=false; lastTime=-1; Status();
             }
             catch { Leave(); throw; }
@@ -168,6 +236,7 @@ namespace ReCam
         internal void TogglePlay()
         {
             playback.Reset();
+            if(RecordingCamera) { Play=!Play; Status(); return; }
             if(!Play && (Timecode>=Edit.End || Timecode<Edit.Start ||
                 (FullPlayback && Timecode+PlaybackPlan.Step>=Edit.End-1e-10))) Timecode=Edit.Start;
             Play=!Play;
@@ -175,14 +244,18 @@ namespace ReCam
         internal void BeginExport()
         {
             if(Exposing || Encoding) return;
+            if(RecordingCamera) throw new InvalidOperationException("录制运镜时请先结束或放弃本次运镜。");
+            if(!Viewing || !FlightDriver.Pause) throw new InvalidOperationException("暂停实飞失败，无法重拍。");
             plan=ExportPlan;
             if(plan.Count>ReplayClip.MaxOfflineFrames) throw new InvalidOperationException("单段达到录制上限，已停止");
             if(!FramesOnly && ReplayExporter.FindFFmpeg()==null)
                 throw new InvalidOperationException("找不到 FFmpeg。请安装 FFmpeg 或设置 RECAM_FFMPEG。");
-            Enter(); Seek(plan.Start);
+            if(Hdr && Dolby && !FramesOnly) ReplayExporter.CheckVisionTools();
+            Seek(plan.Start);
+            sound.ClosePreview();
             index=0; aborted=false; lastTime=-1;
             writer=new ReplayRecorder(Path.Combine(Track.Folder,"Renders"),SourceWidth,SourceHeight,0,SourceFps,
-                98,Flip,Hdr,true,QualitySettings.activeColorSpace==ColorSpace.Linear,Quality==1 || FramesOnly);
+                98,Flip,Hdr,true,QualitySettings.activeColorSpace==ColorSpace.Linear,Quality==1 || FramesOnly,workers:CpuWorkers);
         }
         internal void CancelExport()
         {
@@ -192,7 +265,16 @@ namespace ReCam
         {
             try
             {
-                if(Viewing && (Input.GetKeyDown(KeyCode.Escape) || !FlightDriver.Pause || ShotDirector.CameraToolsActive)) Leave();
+                if(Recording || SavingAudio) sound.Tick(Track.Duration);
+                if(Viewing && (!FlightDriver.Pause || ShotDirector.CameraToolsActive)) Leave();
+                // Keep the PAUSE lock until KSP's PauseMenu has consumed Esc's key-up.
+                if(Viewing && exitAfterKeyUp)
+                {
+                    exitAfterKeyUp=false;
+                    if(RecordingCamera) FinishCamera();
+                    else Leave();
+                }
+                if(Viewing && Input.GetKeyUp(KeyCode.Escape)) exitAfterKeyUp=true;
                 if(Exposing)
                 {
                     if(writer.Issue!=null && !writer.Closing) writer.Stop();
@@ -210,11 +292,13 @@ namespace ReCam
                         : Timecode+Time.unscaledDeltaTime*Edit.Speed;
                     if(next>=Edit.End-1e-10)
                     {
-                        if(FullPlayback) Play=false;
+                        if(RecordingCamera) { Timecode=Edit.End; FinishCamera(); }
+                        else if(FullPlayback) Play=false;
                         else Seek(Edit.End);
                     }
                     else Timecode=next;
                 }
+                if(Viewing) sound.Sync(Timecode,Edit.Speed,Play && !Exposing && !Encoding);
             }
             catch(Exception e) { Leave(); Report(e); }
         }
@@ -233,7 +317,7 @@ namespace ReCam
             }
             if(FramesOnly) { Status("已导出 {0}",LastFolder); return; }
             var c=done.Clip;
-            encoder=new ReplayExporter();
+            encoder=new ReplayExporter { AudioFile=sound.FileName,AudioStart=plan.Start,AudioSpeed=plan.Step*plan.Rate };
             encoder.Export(c.Paths,c.Seconds,Path.Combine(LastFolder,"ReCam.mp4"),Fps,false,SourceFps!=Fps,c.Fps,
                 Half?Width:0,Half?Height:0,Hdr,Hdr && Dolby?"auto":null);
         }
@@ -264,7 +348,9 @@ namespace ReCam
         {
             try
             {
+                if(!FlightDriver.Pause) { Leave(); return; }
                 if(Exposing && writer.Closing) return;
+                if(RecordingCamera) Takes.Sample(Timecode);
                 int frames=Exposing && !writer.Synchronous ? Batch : 1;
                 for(int i=0;i<frames;i++)
                 {
@@ -307,12 +393,20 @@ namespace ReCam
                 GUI.DrawTexture(rect,stage.Output,ScaleMode.ScaleToFit,false);
                 GUI.color=tint;
             }
-            if(!hidden) GUI.Box(new Rect(Screen.width/2-170,4,340,26),
-                L.T("暂停飞行中")+"    "+(Exposing ? Info : Timecode.ToString("F2")+" s")+"    /    Esc");
+            if(!hidden) GUI.Box(new Rect(Screen.width/2-225,4,450,29),
+                L.T("暂停飞行中")+"    "+(RecordingCamera?L.T(Play?"运镜录制中":"暂停构图")+"   ":"")+
+                (Exposing ? Info : Timecode.ToString("F2")+" s")+"    /    Esc");
         }
         internal void Leave()
         {
+            sound.ClosePreview();
             Play=false;
+            exitAfterKeyUp=false;
+            if(RecordingCamera)
+            {
+                FinishCamera();
+                if(RecordingCamera) Takes.Discard();
+            }
             if(Exposing) CancelExport();
             if(stage==null) return;
             var old=stage; stage=null;
@@ -365,7 +459,7 @@ namespace ReCam
         }
         public void Dispose()
         {
-            Stop(); Track?.Dispose(); encoder?.Dispose();
+            Stop(); sound.Dispose(); Track?.Dispose(); encoder?.Dispose();
         }
     }
 }

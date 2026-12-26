@@ -47,9 +47,13 @@ namespace ReCam
         private static readonly string[] QualityUI = { "轻量 JPG 88", "精细 JPG 98" };
         private static readonly string[] SpeedUI = { "0.25×", "0.5×", "1×", "2×" };
         private static readonly GUILayoutOption[] Column = { GUILayout.Width(92) };
-        private readonly string root = Path.Combine(KSPUtil.ApplicationRootPath, "Screenshots", "ReCam");
+        private readonly string root = RecordingPaths.Root(KSPUtil.ApplicationRootPath);
         private ReplayExporter exporter;
         private ReplayRecorder recorder;
+        private readonly ReplaySound sound = new ReplaySound();
+        internal bool RecordSound = true;
+        internal int CpuWorkers { get; set; }
+        private double audioEpoch;
         private ReplayClip clip;
         private Task<ReplayClip> loading;
         private Task<byte[]> read;
@@ -74,11 +78,13 @@ namespace ReCam
         {
             if (recorder != null)
             {
-                if (recorder.Issue != null && !recorder.Closing) Finish(false);
-                if (recorder.Finished)
+                if (recording && (recorder.Issue != null || recorder.Closing)) Finish(false);
+                sound.Tick(Now-audioEpoch);
+                if (recorder.Finished && !sound.Saving)
                 {
                     recording = false;
                     if (recorder.Clip != null) clip = recorder.Clip;
+                    else if (clip != null) sound.Load(clip.Folder);
                     if(recorder.Issue!=null) Note(recorder.Issue);
                     else Note("已保存 {0} 帧，队列繁忙跳过 {1} 帧",recorder.Written,recorder.Skipped);
                     bool play = recentAfterStop && recorder.Clip != null;
@@ -90,7 +96,7 @@ namespace ReCam
             if (loading != null && loading.IsCompleted)
             {
                 if (loading.IsFaulted) Note(loading.Exception.GetBaseException().Message);
-                else { clip = loading.Result; Note("已读取 " + Path.GetFileName(clip.Folder)); }
+                else { clip = loading.Result; sound.Load(clip.Folder); Note("已读取 " + Path.GetFileName(clip.Folder)); }
                 loading = null;
             }
             if (!replay) return;
@@ -101,6 +107,7 @@ namespace ReCam
                 if (position >= clip.Duration) paused = true;
             }
             last = now;
+            sound.Sync(position+clip.FirstSecond,Speeds[speed],!paused && loadedFrame>=0);
             try
             {
                 if (read != null && read.IsCompleted)
@@ -140,8 +147,12 @@ namespace ReCam
                 try
                 {
                     if (recorder == null)
+                    {
                         recorder = new ReplayRecorder(root, frame.width, frame.height, Heights[size],
-                            CaptureRates[rate], quality == 0 ? 88 : 98, flip);
+                            CaptureRates[rate], quality == 0 ? 88 : 98, flip, workers: CpuWorkers);
+                        sound.Begin(recorder.Folder,RecordSound);
+                        audioEpoch=Now;
+                    }
                     recorder.Capture(frame, Now);
                 }
                 catch (Exception e)
@@ -157,7 +168,11 @@ namespace ReCam
         {
             recording = false;
             recentAfterStop = recent;
-            if (recorder != null) recorder.Stop();
+            if (recorder != null)
+            {
+                recorder.Stop();
+                sound.Stop(recorder.Duration + 1d/CaptureRates[rate]);
+            }
             else { recentAfterStop = false; Note("尚未录到主相机画面"); }
         }
 
@@ -173,6 +188,7 @@ namespace ReCam
 
         private void EndPlayback()
         {
+            sound.ClosePreview();
             replay = false;
             paused = false;
             seekId++;
@@ -196,6 +212,7 @@ namespace ReCam
         public void Dispose()
         {
             Stop();
+            sound.Dispose();
             exporter?.Dispose();
             exporter = null;
         }
@@ -221,7 +238,7 @@ namespace ReCam
             {
                 GUILayout.Label(L.T("画面回放中，游戏和飞行仍在继续"));
                 GUILayout.Label(TimeText(position) + " / " + TimeText(clip.Duration));
-                float seek = GUILayout.HorizontalSlider((float)position, 0, (float)clip.Duration);
+                float seek = FocalSlider.Range((float)position, 0, (float)clip.Duration);
                 if (Math.Abs(seek - (float)position) > .0001f)
                 {
                     position = seek;
@@ -240,7 +257,7 @@ namespace ReCam
                 return;
             }
 
-            GUILayout.Label(L.T("仅录主相机画面，不含界面和音频"));
+            GUILayout.Label(L.T("录制主相机画面，不含界面"));
             if (recording)
             {
                 if (recorder == null) GUILayout.Label(L.T("等待主相机送入画面…"));
@@ -250,7 +267,7 @@ namespace ReCam
                     double fps = recorder.Duration > .5 ? recorder.Written / recorder.Duration : 0;
                     GUILayout.Label(recorder.Written + L.T(" 帧   ") + (recorder.Bytes >> 20) +
                         L.T(" MB   队列跳过 ") + recorder.Skipped + L.T(" 帧"));
-                    if (fps > 0) GUILayout.Label(L.T("平均写入 ") + fps.ToString("0.0") + " fps");
+                    if (fps > 0) GUILayout.Label(L.T("平均写入 ") + fps.ToString("0.0") + " fps   ·   CPU × " + recorder.Workers);
                 }
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button(L.T("停止并保存"))) Finish(false);
@@ -258,7 +275,7 @@ namespace ReCam
                 GUILayout.EndHorizontal();
                 return;
             }
-            if (recorder != null) { GUILayout.Label(L.T("正在保存录制的最后几帧…")); return; }
+            if (recorder != null) { GUILayout.Label(sound.Saving ? L.T("正在保存录音…") : L.T("正在保存录制的最后几帧…")); return; }
             if (loading != null) { GUILayout.Label(L.T("正在读取录像索引…")); return; }
             if (exporter != null && exporter.Busy)
             {
@@ -277,7 +294,7 @@ namespace ReCam
                 GUILayout.Label(L.T("此设备需同步读回，录制时可能降低帧率。"));
             if (GUILayout.Button(L.T("开始录制"))) { recording = true; note = null; }
             GUI.enabled=enabled;
-            GUILayout.Label(L.T("保存至 Screenshots/ReCam，单段上限 8 GB"));
+            GUILayout.Label(L.T("保存至 ReCam/，单段上限 8 GB"));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(L.T("读取磁盘中最近一段"))) loading = Task.Run(() => ReplayClip.Latest(root));
             if (GUILayout.Button(L.T("打开文件夹")))
@@ -287,6 +304,7 @@ namespace ReCam
             }
             GUILayout.EndHorizontal();
             if (!string.IsNullOrEmpty(note)) GUILayout.Label(noteValues.Length>0?L.Format(note,noteValues):L.Message(note));
+            if (sound.Warning) GUILayout.Label(L.T("录音不完整，已保留画面。"));
             if (clip == null) return;
             GUILayout.Space(5);
             GUILayout.Label(L.T("最近一段   ") + TimeText(clip.Duration) + "   " + clip.Paths.Length + L.T(" 帧"));
@@ -296,7 +314,7 @@ namespace ReCam
             if (GUILayout.Button(L.T("回放近 10 秒"))) Play(true);
             GUI.enabled=enabled;
             GUILayout.EndHorizontal();
-            GUILayout.Label(L.T("仅回放画面，游戏仍在继续"));
+            GUILayout.Label(L.T("游戏仍在继续")+"   ·   "+(sound.FileName!=null?L.T("游戏声音"):L.T("无录音")));
             speed = Pick(L.T("回放和导出速度 ×"), speed, SpeedUI);
             outputRate = Pick(L.T("导出帧率"), outputRate, OutputUI);
             flow = GUILayout.Toggle(flow, L.T("运动补偿插帧（较慢）"));
@@ -315,6 +333,8 @@ namespace ReCam
             try
             {
                 if (exporter == null) exporter = new ReplayExporter();
+                exporter.AudioFile=sound.FileName;
+                exporter.AudioStart=clip.FirstSecond;
                 string name = "ReCam-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + ".mp4";
                 exporter.ExportRecording(clip.Paths, clip.Seconds, Path.Combine(clip.Folder, name),
                     OutputRates[outputRate], upscale, flow, clip.Fps, Speeds[speed]);

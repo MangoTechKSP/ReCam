@@ -42,7 +42,6 @@
 每轮帧数	Frames per batch	每批影格數	一括描画枚数	Кадров за цикл	Bilder pro Durchlauf	Fotogramas por lote	Images par lot	Fotogrammi per ciclo	Quadros por lote	한 번에 처리할 프레임 수	Klatki na partię
 播放时暂停飞行	Pause flight during playback	回放時暫停飛行	再生中は飛行を一時停止	Останавливать полёт при просмотре	Flug bei Wiedergabe pausieren	Pausar vuelo al reproducir	Suspendre le vol pendant la lecture	Pausa volo in riproduzione	Pausar voo durante a reprodução	재생 중 비행 일시 정지	Wstrzymaj lot na czas odtwarzania
 暂停飞行中	Flight paused	飛行已暫停	飛行を一時停止中	Полёт приостановлен	Flug pausiert	Vuelo en pausa	Vol en pause	Volo in pausa	Voo em pausa	비행 일시 정지 중	Lot wstrzymany
-不包含界面和声音	No interface or audio	不含介面和聲音	UI と音声は含みません	Без интерфейса и звука	Ohne Oberfläche und Ton	Sin interfaz ni sonido	Sans interface ni son	Senza interfaccia e audio	Sem interface nem áudio	UI와 오디오 제외	Bez interfejsu i dźwięku
 运动补偿升帧	Motion interpolation	運動補償補幀	動き補償フレーム補間	Интерполяция движения	Bewegungskompensation	Interpolación de movimiento	Interpolation de mouvement	Interpolazione del moto	Interpolação de movimento	모션 보상 프레임 보간	Interpolacja z kompensacją ruchu
 自动重定位 m	Reposition at (m)	自動移位距離 m	自動再配置距離 (m)	Смена точки (м)	Neuposition ab (m)	Reposicionar a (m)	Replacer à (m)	Riposiziona a (m)	Reposicionar a (m)	자동 재배치 거리 (m)	Zmień pozycję po (m)
 剩余空间	Free space	可用空間	空き容量	Свободно	Freier Speicher	Espacio libre	Espace libre	Spazio libero	Espaço livre	여유 공간	Wolne miejsce

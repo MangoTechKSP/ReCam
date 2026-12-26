@@ -14,5 +14,8 @@
     <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false"/>
     <Compile Include="../../Source/ReCam/Replay/*.cs"/>
     <Compile Include="../../Source/ReCam/Movies/*.cs"/>
+    <Compile Include="../../Source/ReCam/Toolbar/FocalSlider.cs"/>
+    <Compile Include="../../Source/ReCam/Audio/*.cs"/>
+    <Compile Include="../../Source/ReCam/Studio/PreviewAudio.cs"/>
   </ItemGroup>
 </Project>

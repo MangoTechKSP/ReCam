@@ -8,6 +8,14 @@ namespace ReCam
 {
     public sealed partial class ReplayExporter
     {
+        // Check the actual binaries before committing disk space to a long EXR sequence.
+        internal static void CheckVisionTools()
+        {
+            string file=FindFFmpeg();
+            if(string.IsNullOrEmpty(file)) throw new FileNotFoundException("找不到 FFmpeg。请安装 FFmpeg 或设置 RECAM_FFMPEG。");
+            new VisionJob("check",file,"auto");
+        }
+
         // Only constructed for an explicitly requested Dolby Vision render.
         // No tools, metadata scans or additional render targets during flight.
         private sealed class VisionJob
@@ -53,7 +61,7 @@ namespace ReCam
             }
         }
 
-        private void PublishVision(VisionJob job, string partial, int frames, int fps)
+        private void PublishVision(VisionJob job, string partial, int frames, int fps, bool audio)
         {
             status = "Dolby Vision · RPU";
             string dir = job.DirectoryName;
@@ -70,8 +78,21 @@ namespace ReCam
             progress = 9600;
             // GPAC derives CTS offsets from picture order and writes the dvvC record.
             // Use an in-memory GPAC profile and put muxer scratch data beside the intermediate stream.
+            string sound = "";
+            if (audio)
+            {
+                // GPAC 2.2 imports M4A edits at its default 600 Hz before applying -timescale.
+                // Recreate the second track's edit using exact samples and the encoder's actual delay.
+                string packet = Run(job.Probe, "-v error -select_streams a:0 -read_intervals %+#1 " +
+                    "-show_packets -show_entries packet=pts -of default=nw=1 " + AudioTrack.Intermediate, dir);
+                var pts = Regex.Match(packet, @"(?m)^pts=(-?[0-9]+)");
+                if (!int.TryParse(pts.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int start) ||
+                    start > 0 || start == int.MinValue) throw new InvalidDataException("音轨封装校验失败。");
+                sound = " -timescale " + AudioTrack.Timescale(fps) + " -add " + AudioTrack.Intermediate +
+                    " -edits 2=re0-" + AudioTrack.Samples(frames, fps) + "/48000," + (-start) + "/48000";
+            }
             Run(job.Mux, "-p=0 -tmp . -noprog -add \"" + Path.GetFileName(job.Stream) + ":fps=" + fps +
-                ":dvp=8.hdr10\" -new \"" + Path.GetFileName(partial) + "\"", dir);
+                ":dvp=8.hdr10\"" + sound + " -new \"" + Path.GetFileName(partial) + "\"", dir);
             string probe = Run(job.Probe, "-v error -select_streams v:0 -read_intervals %+#1 " +
                 "-show_frames -show_entries stream=avg_frame_rate,nb_frames,color_transfer,pix_fmt:stream_side_data:" +
                 "frame_side_data=side_data_type -of default=nw=1 " + Quote(Path.GetFileName(partial)), dir);
@@ -81,6 +102,16 @@ namespace ReCam
                 "avg_frame_rate=" + fps + "/1", "nb_frames=" + frames })
                 if (!("\n" + probe.Replace("\r", "")).Contains("\n" + required + "\n"))
                     throw new InvalidDataException("Dolby Vision 封装校验失败：" + required);
+            if (audio)
+            {
+                string track = Run(job.Probe, "-v error -select_streams a:0 " +
+                    "-show_entries stream=codec_name,sample_rate,channels,start_pts,duration_ts,time_base " +
+                    "-of default=nw=1 " + Quote(Path.GetFileName(partial)), dir);
+                foreach (string field in new[] { "codec_name=aac", "sample_rate=48000", "channels=2",
+                    "time_base=1/48000", "start_pts=0", "duration_ts=" + AudioTrack.Samples(frames, fps) })
+                    if (!("\n" + track.Replace("\r", "")).Contains("\n" + field + "\n"))
+                        throw new InvalidDataException("音轨封装校验失败。");
+            }
         }
 
         // PQ-code estimates from a 128x72 tap on the existing encode pass. Avoid

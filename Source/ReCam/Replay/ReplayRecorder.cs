@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -53,10 +54,14 @@ namespace ReCam
             #endif
             internal double Seconds;
             internal int Sequence;
+            internal byte[] Compressed;
+            internal Exception Error;
         }
 
         private readonly Slot[] slots;
         private readonly BlockingCollection<Slot> ready;
+        private readonly BlockingCollection<Slot> encoded;
+        private int activeWorkers;
         private readonly CaptureClock clock;
         private readonly int fps, quality;
         private readonly bool flip, offline, hdr, png, linearInput;
@@ -70,6 +75,7 @@ namespace ReCam
         internal int Height { get; }
         internal string Folder => folder;
         internal bool Synchronous { get; }
+        internal int Workers { get; }
         internal bool Closing { get; private set; }
         internal volatile int Written;
         internal volatile string Issue;
@@ -91,7 +97,7 @@ namespace ReCam
 
         internal ReplayRecorder(string root, int width, int height, int limit, int fps, int quality, bool flip,
             bool hdr = false, bool offline = false, bool linearInput = false, bool png = false,
-            bool synchronous = false)
+            bool synchronous = false, int workers = 0)
         {
             if (width < 2 || height < 2 || fps < 1 || fps > 240) throw new ArgumentOutOfRangeException();
             this.fps = fps;
@@ -114,12 +120,33 @@ namespace ReCam
             if (hdr) count = Math.Min(count, Math.Max(2, (128 << 20) / (w * h * 16)));
             slots = new Slot[count];
             ready = new BlockingCollection<Slot>(count);
+            Workers=WorkerCount(workers,count,Environment.ProcessorCount);
+            encoded=new BlockingCollection<Slot>(count);
             for (int i = 0; i < count; ++i)
             {
                 var slot = slots[i] = new Slot();
                 if (!Synchronous) slot.Callback = request => OnRead(slot, request);
             }
-            new Thread(WriteFrames) { IsBackground = true, Name = "ReCam frame writer" }.Start();
+            activeWorkers=Workers;
+            int started=0;
+            try
+            {
+                for(;started<Workers;started++)
+                    new Thread(CompressFrames) { IsBackground=true, Name="ReCam compressor "+(started+1) }.Start();
+                new Thread(WriteFrames) { IsBackground = true, Name = "ReCam frame writer" }.Start();
+            }
+            catch
+            {
+                Interlocked.Add(ref activeWorkers,started-Workers);
+                ready.CompleteAdding();
+                throw;
+            }
+        }
+
+        internal static int WorkerCount(int requested,int slots,int processors)
+        {
+            int desired=requested<=0?Math.Max(1,processors/2):requested;
+            return Math.Max(1,Math.Min(Math.Min(processors,slots),Math.Min(desired,4)));
         }
 
         // Rate limit before readback. Never wait for a writer or grow the queue.
@@ -314,6 +341,43 @@ namespace ReCam
                 (uint)Width, (uint)Height, 0, quality);
         }
 
+        // One slot is owned by exactly one stage: readback, compression or disk.
+        // Compression never touches a Unity object or waits for the main thread.
+        private void CompressFrames()
+        {
+            try
+            {
+                foreach(var slot in ready.GetConsumingEnumerable())
+                {
+                    try { if(Issue==null) slot.Compressed=Encode(slot); }
+                    catch(Exception e) { slot.Error=e; }
+                    encoded.Add(slot);
+                }
+            }
+            finally
+            {
+                if(Interlocked.Decrement(ref activeWorkers)==0) encoded.CompleteAdding();
+            }
+        }
+
+        private IEnumerable<Slot> InOrder()
+        {
+            // At most slots.Length frames can be in flight, even if a slow frame
+            // finishes last. Keep the index sequential without holding up producers.
+            var waiting=new Slot[slots.Length];
+            int next=0;
+            foreach(var completed in encoded.GetConsumingEnumerable())
+            {
+                waiting[completed.Sequence%waiting.Length]=completed;
+                while(waiting[next%waiting.Length]!=null)
+                {
+                    int at=next++%waiting.Length;
+                    var slot=waiting[at]; waiting[at]=null;
+                    yield return slot;
+                }
+            }
+        }
+
         private void WriteFrames()
         {
             StreamWriter index = null;
@@ -331,20 +395,20 @@ namespace ReCam
                 }
                 catch (Exception ex) { Issue = ex.Message; }
 
-                foreach (Slot slot in ready.GetConsumingEnumerable())
+                foreach (Slot slot in InOrder())
                 {
                     try
                     {
-                        if (index == null || (!offline && bytes >= ReplayClip.MaxBytes)) continue;
+                        if (index == null || Issue!=null || (!offline && bytes >= ReplayClip.MaxBytes)) continue;
+                        if(slot.Error!=null) throw slot.Error;
                         if (!ReplayClip.HasSpace(volume, hdr))
                             throw new IOException("可用磁盘空间不足，已停止录制");
-                        byte[] encoded = Encode(slot);
-                        int size = encoded.Length;
+                        int size = slot.Compressed.Length;
                         if (size <= 0 || size > (hdr ? ReplayClip.MaxExr : ReplayClip.MaxJpeg)) throw new IOException(extension + " 图像编码失败");
                         if (!offline && bytes + size > ReplayClip.MaxBytes) throw new IOException("单段达到 8 GB，已停止录制");
                         using (var file = new FileStream(Path.Combine(folder, ReplayClip.FrameName(slot.Sequence, extension)),
                             FileMode.CreateNew, FileAccess.Write, FileShare.Read))
-                            file.Write(encoded, 0, size);
+                            file.Write(slot.Compressed, 0, size);
                         index.WriteLine(slot.Sequence.ToString(CultureInfo.InvariantCulture) + "\t" +
                             slot.Seconds.ToString("R", CultureInfo.InvariantCulture));
                         Interlocked.Add(ref bytes, size);
@@ -357,7 +421,11 @@ namespace ReCam
                         try { index?.Dispose(); } catch (IOException) { }
                         index = null;
                     }
-                    finally { Interlocked.Exchange(ref slot.Busy, 0); }
+                    finally
+                    {
+                        slot.Compressed=null; slot.Error=null;
+                        Interlocked.Exchange(ref slot.Busy, 0);
+                    }
                 }
                 index?.Dispose();
                 if (Written > 0)
@@ -370,7 +438,8 @@ namespace ReCam
             catch (Exception e) { Issue = e.Message; }
             finally
             {
-                foreach (Slot slot in slots) { slot.Pixels = null; slot.Half = null; }
+                foreach (Slot slot in slots) { slot.Pixels = null; slot.Half = null; slot.Compressed=null; }
+                encoded.Dispose();
                 ready.Dispose();
                 Finished = true;
             }

@@ -39,6 +39,7 @@ internal static class Program
             Verify(encoder, output, 3840, 2160, 120, 24);
             VerifyMotion(output);
             CheckRecordingSpeed(encoder, jpg, stamps);
+            CheckAudio(encoder, jpg, stamps);
 
             var variable = new[] { 0d, .009, .040, .076, .153 };
             output = Path.Combine(folder, "variable-60.mp4");
@@ -156,6 +157,96 @@ internal static class Program
         Check(ReplayExporter.FrameProgress(100, 100, 9000) == 9000, "Dolby mux reserve");
     }
 
+    private static void CheckAudio(ReplayExporter encoder, string[] jpg, double[] stamps)
+    {
+        string source = Path.Combine(folder, "audio.wav");
+        // A 997 Hz test tone with 180 ms of leading silence, mono at 44.1 kHz.
+        RunTool(ffmpeg, "-v error -f lavfi -i sine=f=997:r=44100:d=0.74 -af adelay=180 " +
+            "-c:a pcm_s16le -n \"" + source + "\"");
+        encoder.AudioFile = source;
+        encoder.AudioStart = .1;
+        encoder.AudioSpeed = 5; // An ordinary recording must only apply the playback selector.
+        string output = Path.Combine(folder, "audio-quarter.mp4");
+        encoder.ExportRecording(jpg, stamps, output, 120, false, true, 25, .25);
+        encoder.AudioStart = 0;
+        encoder.AudioFile = null;
+        Wait(encoder);
+        Check(encoder.Succeeded, encoder.Error);
+        short[] decoded = DecodeAudio(output, 38400);
+        Check(Level(decoded, .02, .12) < 30 && Level(decoded, .52, .70) > 600, "Recording speed or start offset");
+
+        var seconds = new[] { 0d, .2, .4, .6, .8 };
+        encoder.AudioFile = source;
+        encoder.AudioStart = .30;
+        foreach (double speed in new[] { .05, 1, 5 })
+        {
+            output = Path.Combine(folder, "audio-" + (int)(speed * 100) + ".mp4");
+            encoder.AudioSpeed = speed;
+            encoder.Export(jpg, seconds, output, 30, opticalFlow: false, captureFps: 5);
+            encoder.AudioSpeed = 1;
+            Wait(encoder);
+            Check(encoder.Succeeded, encoder.Error);
+            decoded = DecodeAudio(output, 48000);
+            Check(Level(decoded, .02, .08) > 600, "Missing source after trim at " + speed);
+            int crossings = 0;
+            for (int n = 960; n < 3840; n++)
+                if (decoded[n] <= 0 && decoded[n+1] > 0) crossings++;
+            Check(Math.Abs(crossings - 60) < 5, "Audio pitch changed at " + speed);
+            if (speed != .05) Check(Level(decoded, .76, .95) < 20, "Missing silence pad");
+            if (speed == 5) Check(Level(decoded, .25, .40) < 20, "Fast audio out of sync");
+            else Check(Level(decoded, .25, .40) > 600, "Slow audio out of sync");
+        }
+        output = Path.Combine(folder, "audio-beyond-end.mp4");
+        encoder.AudioStart = 2;
+        encoder.Export(jpg, seconds, output, 30, opticalFlow: false, captureFps: 5);
+        Wait(encoder);
+        Check(encoder.Succeeded, encoder.Error);
+        Check(Level(DecodeAudio(output, 48000), .05, .95) < 20, "Start beyond WAV not silent");
+        encoder.AudioStart = 0;
+        output = Path.Combine(folder, "audio-error.mp4");
+        encoder.AudioSpeed = double.NaN;
+        encoder.Export(jpg, seconds, output, 30);
+        Wait(encoder);
+        Check(!encoder.Succeeded && !File.Exists(output), "Invalid audio rate accepted");
+        encoder.AudioSpeed = 1;
+        encoder.AudioFile = Path.Combine(folder, "missing.wav");
+        encoder.Export(jpg, seconds, output, 30);
+        Wait(encoder);
+        Check(!encoder.Succeeded && !File.Exists(output), "Missing explicit audio file ignored");
+        encoder.AudioFile = null;
+    }
+
+    private static short[] DecodeAudio(string output, int samples)
+    {
+        string probe = ReplayExporter.FindTool(Path.GetDirectoryName(ffmpeg), "ffprobe");
+        string info = RunTool(probe, "-v error -select_streams a:0 -show_entries " +
+            "stream=codec_name,sample_rate,channels,time_base,start_pts,duration_ts -of default=nw=1 \"" + output + "\"");
+        foreach (string value in new[] { "codec_name=aac", "sample_rate=48000", "channels=2",
+            "time_base=1/48000", "start_pts=0", "duration_ts=" + samples })
+            Check(info.Split('\n').Any(line => line.Trim() == value), "Audio mismatch " + value + " " + info);
+        var start = new ProcessStartInfo(ffmpeg, "-v error -i \"" + output + "\" -map 0:a:0 -ac 1 -f s16le pipe:1")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        using (var child = Process.Start(start))
+        using (var reader = new BinaryReader(child.StandardOutput.BaseStream))
+        {
+            byte[] data = reader.ReadBytes((samples + 2048) * 2);
+            child.WaitForExit();
+            Check(child.ExitCode == 0 && data.Length >= samples * 2 && data.Length < (samples + 1024) * 2,
+                "Decoded audio length " + data.Length / 2 + " expected " + samples);
+            var pcm = new short[samples];
+            Buffer.BlockCopy(data, 0, pcm, 0, samples * 2);
+            return pcm;
+        }
+    }
+
+    private static double Level(short[] pcm, double from, double to)
+    {
+        int first = (int)(from * 48000), last = (int)(to * 48000);
+        long sum = 0;
+        for (int i = first; i < last; i++) sum += Math.Abs((int)pcm[i]);
+        return sum / (double)(last - first);
+    }
+
     private static void CheckOffline(ReplayExporter encoder, string[] jpg)
     {
         var stamps = Enumerable.Range(0, 5).Select(i => i / 48d).ToArray();
@@ -207,6 +298,16 @@ internal static class Program
             Console.WriteLine("Decoded HDR " + key + " " + value.Trim());
             Check(Math.Abs(int.Parse(value) - (key == "YLOW" ? 573 : 703)) < 6, "PQ transfer or EXR clipping");
         }
+        encoder.AudioFile = Path.Combine(folder, "audio.wav");
+        encoder.AudioStart = .25;
+        output = Path.Combine(folder, "hdr-audio.mp4");
+        encoder.Export(exr, stamps, output, 48, captureFps: 48, hdr: true);
+        Wait(encoder);
+        Check(encoder.Succeeded, encoder.Error);
+        Check(Level(DecodeAudio(output, 5000), .02, .08) > 600, "Silent HDR audio");
+        Check(RunTool(probe, fields + "\"" + output + "\"").Contains("Mastering display metadata"),
+            "Audio mux lost HDR mastering metadata");
+        encoder.AudioFile = null;
         if (ReplayExporter.FindTool(dir, "dovi_tool") == null || ReplayExporter.FindTool(dir, "MP4Box") == null)
         {
             Console.WriteLine("SKIP optional Dolby Vision tooling");
@@ -220,6 +321,18 @@ internal static class Program
         Check(info.Contains("dv_profile=8") && info.Contains("dv_bl_signal_compatibility_id=1") &&
             info.Split('\n').Count(x => x.Contains("Dolby Vision RPU Data")) == 5, "Missing Dolby metadata");
         Console.WriteLine("Verified Dolby Vision 8.1 RPU in all 5 frames");
+        encoder.AudioFile = Path.Combine(folder, "audio.wav");
+        output = Path.Combine(folder, "vision-audio.mp4");
+        encoder.Export(exr, stamps, output, 48, captureFps: 48, hdr: true, dolbyRpu: "auto");
+        Wait(encoder);
+        Check(encoder.Succeeded, encoder.Error);
+        Check(Level(DecodeAudio(output, 5000), .02, .08) > 600, "Silent Dolby Vision audio");
+        info = RunTool(probe, fields + "\"" + output + "\"");
+        Check(info.Contains("dv_profile=8") && info.Contains("dv_bl_signal_compatibility_id=1") &&
+            info.Split('\n').Count(x => x.Contains("Dolby Vision RPU Data")) == 5, "Audio mux lost RPU");
+        Console.WriteLine("Verified Dolby Vision 8.1 + decoded stereo AAC");
+        encoder.AudioFile = null;
+        encoder.AudioStart = 0;
         string rpu = Path.Combine(folder, "user.bin");
         File.WriteAllText(rpu, "invalid");
         output = Path.Combine(folder, "invalid-rpu.mp4");

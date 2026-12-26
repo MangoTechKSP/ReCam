@@ -60,7 +60,7 @@ namespace ReCam.EditorTools
             bool synchronous=false)
         {
             string target = Path.Combine(root, "ReplayChecks");
-            var recorder = new ReplayRecorder(target, frame.width, frame.height, 0, 120, 98, false, hdr, true, linear, !hdr, synchronous);
+            var recorder = new ReplayRecorder(target, frame.width, frame.height, 0, 120, 98, false, hdr, true, linear, !hdr, synchronous, synchronous?1:4);
             RenderTexture old = RenderTexture.active;
             try
             {
@@ -88,6 +88,10 @@ namespace ReCam.EditorTools
                 var clip = recorder.Clip;
                 if (clip.IsHdr != hdr || clip.IsPng == hdr || clip.Fps != 120 || clip.Paths.Length != count)
                     throw new Exception("Offline capture format");
+                var index=File.ReadAllLines(Path.Combine(clip.Folder,ReplayClip.IndexName));
+                for(int i=0;i<count;i++)
+                    if(!index[i+1].StartsWith(i+"\t",StringComparison.Ordinal)) throw new Exception("Unordered frame index");
+                Debug.Log("[ReCamTest] Ordered CPU frames: "+recorder.Workers+" workers, "+count+" frames");
                 for (int i = 0; i < count; ++i)
                     if (Math.Abs(clip.Seconds[i] - i / 120d) > 1e-10 ||
                         Path.GetFileName(clip.Paths[i]) != ReplayClip.FrameName(i, hdr ? ".exr" : ".png"))

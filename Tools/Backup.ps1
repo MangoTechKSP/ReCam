@@ -3,7 +3,7 @@
 param([string]$Destination='D:\MangoTech-Backups\ReCam')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$files=@(& git -C $root -c core.quotePath=false ls-files --cached --others --exclude-standard -- '.gitignore' '.gitattributes' 'LICENSE' 'README.md' 'README.en.md' 'docs' 'Tools' 'GameData/ReCam/Profiles' 'Tests' 'Source' 'UnityProject/Assets' 'UnityProject/Packages' 'UnityProject/ProjectSettings/ProjectVersion.txt' | Sort-Object -Unique)
+$files=@(& git -C $root -c core.quotePath=false ls-files --cached --others --exclude-standard -- '.gitignore' '.gitattributes' 'LICENSE' 'README.md' 'README.en.md' 'docs' 'Distribution' 'Tools' 'GameData/ReCam/Profiles' 'Tests' 'Source' 'UnityProject/Assets' 'UnityProject/Packages' 'UnityProject/ProjectSettings/ProjectVersion.txt' | Sort-Object -Unique)
 if ($LASTEXITCODE -ne 0 -or !$files.Count) {throw 'No project file list'}
 foreach($path in 'Source/ReCam/Runtime/Library.cs','Source/ReCam/ReCam.csproj','Tools/Release.ps1','UnityProject/Assets/ReCam/Editor/ReCamBuild.cs') {
     if($files -notcontains $path) {throw "Missing project file $path"}

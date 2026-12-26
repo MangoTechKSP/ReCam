@@ -1,5 +1,6 @@
 /build/
 /ReCam-*.zip
+/ReCam-*.ckan
 **/bin/
 **/obj/
 /.vs/

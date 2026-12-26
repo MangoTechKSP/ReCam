@@ -39,11 +39,11 @@ namespace ReCam
             GateInfo(focal,aspect,c.SensorWidth);
             c.SensorNoise=GUILayout.Toggle(c.SensorNoise,L.T("传感器噪点"));
             if(!c.SensorNoise) return;
-            c.NoiseStrength=Number(L.T("噪点强度"),c.NoiseStrength,0,3);
-            c.ChromaNoise=Number(L.T("彩噪比例"),c.ChromaNoise,0,1);
+            c.NoiseStrength=Number(L.T("噪点强度"),c.NoiseStrength,0,3,reset:DefaultLens.NoiseStrength);
+            c.ChromaNoise=Number(L.T("彩噪比例"),c.ChromaNoise,0,1,reset:DefaultLens.ChromaNoise);
             if(c.Sensor!=7) c.Cooling=GUILayout.Toggle(c.Cooling,L.T("传感器制冷"));
-            if(c.Cooling || c.Sensor==7) c.Temperature=Number(L.T("目标温度 °C"),c.Temperature,-40,15,false,true);
-            c.Integration=Number(L.T("暗电流计时 s"),c.Integration,0,300,true);
+            if(c.Cooling || c.Sensor==7) c.Temperature=Number(L.T("目标温度 °C"),c.Temperature,-40,15,false,true,reset:DefaultLens.Temperature);
+            c.Integration=Number(L.T("暗电流计时 s"),c.Integration,0,300,true,reset:DefaultLens.Integration);
             GUILayout.Label(L.T("0 跟随快门，仅估计热噪声")+"    σ ≈ "+Mathf.Sqrt(c.DarkElectrons).ToString("0.###")+" e⁻",dim);
         }
 

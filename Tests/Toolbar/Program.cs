@@ -116,6 +116,14 @@ internal static class Program
             grip=default;
             Check(!grip.Move(0,false) && !grip.Holds(1,true,true),"Release clears capture");
             Check(grip.Press(2,8,span*.5f,span,false,true) && grip.Value==FocalSlider.Millimetres(.5),"Click rail");
+            grip=default;
+            Check(grip.Press(4,.5f,span*.5f,span,false,true,true) && grip.Value==.5f,"Unit thumb");
+            Check(grip.Move(span*.75f,false) && Math.Abs(grip.Value-.75f)<1e-5,"Unit drag");
+            Check(grip.Move(span,true) && Math.Abs(grip.Value-.775f)<1e-5,"Unit fine adjustment");
+            Check(grip.Move(-span,false) && grip.Value==0,"Unit minimum");
+            Check(grip.Move(2*span,false) && grip.Value==1,"Unit maximum");
+            grip=default;
+            Check(grip.Press(6,0,span*.8f,span,true,true,true) && Math.Abs(grip.Value-.8f)<1e-5,"Unit click");
         }
     }
 

@@ -93,8 +93,11 @@ namespace ReCam
                 if (name=="TUFX") tufxType=assembly.GetType("UnityEngine.Rendering.PostProcessing.PostProcessLayer");
             }
             state=new Library(tufxType!=null);
+            RecordingPaths.PrepareOnce(KSPUtil.ApplicationRootPath,
+                message=>Debug.LogWarning("[ReCam] Kept legacy recordings in place. "+message));
             replay=new ReplayController();
             studio=new FlightStudio(this);
+            if(HighLogic.LoadedSceneIsFlight) PauseSupport.Flight.HandlePlaybackKey=HandlePlaybackKey;
             assistant=new ShotAssistant();
             director=new ShotDirector();
             state.Switch(scene);
@@ -103,6 +106,18 @@ namespace ReCam
             InitUI();
             try { Assets.Init(); }
             catch(Exception e) { Fail(e); }
+        }
+
+        int lastPlaybackToggle=-1;
+        bool HandlePlaybackKey()
+        {
+            if(!running || !studio.Viewing) return false;
+            if(!studio.Exposing && !studio.Encoding && lastPlaybackToggle!=Time.frameCount)
+            {
+                lastPlaybackToggle=Time.frameCount;
+                studio.TogglePlay();
+            }
+            return true;
         }
 
         void BindApi()
@@ -322,6 +337,7 @@ namespace ReCam
         {
             if (!running) return;
             running=false;
+            if(PauseSupport.Flight.HandlePlaybackKey==HandlePlaybackKey) PauseSupport.Flight.HandlePlaybackKey=null;
             Camera.onPreRender-=PublishView;
             studio.Dispose(); CameraApi.Clear(this,true);
             director.Dispose(); assistant.Dispose(); replay.Dispose();

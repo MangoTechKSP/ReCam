@@ -8,16 +8,16 @@ namespace ReCam
     {
         public readonly ToolbarMotion Motion=new ToolbarMotion();
         public readonly ToolbarGuide Guide=new ToolbarGuide();
-        readonly int[] items=new int[6];
-        readonly Texture2D[] icons=new Texture2D[6];
-        readonly float[] focus=new float[6];
+        readonly int[] items=new int[7];
+        readonly Texture2D[] icons=new Texture2D[8];
+        readonly float[] focus=new float[7];
         float highlightVelocity;
         public float HighlightX {get; private set;}
         public float Highlight {get; private set;}
         public Vector2 Pointer {get; private set;}
         public Vector2 Viewport {get; private set;}
         public Rect Row => new Rect(x,Bounds(0).y,Size*Count,Size);
-        Texture2D down,up;
+        Texture2D down,up,focusMask;
         int cachedBase;
         public int Count { get; private set; }
         public int Item(int index) => items[index];
@@ -34,6 +34,7 @@ namespace ReCam
         {
             Viewport=new Vector2(width,height);
             Count=0;
+            if(ToolbarApi.TogglePause!=null) items[Count++]=ToolbarApi.PauseId;
             for(int i=0;i<6;i++) if(i==5 || (mask & (1<<i))!=0) items[Count++]=i;
             float dpi=Mathf.Clamp(height/1080f,1,1.7f);
             Size=Mathf.Floor(Mathf.Min(Mathf.Round(33*dpi*scale),(width-30f)/Count));
@@ -185,38 +186,49 @@ namespace ReCam
             return true;
         }
 
-        public void Paint(Action<Rect,Texture,Color> paint,int active,int flags,ToolbarGlass glass=null)
+        Texture2D FocusMask()
+        {
+            if(focusMask) return focusMask;
+            const int size=64;
+            var pixels=new Color32[size*size];
+            for(int j=0;j<size;j++)
+                for(int i=0;i<size;i++)
+                {
+                    float dx=Mathf.Max(0,Mathf.Abs(i-31.5f)-13);
+                    float dy=Mathf.Max(0,Mathf.Abs(j-31.5f)-13);
+                    byte alpha=(byte)(Mathf.Clamp01(17.5f-Mathf.Sqrt(dx*dx+dy*dy))*255);
+                    pixels[j*size+i]=new Color32(255,255,255,alpha);
+                }
+            focusMask=Mask(size,size,pixels);
+            return focusMask;
+        }
+
+        public void Paint(Action<Rect,Texture,Color> paint,int active,int flags,ToolbarGlass glass=null,bool? playbackPaused=null)
         {
             PaintGuide(paint);
             if(!Motion.Visible || Motion.Amount<=0) return;
-            var row=Row;
-            var white=Texture2D.whiteTexture;
             float a=Mathf.Clamp01(Motion.Amount*2.5f);
-            bool liquid=glass!=null && glass.Image;
+            bool liquid=Highlight>0 && glass!=null && glass.Image;
             if(liquid) paint(glass.Area,glass.Image,new Color(1,1,1,a));
-            else
-            {
-                paint(new Rect(row.x-1,row.y-1,row.width+2,row.height+2),white,new Color(.35f,.38f,.42f,.33f*a));
-                paint(row,white,new Color(.035f,.041f,.053f,.94f*a));
-            }
             for(int slot=0;slot<Count;slot++)
             {
                 int id=items[slot];
-                if(!icons[id]) icons[id]=ToolbarIcons.Create(id);
+                bool resume=id==ToolbarApi.PauseId && (playbackPaused ?? (ToolbarApi.IsPaused?.Invoke()==true));
+                int icon=resume?ToolbarIcons.Resume:id;
+                if(!icons[icon]) icons[icon]=ToolbarIcons.Create(icon);
                 Rect r=Bounds(slot);
                 float hover=focus[id];
                 if(liquid) hover=Highlight*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.52f,.20f,Mathf.Abs(HighlightX-r.center.x)/Size));
-                else if(hover>0) paint(r,white,new Color(.97f,.98f,.99f,.98f*a*hover));
-                else if(active==id) paint(r,white,new Color(.44f,.51f,.59f,.37f*a));
-                Color ink=Color.Lerp(new Color(.96f,.97f,.99f,a),new Color(.07f,.09f,.12f,a),hover);
-                float inset=Mathf.Round(Size*.16f)-(liquid?hover*Size*.042f:0);
-                paint(new Rect(r.x+inset,r.y+inset,Size-2*inset,Size-2*inset),icons[id],ink);
-                if(((flags & (1<<id))!=0 || (liquid && active==id)) && hover<1)
-                {
-                    float len=Mathf.Round(Size*.32f);
-                    paint(new Rect(Mathf.Round(r.center.x-len*.5f),r.yMax-2,len,1),white,
-                          new Color(.82f,.93f,1,.75f*a*(1-hover)));
-                }
+                else if(hover>0) paint(r,FocusMask(),new Color(.94f,.98f,1,.94f*a*hover));
+                bool selected=active==id || (flags & (1<<id))!=0;
+                Color resting=resume?new Color(1,.78f,.35f,a):selected?new Color(.53f,.95f,1,a):new Color(.98f,.99f,1,a);
+                Color ink=Color.Lerp(resting,new Color(.06f,.13f,.20f,a),hover);
+                float inset=Mathf.Round(Size*.15f)-hover*Size*.036f;
+                var glyph=new Rect(r.x+inset,r.y+inset,Size-2*inset,Size-2*inset);
+                // A shadow follows only the glyph strokes on sunlit terrain.
+                if(hover<1) paint(new Rect(glyph.x,glyph.y+1,glyph.width,glyph.height),icons[icon],
+                    new Color(.035f,.12f,.19f,.72f*a*(1-hover)));
+                paint(glyph,icons[icon],ink);
             }
         }
 
@@ -228,7 +240,7 @@ namespace ReCam
         }
         public void Dispose()
         {
-            Free(down); Free(up);
+            Free(down); Free(up); Free(focusMask);
             foreach(var t in icons) Free(t);
         }
     }

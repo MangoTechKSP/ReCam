@@ -25,6 +25,9 @@ namespace ReCam
         public string Status { get { return status; } }
         public string Error { get { return error; } }
         public string OutputFile { get { return output; } }
+        public string AudioFile { get; set; }
+        public double AudioStart { get; set; }
+        public double AudioSpeed { get; set; } = 1;
 
         public ReplayExporter(string ffmpegPath = null) { executable = ffmpegPath; }
 
@@ -97,7 +100,7 @@ namespace ReCam
             bool upscale4K = false, bool opticalFlow = true, int captureFps = 0,
             int width = 0, int height = 0, bool hdr = false, string dolbyRpu = null)
         {
-            Start(paths, seconds, outputFile, fps, upscale4K, opticalFlow, captureFps, width, height, hdr, dolbyRpu, 1);
+            Start(paths, seconds, outputFile, fps, upscale4K, opticalFlow, captureFps, width, height, hdr, dolbyRpu, null);
         }
 
         // Flight re-renders already bake their playback rate into the source frames.
@@ -110,7 +113,7 @@ namespace ReCam
         }
 
         private void Start(string[] paths, double[] seconds, string outputFile, int fps, bool upscale4K,
-            bool opticalFlow, int captureFps, int width, int height, bool hdr, string dolbyRpu, double speed)
+            bool opticalFlow, int captureFps, int width, int height, bool hdr, string dolbyRpu, double? recordingSpeed)
         {
             lock (gate)
             {
@@ -118,6 +121,10 @@ namespace ReCam
                 if (busy) return;
                 string[] files = (string[])paths?.Clone();
                 double[] stamps = (double[])seconds?.Clone();
+                // These settings belong to this take, even if the UI immediately starts editing the next one.
+                string audioFile = AudioFile;
+                var audio = string.IsNullOrWhiteSpace(audioFile) ? null :
+                    new AudioTrack(audioFile, AudioStart, recordingSpeed ?? AudioSpeed);
                 output = outputFile ?? "";
                 error = "";
                 progress = 0;
@@ -127,7 +134,7 @@ namespace ReCam
                 try
                 {
                     var worker = new Thread(() => Encode(files, stamps, fps, upscale4K, opticalFlow, captureFps,
-                        width, height, hdr, dolbyRpu, speed))
+                        width, height, hdr, dolbyRpu, recordingSpeed ?? 1, audio))
                     {
                         Name = "ReCam Movie Export", IsBackground = true, Priority = ThreadPriority.BelowNormal
                     };
@@ -138,7 +145,7 @@ namespace ReCam
         }
 
         private void Encode(string[] files, double[] stamps, int fps, bool uhd, bool interpolate, int captureFps,
-            int width, int height, bool hdr, string dolbyRpu, double speed)
+            int width, int height, bool hdr, string dolbyRpu, double speed, AudioTrack audio)
         {
             string workspace = null;
             try
@@ -180,9 +187,9 @@ namespace ReCam
                 bool motion = !hdr && interpolate && timeline.SourceCount >= 2 &&
                     (!timeline.Uniform || fps > captureFps * speed);
                 status = motion ? "运动补偿插帧并编码" : "编码视频";
-                string args = Arguments(manifest, partial, timeline, fps, width, height, motion, hdr, vision);
+                string args = Arguments(manifest, partial, timeline, fps, width, height, motion, hdr, vision, audio);
                 Run(Path.GetFullPath(ffmpeg), args, dir, timeline.FrameCount, vision == null ? 10000 : 9000);
-                if (vision != null) PublishVision(vision, partial, timeline.FrameCount, fps);
+                if (vision != null) PublishVision(vision, partial, timeline.FrameCount, fps, audio != null);
                 lock (gate)
                 {
                     if (canceled) throw new OperationCanceledException();
@@ -235,7 +242,7 @@ namespace ReCam
         }
 
         private static string Arguments(string manifest, string partial, MovieTimeline timeline, int fps,
-            int width, int height, bool motion, bool hdr, VisionJob vision)
+            int width, int height, bool motion, bool hdr, VisionJob vision, AudioTrack audio)
         {
             int threads = Math.Min(8, Math.Max(1, Environment.ProcessorCount / 2));
             const string flags = "lanczos+accurate_rnd+full_chroma_int";
@@ -263,9 +270,11 @@ namespace ReCam
                     ",pad=" + size + ":(ow-iw)/2:(oh-ih)/2:black,setsar=1";
                 if (!hdr) filter += ",unsharp=5:5:0.2:3:3:0";
             }
+            // When muxing audio, finish the video filter without stopping the companion audio encoder.
+            if (audio != null || (vision != null && vision.Auto)) filter += ",trim=end_frame=" + timeline.FrameCount;
             string graph = vision != null && vision.Auto ?
                 "-filter_complex_threads " + threads + " -filter_complex \"[0:v]" + filter +
-                ",trim=end_frame=" + timeline.FrameCount + ",split=2[enc][lum];[lum]scale=128:72:flags=area," +
+                ",split=2[enc][lum];[lum]scale=128:72:flags=area," +
                 "signalstats,metadata=mode=print:file=" + Path.GetFileName(vision.Stats) + ",nullsink\" -map \"[enc]\"" :
                 "-map 0:v:0 -filter_threads " + threads + " -vf \"" + filter + "\"";
             string codec = hdr ?
@@ -277,12 +286,16 @@ namespace ReCam
                 "-c:v libx264 -crf 16 -preset medium -threads " + threads +
                 " -rc-lookahead 16 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709";
             int scale = fps * 1000;
-            string mux = vision == null ? "-movflags +faststart -movie_timescale " + scale +
+            string sound = audio == null ? "" : audio.Encode(timeline.FrameCount, fps);
+            string limit = audio == null ? " -frames:v " + timeline.FrameCount : "";
+            string mux = vision == null ? sound + " -movflags +faststart -movie_timescale " +
+                (audio == null ? scale : AudioTrack.Timescale(fps)) +
                 " -video_track_timescale " + scale + " -n " + Quote(Path.GetFileName(partial)) :
-                "-f hevc -n " + Quote(Path.GetFileName(vision.Base));
+                " -f hevc -n " + Quote(Path.GetFileName(vision.Base)) +
+                (audio == null ? "" : sound + " -movie_timescale 48000 " + AudioTrack.Intermediate);
             return "-nostdin -hide_banner -loglevel error -xerror -nostats -progress pipe:1 -stats_period 0.3" +
-                " -protocol_whitelist file " + input + " -an -sn -dn " + graph +
-                " -frames:v " + timeline.FrameCount + " -r " + fps + " -fps_mode cfr " + codec + " -color_range tv " + mux;
+                " -protocol_whitelist file " + input + (audio == null ? " -an" : audio.Input()) + " -sn -dn " + graph +
+                limit + " -r " + fps + " -fps_mode cfr " + codec + " -color_range tv" + mux;
         }
 
         internal static ProcessStartInfo ToolStartInfo(string file, string args, string workingDirectory)

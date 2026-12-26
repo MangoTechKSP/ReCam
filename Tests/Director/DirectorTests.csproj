@@ -14,5 +14,6 @@
     <Reference Include="$(Managed)\UnityEngine.*.dll" Private="false"/>
     <Compile Include="../../Source/ReCam/Optics/CameraSettings.cs"/>
     <Compile Include="../../Source/ReCam/Director/*.cs"/>
+    <Compile Include="../../Source/ReCam/Toolbar/FocalSlider.cs"/>
   </ItemGroup>
 </Project>

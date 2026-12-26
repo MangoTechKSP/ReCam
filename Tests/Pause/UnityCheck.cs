@@ -1,0 +1,416 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using KSP.UI.Screens;
+using ReCam;
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.SceneManagement;
+#endif
+using UnityEngine;
+using UnityEngine.LowLevel;
+using App = UnityEngine.Application;
+
+namespace ReCam.PauseSupport
+{
+    public sealed class UnityCheck : MonoBehaviour
+    {
+        int steps, lateFrames, waits;
+        PhysicsPause pause = new PhysicsPause();
+
+        ToolbarLayout bar;
+        ApplicationLauncher launcher;
+        static string Output => KSPUtil.ApplicationRootPath;
+
+#if UNITY_EDITOR
+        public static void Build()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            EditorSceneManager.SaveScene(scene, "Assets/Test.unity");
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            var build = BuildPipeline.BuildPlayer(new[] { "Assets/Test.unity" }, "../Check/UnityCheck.exe",
+                BuildTarget.StandaloneWindows64, BuildOptions.None);
+            if (build.summary.totalErrors != 0) throw new Exception("Player build failed");
+        }
+#endif
+
+        [RuntimeInitializeOnLoadMethod]
+        static void Begin() => new GameObject("EasyPause checks").AddComponent<UnityCheck>();
+
+        void FixedUpdate() => steps++;
+        void LateUpdate() => lateFrames++;
+
+        IEnumerator Waits()
+        {
+            while (true)
+            {
+                yield return new WaitForFixedUpdate();
+                waits++;
+            }
+        }
+
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+
+        IEnumerator Start()
+        {
+            var test = Exercise();
+            while (true)
+            {
+                try { if (!test.MoveNext()) break; }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                    pause.Resume();
+                    App.Quit(1);
+                    yield break;
+                }
+                yield return test.Current;
+            }
+            Debug.Log("[PauseTest] PASS");
+            App.Quit(0);
+        }
+
+        IEnumerator Exercise()
+        {
+            QualitySettings.vSyncCount = 0;
+            App.targetFrameRate = 60;
+            StartCoroutine(Waits());
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.21f, .33f, .44f);
+            var body = new GameObject("Falling body").AddComponent<Rigidbody>();
+            while (steps < 5) yield return null;
+            Check(body.position.y < 0 && waits > 0, "physics did not start");
+            foreach (float scale in new[] { 1f, .5f, 2f })
+            {
+                Time.timeScale = scale;
+                yield return null;
+                var before = PlayerLoop.GetCurrentPlayerLoop();
+                Check(pause.Freeze() && pause.Active, "failed to install fixed update marker");
+                int count = steps, delayed = waits, late = lateFrames;
+                float clock = Time.time, fixedTime = Time.fixedTime;
+                Vector3 position = body.position, velocity = body.velocity;
+                for (int i = 0; i < 30 || Time.time < clock + .32f; i++)
+                {
+                    camera.transform.Rotate(0, Time.deltaTime * 45f, 0);
+                    yield return null;
+                }
+                Debug.Log($"[PauseTest] scale={scale} visual={Time.time - clock} fixedClock={Time.fixedTime - fixedTime} " +
+                          $"lateFrames={lateFrames - late} steps={steps - count} waits={waits - delayed} dy={body.position.y - position.y}");
+                Check(steps == count && waits == delayed && position == body.position && velocity == body.velocity, "simulation moved");
+                Check(lateFrames >= late + 30 && Time.timeScale == scale && camera.transform.forward != Vector3.forward, "visual updates stopped");
+                pause.Resume();
+                yield return null;
+                Check(!pause.Active && steps - count <= Mathf.CeilToInt(Time.deltaTime / Time.fixedDeltaTime) + 1, "catch-up on resume");
+                var after = PlayerLoop.GetCurrentPlayerLoop();
+                int slot = Array.FindIndex(before.subSystemList, item => item.type == typeof(UnityEngine.PlayerLoop.FixedUpdate));
+                var original = before.subSystemList[slot].subSystemList;
+                var restored = after.subSystemList[slot].subSystemList;
+                Check(original.Length == restored.Length, "fixed loop count");
+                for (int i = 0; i < original.Length; i++)
+                    Check(original[i].type == restored[i].type && original[i].updateFunction == restored[i].updateFunction
+                        && original[i].updateDelegate == restored[i].updateDelegate, "fixed loop order");
+                yield return new WaitForSeconds(.12f);
+                Check(steps > count && waits > delayed && body.position.y < position.y, "simulation did not resume");
+            }
+            Time.timeScale = 1;
+            int start = steps;
+            Check(pause.Freeze(), "same-frame freeze");
+            pause.Resume();
+            yield return new WaitForSeconds(.15f);
+            Check(steps > start, "same-frame teardown left the player frozen");
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            for (int i=0;i<12;i++)
+            {
+                Check(pause.Freeze() && pause.Freeze(), "repeat freeze");
+                start = steps;
+                var position = body.position;
+                yield return new WaitForSeconds(.045f);
+                Check(steps == start && body.position == position, "repeat freeze moved");
+                pause.Resume();
+                pause.Resume();
+                yield return new WaitForSeconds(.045f);
+                Check(steps > start, "repeat resume");
+            }
+            Debug.Log("[PauseTest] Same-frame teardown and 12 rapid pause and resume cycles passed");
+            CheckLanguages();
+            App.runInBackground = true;
+            ApplicationLauncher.Instance = launcher = gameObject.AddComponent<ApplicationLauncher>();
+            bar = new ToolbarLayout();
+            CheckLayouts(false);
+            var legacy = Path.Combine(Output,"GameData","EasyPause","PluginData","Settings.cfg");
+            var migrated = Path.Combine(Output,"GameData","ReCam","PluginData","EasyPause.cfg");
+            new Settings { Key=KeyCode.J, Modifiers=EventModifiers.Alt }.Save(legacy);
+            string legacyText = File.ReadAllText(legacy);
+            if (File.Exists(migrated)) File.Delete(migrated);
+            var flight = gameObject.AddComponent<Flight>();
+            yield return null;
+            Check(ToolbarProbe.Attached && launcher.Button, "registration");
+            Check(File.Exists(migrated) && ToolbarProbe.Hint.Contains("Alt+J"), "read old config");
+            CheckLayouts(true);
+            bar.Arrange(Screen.width,Screen.height,31,1.25f);
+            bar.Motion.Tick(0,true,false,0);
+            bar.Focus(bar.Bounds(0).center, .016f);
+            Check(bar.Hovered == 6 && bar.Pointed(bar.Bounds(0).center,false), "hover and hit test");
+            bar.Focus(Vector2.zero, .5f);
+            var window = (SettingsWindow)typeof(Flight).GetField("window", BindingFlags.Instance|BindingFlags.NonPublic).GetValue(flight);
+            window.Bind(KeyCode.Pause,0);
+            launcher.Button.Open();
+            var liveIcon = launcher.Button.Icon;
+            Check(!ToolbarProbe.Frozen, "launcher should only open settings");
+            Check(ToolbarProbe.Hint.Contains("暂停"), "pause hint");
+            int playback=0;
+            Flight.HandlePlaybackKey=()=>{ playback++; return true; };
+            FlightDriver.Pause=true;
+            InputLockManager.SetControlLock(ControlTypes.KEYBOARDINPUT,"Mock reshoot");
+            Input.key=KeyCode.Break;
+            yield return null;
+            Input.key=KeyCode.None;
+            Check(playback==1 && !ToolbarProbe.Frozen && FlightDriver.Pause, "reshoot key under stock pause");
+            InputLockManager.RemoveControlLock("Mock reshoot");
+            FlightDriver.Pause=false;
+            Input.key=KeyCode.Pause;
+            yield return null;
+            Check(playback==2 && !ToolbarProbe.Frozen, "consumed playback key must not freeze flight");
+            Application.isFocused=false;
+            yield return null;
+            Check(playback==2 && !ToolbarProbe.Frozen,"unfocused game");
+            Application.isFocused=true;
+            Input.key=KeyCode.None;
+            Flight.HandlePlaybackKey=()=>false;
+            yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Running.png"));
+            yield return null;
+            Input.key = KeyCode.Pause;
+            yield return null;
+            Input.key = KeyCode.None;
+            Check(ToolbarProbe.Frozen && launcher.Button.Icon != liveIcon && ToolbarProbe.Hint.Contains("恢复"),"hotkey pause");
+            Check(!InputLockManager.IsAllLocked(ControlTypes.CAMERACONTROLS) && !InputLockManager.IsAllLocked(ControlTypes.APPLAUNCHER_BUTTONS), "camera and launcher available");
+            ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Paused.png"));
+            int still = steps;
+            yield return new WaitForSeconds(.2f);
+            Check(steps == still,"physics after shortcut");
+            ToolbarProbe.Click();
+            yield return new WaitForSeconds(.15f);
+            Check(!ToolbarProbe.Frozen && launcher.Button.Icon == liveIcon && steps > still,"toolbar resume");
+            ToolbarProbe.Click();
+            yield return null;
+            Check(ToolbarProbe.Frozen,"toolbar pause");
+            FlightDriver.Pause = true;
+            Input.key = KeyCode.Pause;
+            yield return null;
+            Check(ToolbarProbe.Frozen,"ignore shortcut under stock pause");
+            FlightDriver.Pause = false;
+            GameEvents.onHideUI.Fire();
+            yield return null;
+            Input.key = KeyCode.None;
+            Check(!ToolbarProbe.Frozen,"hotkey resume with hidden UI");
+            GameEvents.onShowUI.Fire();
+            window.Listening = true;
+            yield return null;
+            Input.key = KeyCode.K;
+            Input.modifier = KeyCode.LeftControl;
+            yield return null;
+            Check(!window.Listening && !ToolbarProbe.Frozen && ToolbarProbe.Hint.Contains("Ctrl+K"),"capture");
+            Input.key = Input.modifier = KeyCode.None;
+            yield return null;
+            Input.key = KeyCode.K;
+            yield return null;
+            Check(!ToolbarProbe.Frozen,"modifier required");
+            Input.modifier = KeyCode.RightControl;
+            yield return null;
+            Input.key = Input.modifier = KeyCode.None;
+            Check(ToolbarProbe.Frozen,"rebound shortcut");
+            GameEvents.onGameSceneLoadRequested.Fire();
+            still = steps;
+            yield return new WaitForSeconds(.15f);
+            Check(!ToolbarProbe.Attached && InputLockManager.Locks.Count == 0 && steps > still,"departure cleanup");
+            flight.enabled = false;
+            flight.enabled = true;
+            Check(!ToolbarProbe.Frozen && ToolbarProbe.Hint.Contains("Ctrl+K"),"saved key and fresh state");
+            Check(File.ReadAllText(legacy)==legacyText,"standalone preferences unchanged");
+            ToolbarProbe.Click();
+            yield return null;
+            flight.enabled = false;
+            Check(!launcher.Button && !ToolbarProbe.Attached && InputLockManager.Locks.Count == 0,"disable cleanup");
+            CheckLayouts(false);
+            bar.Dispose();
+            bar = null;
+#if RECAM_PANEL_TEST
+            Screen.SetResolution(710,710,false);
+            yield return new WaitForSeconds(.25f);
+            panelActive=true;
+            yield return null;
+            yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Panel.png"));
+            yield return new WaitForSeconds(.2f);
+            panelActive=false;
+            Debug.Log("[PauseTest] Main panel styles and launcher rendered");
+#endif
+            Flight.HandlePlaybackKey=null;
+            int external=0;
+            var detach=ToolbarApi.AttachPause(()=>external++,()=>false,()=>"Standalone");
+            // Load a test-only empty assembly after the integrated fixture has
+            // run. This verifies actual assembly detection with no game plugin.
+            Assembly.Load(File.ReadAllBytes(Path.Combine(Output,"..","Standalone","EasyPause.dll")));
+            var duplicate=gameObject.AddComponent<Flight>();
+            Input.key=KeyCode.K; Input.modifier=KeyCode.LeftControl;
+            yield return null;
+            ToolbarProbe.Click();
+            Check(!duplicate.enabled && !launcher.Button && ToolbarProbe.Hint=="Standalone" &&
+                external==1 && InputLockManager.Locks.Count==0,"standalone addon wins");
+            detach();
+            Debug.Log("[PauseTest] Playback priority under pause/keyboard lock, migration and standalone exclusion passed");
+            Debug.Log("[PauseTest] Flight fixture passed, both toggle directions, capture, locks, hidden UI and scene teardown");
+        }
+
+        void CheckLayouts(bool attached)
+        {
+            bar.Motion.Tick(0,true,false,0);
+            foreach (int width in new[] {640,1280,1920,3840})
+            foreach (float scale in new[] {.75f,1f,1.5f})
+            for (int mask=0; mask<32; mask++)
+            {
+                bar.Arrange(width,width*9/16,mask,scale);
+                int slot = 0;
+                if (attached) Check(bar.Item(slot++)==6,"leftmost pause");
+                for (int i=0; i<5; i++) if ((mask & (1<<i))!=0) Check(bar.Item(slot++)==i,"tab order");
+                Check(bar.Item(slot)==5 && bar.Count==slot+1 && bar.Strip.Contains(bar.Row.min)
+                    && bar.Row.xMax<=bar.Strip.xMax && bar.Row.yMax<=bar.Strip.yMax,"expanded layout bounds");
+            }
+        }
+
+        void CheckLanguages()
+        {
+            string path = Path.Combine(Output,"Settings-test.cfg");
+            for (int i=1; i<Words.Codes.Length; i++)
+            {
+                var words = Words.Resolve(i,null);
+                Check(words == Words.Resolve(0,Words.Codes[i]) && words.Pause != words.Resume,"language "+i);
+                new Settings { Key = KeyCode.J, Modifiers = EventModifiers.Control|EventModifiers.Shift, Language = i }.Save(path);
+                var settings = new Settings();
+                settings.Load(path);
+                Check(settings.Shortcut == "Ctrl+Shift+J" && settings.Language == i,"settings round trip");
+            }
+            Check(Words.Resolve(0,"zh_Hant_TW").Name=="繁體中文" && Words.Resolve(0,"es-MX").Name=="Español"
+                && Words.Resolve(0,"unknown").Name=="English","language fallback");
+            File.WriteAllText(path,"key = Mouse0\nmodifiers = nonsense\nlanguage = unknown");
+            var fallback = new Settings();
+            fallback.Load(path);
+            Check(fallback.Key==Settings.Default && fallback.Modifiers==0 && fallback.Language==0,"bad settings");
+            Debug.Log("[PauseTest] 12 languages, persistence and invalid settings passed");
+        }
+
+#if RECAM_PANEL_TEST
+        bool panelActive;
+        GUISkin skin;
+        GUIStyle heading,dim;
+        Font panelFont;
+        Texture2D launcherImage;
+        readonly PanelStyles styles=new PanelStyles();
+        readonly RoundedSkin rounded=new RoundedSkin();
+        Vector2 scroll;
+
+        // A standalone skin fixture, with no flight scene or KSP textures.
+        void DrawPanel()
+        {
+            var original=GUI.skin;
+            try
+            {
+                if(!skin)
+                {
+                    skin=Instantiate(original);
+                    panelFont=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Segoe UI","Arial"},14);
+                    styles.Apply(skin,panelFont);
+                    rounded.Apply(skin);
+                    launcherImage=RoundedSkin.LauncherIcon();
+                    heading=new GUIStyle(skin.label) { fontSize=17,fontStyle=FontStyle.Bold };
+                    heading.normal.textColor=new Color(.51f,.93f,1);
+                    dim=new GUIStyle(skin.label) { fontSize=12,wordWrap=true };
+                    dim.normal.textColor=new Color(.78f,.84f,.89f);
+                }
+                GUI.skin=skin;
+                float h=Mathf.Min(650,Screen.height-20);
+                var rect=new Rect(Mathf.Round((Screen.width-510)/2f),Mathf.Round((Screen.height-h)/2f),510,h);
+                GUILayout.Window(GetInstanceID(),rect,Controls,"",GUILayout.Width(rect.width),GUILayout.Height(rect.height));
+                GUI.DrawTexture(new Rect(Screen.width-56,rect.y+8,38,38),launcherImage);
+            }
+            finally { GUI.skin=original; }
+        }
+
+        static void Number(string name,string value,float normalized)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(name);
+            GUILayout.TextField(value,GUILayout.Width(80));
+            GUILayout.EndHorizontal();
+            FocalSlider.Unit(normalized,out _);
+        }
+
+        void Controls(int id)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("  ReCam    /    __RECAM_VERSION__",heading);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("独立预览",dim);
+            GUILayout.Button("A / 文",GUILayout.Width(66));
+            GUILayout.Button("×",GUILayout.Width(32));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Toggle(false,"滤镜");
+            GUILayout.Toggle(true,"仿真相机");
+            GUILayout.EndHorizontal();
+            GUILayout.Toolbar(1,new[]{"滤镜","镜头","运镜","AI 试拍","回放","界面"});
+            scroll=GUILayout.BeginScrollView(scroll,false,true,GUIStyle.none,GUI.skin.verticalScrollbar);
+            GUILayout.Label("独立光学    折射    6 条星芒",heading);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("焦距 mm",heading);
+            GUILayout.Label("拖动变焦，按住 Shift 精调。",dim);
+            GUILayout.TextField("85",GUILayout.Width(80));
+            GUILayout.EndHorizontal();
+            FocalSlider.Draw(GUILayoutUtility.GetRect(0,30,GUILayout.ExpandWidth(true)),85);
+            GUILayout.SelectionGrid(3,new[]{"24","35","50","85","135","200"},6);
+            GUILayout.Label("传感器",heading);
+            GUILayout.SelectionGrid(0,new[]{"全画幅","APS-C","MFT","一英寸","手机 1/1.3","手机 1/2.55","中画幅","天文 APS-C"},2);
+            GUILayout.Toggle(true,"保持视场切换");
+            GUILayout.Toolbar(0,new[]{"自动","折射镜","牛顿反射镜"});
+            GUILayout.Label("自动模式超过 100 mm 切换牛反，抑制色差和镜片鬼影。",dim);
+            Number("光圈 f/","5.6",.33f);
+            Number("感光度 ISO","400",.37f);
+            GUILayout.Toggle(false,"传感器噪点");
+            GUILayout.Toggle(true,"物理景深");
+            GUILayout.BeginHorizontal();
+            GUILayout.Button("自动跟焦");
+            GUILayout.Button("锁定距离");
+            GUILayout.Button("轻微失焦");
+            GUILayout.EndHorizontal();
+            GUILayout.EndScrollView();
+        }
+
+        void OnDestroy()
+        {
+            rounded.Dispose(); styles.Dispose();
+            if(skin) Destroy(skin);
+            if(panelFont) Destroy(panelFont);
+            if(launcherImage) Destroy(launcherImage);
+        }
+#endif
+
+        void OnGUI()
+        {
+#if RECAM_PANEL_TEST
+            if(panelActive) { DrawPanel(); return; }
+#endif
+            if (bar==null || !ToolbarProbe.Attached || Event.current.type!=EventType.Repaint) return;
+            var color=GUI.color;
+            bar.Paint((rect,texture,tint)=> { GUI.color=tint; GUI.DrawTexture(rect,texture); },-1,0);
+            GUI.color=color;
+            if (launcher.Button) GUI.DrawTexture(new Rect(Screen.width-45,104,38,38), launcher.Button.Icon);
+        }
+    }
+}

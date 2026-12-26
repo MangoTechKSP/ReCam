@@ -60,6 +60,7 @@ namespace ReCam
                 ReleaseGlass();
                 return;
             }
+            if(top.Highlight<=0) return;
             try
             {
                 if(glass==null)
@@ -95,7 +96,7 @@ namespace ReCam
 
         void RenderGlass(RenderTexture source)
         {
-            if(glass==null || glassFrame==Time.frameCount) return;
+            if(glass==null || top.Highlight<=0 || glassFrame==Time.frameCount) return;
             try
             {
                 // Consume the temporary surface within the camera callback. Never
@@ -156,14 +157,14 @@ namespace ReCam
                     state.TopItems=on?state.TopItems|bit:state.TopItems&~bit;
                 }
                 GUILayout.EndHorizontal();
-                state.TopHintHeight=Number(L.T("提示区高度 px"),state.TopHintHeight,48,200,false,true);
-                state.TopDuration=Number(L.T("展开用时 s"),state.TopDuration,.12f,.85f);
-                state.TopBounce=Number(L.T("回弹强度"),state.TopBounce,0,1);
-                state.TopScale=Number(L.T("图标大小"),state.TopScale,.75f,1.5f);
+                state.TopHintHeight=Number(L.T("提示区高度 px"),state.TopHintHeight,48,200,false,true,reset:96);
+                state.TopDuration=Number(L.T("展开用时 s"),state.TopDuration,.12f,.85f,reset:.36f);
+                state.TopBounce=Number(L.T("回弹强度"),state.TopBounce,0,1,reset:.32f);
+                state.TopScale=Number(L.T("图标大小"),state.TopScale,.75f,1.5f,reset:1);
                 bool old=GUI.enabled;
                 GUI.enabled=old && Assets.GlassAvailable && !glassFailed;
                 state.TopGlass=GUILayout.Toggle(state.TopGlass,L.T("液态玻璃"));
-                if(state.TopGlass) state.GlassStrength=Number(L.T("玻璃强度"),state.GlassStrength,0,1);
+                if(state.TopGlass) state.GlassStrength=Number(L.T("玻璃强度"),state.GlassStrength,0,1,reset:.8f);
                 GUI.enabled=old;
             }
             if(GUI.changed)
@@ -221,7 +222,7 @@ namespace ReCam
                 int current=quickLens?1:visible?(options?5:page):-1;
                 int flags=(state.Filter?1:0) | (LensActive?2:0) | (director.Playing?4:0) | (replay.NeedsFrame || studio.Busy?16:0);
                 Color old=GUI.color;
-                try { top.Paint(paintTop,current,flags,glassFrame==Time.frameCount?glass:null); }
+                try { top.Paint(paintTop,current,flags,glassFrame==Time.frameCount?glass:null,studio.Viewing?(bool?)!studio.Play:null); }
                 finally { GUI.color=old; }
             }
             for(int i=0;i<top.Count;i++)
@@ -230,7 +231,11 @@ namespace ReCam
                 int item=top.Item(i);
                 if(GUI.Button(Local(top.HitArea(i)),GUIContent.none,GUIStyle.none))
                 {
-                    if(item==1 && LensAllowed && !failed) quickLens=!quickLens;
+                    if(item==ToolbarApi.PauseId)
+                    {
+                        if(!HandlePlaybackKey()) ToolbarApi.TogglePause?.Invoke();
+                    }
+                    else if(item==1 && LensAllowed && !failed) quickLens=!quickLens;
                     else { requestedTab=item; quickLens=false; }
                 }
             }
@@ -238,7 +243,10 @@ namespace ReCam
             if(quickLens) QuickCamera(Local(top.Quick));
             else if(top.Hovered>=0 && top.HoverTime>.55f)
             {
-                string label=top.Hovered==5?L.T("界面"):L.T(Tabs[top.Hovered]);
+                string label=top.Hovered==ToolbarApi.PauseId ?
+                    (studio.Viewing?L.T(studio.Play?"暂停轨迹":"继续轨迹"):ToolbarApi.PauseHint?.Invoke()) :
+                    top.Hovered==5?L.T("界面"):L.T(Tabs[top.Hovered]);
+                if(string.IsNullOrEmpty(label)) return;
                 float width=Mathf.Min(topWindow.width,Mathf.Max(94,topLabel.CalcSize(new GUIContent(label)).x+26));
                 float center=topWindow.width*.5f;
                 for(int slot=0;slot<top.Count;slot++)
@@ -251,10 +259,9 @@ namespace ReCam
 
         static void Backing(Rect area)
         {
-            var old=GUI.color;
-            GUI.color=new Color(.025f,.066f,.1f,.96f);
-            GUI.DrawTexture(area,Texture2D.whiteTexture);
-            GUI.color=old;
+            if(Event.current.type==EventType.Repaint)
+                GUI.DrawTexture(area,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                    new Color(.075f,.128f,.175f,.94f),0,Mathf.Min(14,area.height*.39f));
         }
 
         void QuickCamera(Rect box)

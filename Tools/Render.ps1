@@ -12,7 +12,7 @@ foreach ($part in 'Profiles','Color','Spatial','Glints','Toolbar') {
 Copy-Item -LiteralPath "$root\Source\ReCam\Optics\CameraSettings.cs" -Destination $copy -Force
 Copy-Item -LiteralPath "$root\Source\ReCam\Optics\LensSampling.cs" -Destination $copy -Force
 Copy-Item -LiteralPath "$root\Source\ReCam\Optics\SensorNoiseModel.cs" -Destination $copy -Force
-foreach ($file in 'Runtime\CameraApi.cs','Runtime\ProfileCheck.cs','Runtime\TextureSource.cs','Optics\CameraStack.cs','Optics\WaterfallSupport.cs','Studio\EditTrack.cs','Studio\StudioCamera.cs','FlightReplay\FlightHud.cs','FlightReplay\ReplayPlumes.cs') {
+foreach ($file in 'Runtime\CameraApi.cs','Runtime\ProfileCheck.cs','Runtime\TextureSource.cs','Optics\CameraStack.cs','Optics\WaterfallSupport.cs','Studio\EditTrack.cs','Studio\TakeSession.cs','Studio\PreviewAudio.cs','Studio\StudioCamera.cs','FlightReplay\FlightHud.cs','FlightReplay\ReplayPlumes.cs') {
     Copy-Item -LiteralPath "$root\Source\ReCam\$file" -Destination $copy -Force
 }
 Get-ChildItem -Path "$root\Tests\*\Editor\*RenderChecks.cs" | Copy-Item -Destination $copy -Force

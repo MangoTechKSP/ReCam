@@ -37,6 +37,7 @@ namespace ReCam
         internal readonly int Fps;
         internal bool IsHdr { get; }
         internal bool IsPng { get; }
+        internal double FirstSecond { get; }
         internal double Duration => Seconds[Seconds.Length - 1] + 1.0 / Fps;
 
         internal static void Layout(int sourceWidth, int sourceHeight, int heightLimit, out int width, out int height, out int slots)
@@ -112,6 +113,7 @@ namespace ReCam
                 Seconds[n] = entry.Key - origin;
                 Paths[n++] = entry.Value;
             }
+            FirstSecond = origin;
         }
 
         internal int At(double seconds)
@@ -154,7 +156,7 @@ namespace ReCam
                     catch (IOException) { }
                 }
             }
-            throw new FileNotFoundException("Screenshots/ReCam 中没有录制");
+            throw new FileNotFoundException("ReCam/ 中没有录制");
         }
     }
 }
