@@ -82,10 +82,8 @@ namespace ReCam
             }
         }
 
-        void Start()
+        void Initialize(string scene)
         {
-            string scene=CurrentScene();
-            if (scene==null) { Destroy(this); return; }
             foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 string name=assembly.GetName().Name;
@@ -98,11 +96,11 @@ namespace ReCam
                 message=>Debug.LogWarning("[ReCam] Kept legacy recordings in place. "+message));
             replay=new ReplayController();
             studio=new FlightStudio(this);
-            if(HighLogic.LoadedSceneIsFlight) PauseSupport.Flight.HandlePlaybackKey=HandlePlaybackKey;
             assistant=new ShotAssistant();
             director=new ShotDirector();
             state.Switch(scene);
             running=true;
+            if(HighLogic.LoadedSceneIsFlight) PauseSupport.Flight.HandlePlaybackKey=HandlePlaybackKey;
             BindApi();
             InitUI();
             try { Assets.Init(); }
@@ -329,15 +327,15 @@ namespace ReCam
 
         void OnDisable()
         {
-            screenshots.Restore();
             if (!running) return;
+            screenshots.Restore();
             FocalSlider.Release();
             Camera.onPreRender-=PublishView;
             studio.Stop(); CameraApi.Clear(this,true);
             director.Stop(); replay.Stop(); Detach(); ResetTop(); Unlock();
         }
 
-        void OnDestroy()
+        void Shutdown()
         {
             if (!running) return;
             running=false;

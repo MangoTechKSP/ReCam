@@ -13,6 +13,7 @@ namespace ReCam.PauseSupport
         // Assigned by the active ReCam scene. A reshoot owns KSP's stock
         // pause and keyboard locks, but still needs its playback shortcut.
         internal static Func<bool> HandlePlaybackKey;
+        static Flight active;
 
         static bool StandaloneLoaded()
         {
@@ -44,9 +45,16 @@ namespace ReCam.PauseSupport
 
         void OnEnable()
         {
+            if(active && active!=this)
+            {
+                enabled=false;
+                Destroy(this);
+                return;
+            }
             // Check before subscribing to events, migrating preferences, or
             // touching another addon's toolbar registration and control locks.
             if (StandaloneLoaded()) { enabled = false; return; }
+            active=this;
             leaving = hidden = visible = false;
             toggledFrame = -1;
             string data = Path.Combine(KSPUtil.ApplicationRootPath, "GameData");
@@ -203,6 +211,8 @@ namespace ReCam.PauseSupport
 
         void OnDisable()
         {
+            if(!ReferenceEquals(active,this)) return;
+            active=null;
             if (window == null) return;
             Depart(HighLogic.LoadedScene);
             GameEvents.onGameSceneLoadRequested.Remove(Depart);

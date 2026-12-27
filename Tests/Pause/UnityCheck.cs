@@ -140,6 +140,43 @@ namespace ReCam.PauseSupport
             Debug.Log("[PauseTest] Same-frame teardown and 12 rapid pause and resume cycles passed");
             CheckLanguages();
             App.runInBackground = true;
+            ReCamScene.SimulatedScene = "EditorSceneProfile";
+            var editor = new GameObject("Editor");
+            for (int i=0; i<3; ++i)
+            {
+                var addon = new GameObject("EveryScene");
+                addon.transform.SetParent(editor.transform);
+                addon.AddComponent<ReCamScene>();
+            }
+            yield return null;
+            yield return null;
+            var live = editor.GetComponentsInChildren<ReCamScene>(true);
+            Check(live.Length==1 && ReCamScene.Initializations==1 && ReCamScene.Cleanups==0,
+                "one owner after three editor callbacks");
+            var first = live[0];
+            Check(first.Bar.Guide.Y==216, "default editor guide");
+            first.Bar.Arrange(1920,1080,31,1,96,137);
+            first.enabled = false;
+            editor.AddComponent<ReCamScene>();
+            yield return null;
+            yield return null;
+            first.enabled = true;
+            Check(editor.GetComponentsInChildren<ReCamScene>(true).Length==1 && first.Bar.Guide.Y==137 &&
+                ReCamScene.Initializations==1 && ReCamScene.Cleanups==0, "late duplicate preserves moved guide");
+            Destroy(editor);
+            yield return null;
+            Check(ReCamScene.Cleanups==1, "editor releases owner once");
+            foreach (string profile in new[] { "SpaceCenterSceneProfile", "EditorSceneProfile" })
+            {
+                ReCamScene.SimulatedScene = profile;
+                var next = new GameObject(profile).AddComponent<ReCamScene>();
+                yield return null;
+                yield return null;
+                Check(next && next.enabled && ReCamScene.Initializations==ReCamScene.Cleanups+1, "re-enter "+profile);
+                Destroy(next.gameObject);
+                yield return null;
+            }
+            Check(ReCamScene.Cleanups==3, "one shutdown per scene");
             ApplicationLauncher.Instance = launcher = gameObject.AddComponent<ApplicationLauncher>();
             bar = new ToolbarLayout();
             CheckLayouts(false);
@@ -151,6 +188,14 @@ namespace ReCam.PauseSupport
             var flight = gameObject.AddComponent<Flight>();
             yield return null;
             Check(ToolbarProbe.Attached && launcher.Button, "registration");
+            var originalButton = launcher.Button;
+            gameObject.AddComponent<Flight>();
+            gameObject.AddComponent<Flight>();
+            yield return null;
+            yield return null;
+            Check(gameObject.GetComponents<Flight>().Length==1 && flight && launcher.Button==originalButton &&
+                originalButton && ToolbarProbe.Attached, "duplicate flight registration");
+            Debug.Log("[PauseTest] Single toolbar after repeated editor and flight callbacks, move and re-entry");
             Check(File.Exists(migrated) && ToolbarProbe.Hint.Contains("Alt+J"), "read old config");
             CheckLayouts(true);
             bar.Arrange(Screen.width,Screen.height,31,1.25f);
