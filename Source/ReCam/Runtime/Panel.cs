@@ -207,7 +207,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.1",title);
+            GUILayout.Label("  ReCam    /    1.0.2",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("A / 文",GUILayout.Width(66))) { options=!options; ResetPage(); }
@@ -353,6 +353,9 @@ namespace ReCam
                 GUI.changed=true;
             }
             c.Exposure=Number(L.T("曝光 EV"),c.Exposure,-5,5,reset:DefaultLens.Exposure);
+            GUILayout.Label(L.T("进光量")+" ×"+c.RelativeLight.ToString("G3")+"    ·    "+
+                L.T("线性亮度")+" ×"+c.LinearGain.ToString("G3")+
+                (c.Noisy?"    ·    "+L.T("中灰噪点")+" "+(100*c.GrayNoise).ToString("0.##")+"%":""),dim);
         }
 
         float AutoDistance()

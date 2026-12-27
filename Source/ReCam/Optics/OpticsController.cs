@@ -30,7 +30,7 @@ namespace ReCam
         private float gain;
         private float diffraction;
         private int noiseSeed;
-        private bool gamma, hadNoise;
+        private bool hadNoise;
         private Vector4 replayClip;
         internal float FocusMetres => path.Focus;
         private int mask = -1;
@@ -48,7 +48,10 @@ namespace ReCam
         {
             var shader = findShader("Hidden/ReCam/Optics");
             if (shader != null && shader.isSupported)
+            {
                 material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                material.SetFloat("_LensGamma",QualitySettings.activeColorSpace==ColorSpace.Gamma?1:0);
+            }
             else Debug.LogWarning("[ReCam] Optical shader unavailable. Using FOV and ReAtmo integration only.");
             link = new ReAtmoLink();
         }
@@ -82,8 +85,7 @@ namespace ReCam
 
         void Sensor(int pixels)
         {
-            gamma=QualitySettings.activeColorSpace==ColorSpace.Gamma;
-            gain=settings.Gain(gamma);
+            gain=settings.LinearGain;
             diffraction=settings.AiryRadius(pixels)*.44f;
             if(diffraction<.22f) diffraction=0;
         }
@@ -141,7 +143,7 @@ namespace ReCam
                 bool air=path.Visible || diffraction>0;
                 if(settings.Noisy || hadNoise)
                 {
-                    SensorNoiseModel.Bind(material,settings,noiseSeed,gamma);
+                    SensorNoiseModel.Bind(material,settings,noiseSeed,gain);
                     hadNoise=settings.Noisy;
                 }
                 int flags = (settings.DepthOfField ? 1 : 0) | (air ? 2 : 0) | (sun.Visible ? 4 : 0);

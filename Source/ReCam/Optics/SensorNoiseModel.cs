@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace ReCam
@@ -10,7 +9,7 @@ namespace ReCam
         static readonly int Variance=Shader.PropertyToID("_SensorVariance");
         static readonly int Seed=Shader.PropertyToID("_SensorSeed");
 
-        internal static void Bind(Material material,CameraSettings settings,int seed,bool gamma)
+        internal static void Bind(Material material,CameraSettings settings,int seed,float linearGain)
         {
             bool active=settings.Noisy;
             if(active!=material.IsKeywordEnabled("RECAM_SENSOR"))
@@ -19,14 +18,14 @@ namespace ReCam
                 else material.DisableKeyword("RECAM_SENSOR");
             }
             if(!active) return;
-            var f=settings.Format;
-            float perElectron=(float)(settings.Iso*.01*Math.Pow(2,settings.Exposure)/f.Well);
+            // Extra gain to hold brightness at a smaller aperture also amplifies noise.
+            float perElectron=settings.OutputPerElectron(linearGain);
             float variance=perElectron*settings.NoiseStrength*settings.NoiseStrength;
-            float readDark=f.Read*f.Read+settings.DarkElectrons;
+            float readDark=settings.ReadVariance;
             float colour=settings.ChromaNoise;
             material.SetVector(Variance,new Vector4(variance,variance*perElectron*readDark,
                 Mathf.Sqrt(1-colour*colour),colour));
-            material.SetVector(Seed,new Vector4(seed&0xffffff,gamma?1:0,0,0));
+            material.SetVector(Seed,new Vector4(seed&0xffffff,0,0,0));
         }
     }
 }

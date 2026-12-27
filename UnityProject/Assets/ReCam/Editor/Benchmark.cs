@@ -44,7 +44,7 @@ namespace ReCam.EditorTools
                         {
                             int mode=(step+k+samples.Length)%samples.Length;
                             sensor.SensorNoise=mode==4;
-                            SensorNoiseModel.Bind(focus,sensor,0,false);
+                            SensorNoiseModel.Bind(focus,sensor,0,1f);
                             focus.SetVector("_FocusTrim",new Vector4(mode==2 || mode==4?.6f:mode==3?11:0,.5f,0,0));
                             var clock=Stopwatch.StartNew();
                             for(int j=0;j<16;j++)
@@ -52,7 +52,7 @@ namespace ReCam.EditorTools
                                 if(mode==0) Graphics.Blit(source,output);
                                 else
                                 {
-                                    if(mode==4) SensorNoiseModel.Bind(focus,sensor,j,false);
+                                    if(mode==4) SensorNoiseModel.Bind(focus,sensor,j,1f);
                                     LensSampling.Blit(source,output,focus,mode==3);
                                 }
                             }

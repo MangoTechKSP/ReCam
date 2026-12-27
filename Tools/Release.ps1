@@ -70,6 +70,7 @@ $sample=Get-Content -LiteralPath "$build\request-test.json" -Raw -Encoding UTF8 
 foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','CameraApi projection 8-2000mm','Studio trim, keyed framing','Paused preview cache 600 requests','Studio shots share one trajectory','Offline gamma to linear EXR','Flight HUD SDR + HDR',
     'Free take','Preview audio','Ordered CPU frames','Full playback','Sync fallback PNG','Sync fallback linear EXR','ISO 25-12800 linear HDR gain, 20 exposures passed','Focus trim, depth-gated heat, shutter and vacuum passed','Manual focus with replay depth and air disabled passed',
     'Sensor gates at fixed 16 mm lens','Sensor GPU 8 formats, seed, alpha, HDR, sRGB and cooling passed','Sensor gate 144 projections',
+    'Aperture manual and compensated light, noise and gamma passed',
     'UHD HDR focus batch ms/frame','TextureSource RGB domain readback','TUFX color modes','Spatial TUFX defaults',"Filter report $($rows.Count) frames,") {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] $mark" -SimpleMatch -Quiet)) {throw "Missing render check $mark"}
 }

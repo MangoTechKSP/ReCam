@@ -13,7 +13,7 @@ namespace ReCam
         RenderTexture scene,processed,optical;
         FinishPipeline finish;
         OpticsController lens;
-        readonly CameraSettings focusOnly=new CameraSettings { Turbulence=0,Diffraction=false };
+        readonly CameraSettings focusOnly=new CameraSettings { Turbulence=0,Diffraction=false,AutoExposure=true,SensorNoise=false };
         FlightHud telemetry;
         internal RenderTexture Output { get; private set; }
 

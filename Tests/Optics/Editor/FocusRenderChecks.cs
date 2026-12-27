@@ -71,7 +71,7 @@ namespace ReCam.EditorTools
                     sensor.Iso=iso;
                     sensor.AutoExposure=auto;
                     sensor.ShutterSpeed=1000;
-                    m.SetVector("_Lens",new Vector4(sensor.Gain(false),0,1000,0));
+                    m.SetVector("_Lens",new Vector4(sensor.LinearGain,0,1000,0));
                     LensSampling.Blit(src,target,m,false);
                     RenderTexture.active=target;
                     sample.ReadPixels(new Rect(4,4,1,1),0,0,false);

@@ -79,9 +79,13 @@ namespace ReCam.EditorTools
                     for(int i=0;i<input.Length;i++) input[i]=value;
                     src.SetPixels(input); src.Apply(false,false);
                 }
-                Reading Sample(CameraSettings s,string tag,int seed=Seed,bool gamma=false)
+                Reading Sample(CameraSettings s,string tag,int seed=Seed,bool gamma=false,bool expose=false)
                 {
-                    SensorNoiseModel.Bind(m,s,seed,gamma);
+                    // Legacy plates feed the shader an already exposed output gray.
+                    float scale=expose?s.LinearGain:1;
+                    m.SetVector("_Lens",new Vector4(scale,0,100,0));
+                    m.SetFloat("_LensGamma",gamma?1:0);
+                    SensorNoiseModel.Bind(m,s,seed,s.LinearGain);
                     Graphics.Blit(src,rt,m,0);
                     RenderTexture.active=rt;
                     read.ReadPixels(new Rect(0,0,W,H),0,0,false);
@@ -99,6 +103,34 @@ namespace ReCam.EditorTools
                 var off=Settings(1,6400,false,false,true);
                 var ambient=Settings(1,6400,false,true,true);
                 var cooled=Settings(1,6400,true,true,true);
+                Fill(Gray);
+                var iris=Settings(0,100);
+                foreach(bool compensated in new[]{false,true})
+                foreach(float aperture in new[]{2.8f,5.6f,11.2f,22.4f})
+                {
+                    iris.AutoExposure=compensated;
+                    iris.Aperture=aperture;
+                    var patch=Sample(iris,(compensated?"locked":"manual")+" f/"+aperture.ToString(Inv),expose:true);
+                    double light=Math.Pow(5.6/aperture,2);
+                    double electrons=Gray*65000*light;
+                    double rms=Math.Sqrt(electrons+4+.12/500)/electrons;
+                    Check(Math.Abs(patch.Mean/(Gray*(compensated?1:light))-1)<.002,"aperture brightness");
+                    Check(Math.Abs(patch.Sigma/patch.Mean/rms-1)<.04,"aperture relative noise");
+                }
+                iris.AutoExposure=false;
+                iris.Aperture=11.2f;
+                iris.SensorNoise=false;
+                foreach(float level in new[]{.001f,Gray,6f})
+                {
+                    Fill(Mathf.LinearToGammaSpace(level));
+                    var patch=Sample(iris,"gamma f/11.2",gamma:true,expose:true);
+                    Check(Math.Abs(patch.Mean/Mathf.LinearToGammaSpace(level*.25f)-1)<.002,"gamma exposure "+level);
+                }
+                Fill(Mathf.LinearToGammaSpace(Gray));
+                iris.SensorNoise=true;
+                var noisy=Sample(iris,"gamma noisy f/11.2",gamma:true,expose:true);
+                Check(Math.Abs(noisy.Mean/Mathf.LinearToGammaSpace(Gray*.25f)-1)<.002 && noisy.Sigma>0,"gamma noise");
+                Debug.Log("[ReCamTest] Aperture manual and compensated light, noise and gamma passed");
                 Fill(Gray);
                 Reading clean=Sample(off,"18% gray");
                 Check(Math.Abs(clean.Mean-Gray)<.000001 && clean.Sigma<.000001,"disabled path modifies gray");

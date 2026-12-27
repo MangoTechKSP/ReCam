@@ -18,6 +18,27 @@ internal static class Program
     private static void Main(string[] args)
     {
         var settings = new CameraSettings();
+        Check(settings.Noisy && !settings.AutoExposure && Near(settings.LinearGain,1),"physical defaults");
+        for(int i=0;i<SensorFormat.Count;i++)
+        {
+            var lens=new CameraSettings { Sensor=i };
+            float gray=lens.GrayNoise;
+            float perElectron=lens.OutputPerElectron(lens.LinearGain);
+            lens.Aperture=11.2f;
+            Check(Near(lens.RelativeLight,.25) && Near(lens.LinearGain,.25) && lens.GrayNoise>gray*2,
+                "smaller aperture reduces light and SNR "+i);
+            lens.AutoExposure=true;
+            Check(Near(lens.LinearGain,1) && Near(lens.OutputPerElectron(lens.LinearGain)/perElectron,4),
+                "automatic compensation amplifies read and shot noise "+i);
+            lens.AutoExposure=false;
+            lens.ShutterSpeed=125;
+            Check(Near(lens.RelativeLight,1) && Near(lens.GrayNoise,gray),"reciprocal shutter "+i);
+            lens.Iso=800; lens.Exposure=-1;
+            Check(Near(lens.LinearGain,4) && Near(lens.RelativeLight,1) && Near(lens.GrayNoise,gray),
+                "ISO and EV cannot add photons "+i);
+            lens.SensorNoise=false;
+            Check(lens.GrayNoise==0 && Near(lens.LinearGain,4),"bypassing noise preserves exposure "+i);
+        }
         var formatTest=new CameraSettings {FocalLength=200,FocusTrim=50,Integration=30,SensorNoise=true};
         double radius=formatTest.DefocusRadius(300,3840),airy=formatTest.AiryRadius(3840),shift=formatTest.FocusOffsetPixels(3840);
         for(int i=0;i<SensorFormat.Count;i++)
@@ -68,20 +89,20 @@ internal static class Program
         Check(settings.Spikes == -1 && settings.Aperture == 1 && settings.Turbulence == 1 &&
               settings.FocalLength == 50, "sanitize invalid settings");
         settings.Aperture = 2.8f;
-        Check(Near(settings.Gain(false), 1), "compensated aperture");
+        settings.AutoExposure=true;
+        Check(Near(settings.LinearGain, 1), "compensated aperture");
         settings.AutoExposure = false;
-        Check(Near(settings.Gain(false), 4), "inverse-square exposure");
+        Check(Near(settings.LinearGain, 4), "inverse-square exposure");
         settings.Exposure = -1;
-        Check(Near(settings.Gain(false), 2) && Near(settings.Gain(true), Math.Pow(2, 1/2.2)),
-            "one stop and gamma response");
+        Check(Near(settings.LinearGain, 2),"one stop");
         Check(Near(settings.DefocusRadius(2.05f, 1920), 11.90476), "thin-lens CoC radius");
         var sensor=new CameraSettings { AutoExposure=false, Aperture=5.6f, ShutterSpeed=1000, Iso=200 };
-        Check(Near(sensor.Gain(false),1),"shutter and ISO compensation");
+        Check(Near(sensor.LinearGain,1),"shutter and ISO compensation");
         sensor.ShutterSpeed=500;
-        Check(Near(sensor.Gain(false),2),"manual ISO");
+        Check(Near(sensor.LinearGain,2),"manual ISO");
         sensor.AutoExposure=true;
         sensor.ShutterSpeed=8000;
-        Check(Near(sensor.Gain(false),2),"automatic compensation retains ISO");
+        Check(Near(sensor.LinearGain,2),"automatic compensation retains ISO");
         foreach(bool compensated in new[]{false,true})
         {
             sensor.AutoExposure=compensated;
@@ -89,8 +110,7 @@ internal static class Program
             for(int iso=25;iso<=12800;iso*=2)
             {
                 sensor.Iso=iso;
-                Check(Near(sensor.Gain(false),iso/100.0),"ISO stop "+iso);
-                Check(Near(sensor.Gain(true),Math.Pow(iso/100.0,1/2.2)),"gamma ISO "+iso);
+                Check(Near(sensor.LinearGain,iso/100.0),"ISO stop "+iso);
             }
         }
         sensor.FocusTrim=63;

@@ -14,3 +14,6 @@
 像元	Pixel pitch	像元間距	画素ピッチ	Шаг пикселя	Pixelabstand	Paso de píxel	Pas de pixel	Passo dei pixel	Passo do pixel	픽셀 간격	Rozstaw pikseli
 读取噪声	Read noise	讀出雜訊	読み出しノイズ	Шум считывания	Ausleserauschen	Ruido de lectura	Bruit de lecture	Rumore di lettura	Ruído de leitura	판독 노이즈	Szum odczytu
 保持视场切换	Keep field of view when switching	切換時保持視野	切り替え時に画角を維持	При смене сохранять угол обзора	Bildwinkel beim Wechsel beibehalten	Mantener el campo de visión al cambiar	Conserver le champ de vision au changement	Mantieni il campo visivo al cambio	Manter o campo de visão ao trocar	전환 시 화각 유지	Zachowaj pole widzenia przy zmianie matrycy
+进光量	Light in	進光量	受光量	Свет	Licht	Luz	Lumière	Luce	Luz	입사광	Światło
+线性亮度	Linear gain	線性亮度	線形輝度	Лин. яркость	Linearer Faktor	Brillo lineal	Gain linéaire	Gain lineare	Ganho linear	선형 밝기	Jasność liniowa
+中灰噪点	Gray noise	中灰噪點	中間灰ノイズ	Шум серого	Graurauschen	Ruido en gris	Bruit du gris	Rumore grigio	Ruído no cinza	중간 회색 노이즈	Szum szarości

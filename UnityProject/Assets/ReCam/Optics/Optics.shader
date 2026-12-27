@@ -28,13 +28,13 @@ Shader "Hidden/ReCam/Optics"
             UNITY_DECLARE_DEPTH_TEXTURE(_ReplayDepth);
             float4 _Capture, _ReplayClip, _FocusTrim;
             float4 _MainTex_TexelSize, _Lens, _Air, _Jet, _Heat, _Sun, _Iris;
-            float _ClipSun, _FlareScale;
+            float _ClipSun, _FlareScale, _LensGamma;
             #if defined(RECAM_SENSOR)
             float4 _SensorVariance, _SensorSeed;
 
             // Four independent samples, each the centred sum of four uniform bytes.
             // Pixel coordinates are in sensor space, never displaced by the heat field.
-            float3 sensorResponse(float3 rgb,float2 pixel)
+            float3 sensorResponse(float3 signal,float2 pixel)
             {
                 uint seed = (uint)pixel.x + 65537u*(uint)pixel.y + (uint)_SensorSeed.x*2654435761u;
                 uint4 s=seed ^ uint4(0x4512516du,0x97c4ea2bu,0x479ab9d1u,0xce93551fu);
@@ -43,10 +43,8 @@ Shader "Hidden/ReCam/Optics"
                 s^=s>>16;
                 float4 z=(float4((s&255u)+((s>>8)&255u)+((s>>16)&255u)+(s>>24))-510.0)*.006765875;
                 float3 draw=z.xxx*_SensorVariance.z+z.yzw*_SensorVariance.w;
-                bool gamma=_SensorSeed.y>.5;
-                float3 signal=gamma?GammaToLinearSpace(max(rgb,0)):max(rgb,0);
-                float3 measured=max(0,signal+draw*sqrt(signal*_SensorVariance.x+_SensorVariance.y));
-                return gamma?LinearToGammaSpace(measured):measured;
+                signal=max(signal,0);
+                return max(0,signal+draw*sqrt(signal*_SensorVariance.x+_SensorVariance.y));
             }
             #endif
 
@@ -233,10 +231,20 @@ Shader "Hidden/ReCam/Optics"
                 #if defined(RECAM_SUN)
                 scene.rgb += exposedDisc(uv, aspect);
                 #endif
-                scene.rgb = min(scene.rgb * _Lens.x, 65504);
-                #if defined(RECAM_SENSOR)
-                scene.rgb=min(sensorResponse(scene.rgb,i.pos.xy),65504);
+                // Apply the exposure and noise in linear light, including the sRGB toe.
+                bool encoded=_LensGamma>.5;
+                #if !defined(RECAM_SENSOR)
+                if(_Lens.x==1) return scene;
                 #endif
+                UNITY_BRANCH if(encoded)
+                    scene.rgb=float3(GammaToLinearSpaceExact(scene.r),GammaToLinearSpaceExact(scene.g),GammaToLinearSpaceExact(scene.b));
+                scene.rgb *= _Lens.x;
+                #if defined(RECAM_SENSOR)
+                scene.rgb=sensorResponse(scene.rgb,i.pos.xy);
+                #endif
+                UNITY_BRANCH if(encoded)
+                    scene.rgb=float3(LinearToGammaSpaceExact(scene.r),LinearToGammaSpaceExact(scene.g),LinearToGammaSpaceExact(scene.b));
+                scene.rgb=min(scene.rgb,65504);
                 return scene;
             }
             ENDCG

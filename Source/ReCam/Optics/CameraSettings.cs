@@ -28,7 +28,7 @@ namespace ReCam
     public sealed class CameraSettings
     {
         public int Sensor;
-        public bool SensorNoise, Cooling;
+        public bool SensorNoise=true, Cooling;
         public float NoiseStrength=1, ChromaNoise=.3f, Temperature=-15, Integration;
         internal SensorFormat Format => SensorFormat.Get(Sensor);
         public float SensorWidth => Format.Width;
@@ -56,7 +56,7 @@ namespace ReCam
         public float SixAt=3.5f, EightAt=8;
         public int Lens;
         public int Spikes = -1;
-        public bool AutoExposure = true;
+        public bool AutoExposure;
         public bool DepthOfField;
 
         public bool IsReflector => Lens == 2 || (Lens == 0 && FocalLength > ReflectorAt);
@@ -110,12 +110,27 @@ namespace ReCam
             return (float)(.5*width / (Math.Max(0.1f, aspect) * Math.Tan(angle)));
         }
 
-        internal float Gain(bool gamma)
+        // Reference exposure: f/5.6, 1/500 s. ISO and EV never create photoelectrons.
+        internal float RelativeLight
         {
-            float ratio = AutoExposure ? 1f : 5.6f / Aperture;
-            // Compensate shutter and aperture only. ISO always sets sensor gain.
-            double linear = Math.Pow(2.0, Exposure) * (Iso/100.0) * ratio * ratio * (AutoExposure?1.0:500.0/ShutterSpeed);
-            return (float)(gamma ? Math.Pow(linear, 1.0 / 2.2) : linear);
+            get
+            {
+                float ratio=5.6f/Aperture;
+                return ratio*ratio*(500f/ShutterSpeed);
+            }
+        }
+        internal float LinearGain => (float)(Math.Pow(2.0,Exposure)*(Iso/100.0)*(AutoExposure?1f:RelativeLight));
+        internal float ReadVariance => Format.Read*Format.Read+DarkElectrons;
+        internal float OutputPerElectron(float linearGain) => linearGain/(Format.Well*RelativeLight);
+        // RMS noise divided by the mean signal of an unclipped 18% gray patch.
+        internal float GrayNoise
+        {
+            get
+            {
+                if(!Noisy) return 0;
+                float electrons=.18f*Format.Well*RelativeLight;
+                return NoiseStrength*(float)Math.Sqrt(electrons+ReadVariance)/electrons;
+            }
         }
 
         // First minimum of the Airy pattern at 550 nm.

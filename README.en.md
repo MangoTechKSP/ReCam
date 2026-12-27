@@ -1,4 +1,4 @@
-# ReCam 1.0.1
+# ReCam 1.0.2
 
 [简体中文](README.md) · [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -21,7 +21,7 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 ## Try a shot
 
 - In **Filters**, try *ReCam Daylight* or a TUFX profile. **Check all profiles** flags missing textures and unknown fields. **Hold for original** bypasses filters while preserving lens effects.
-- In external flight view, enable **Camera simulation** and open **Lens**. Switch from 85 to 200 mm to change the game camera’s projection. Choose from eight [sensor formats](docs/sensors.md), adjust focus and aperture, or enable sensor noise. Cooling reduces dark current while preserving photon noise.
+- In external flight view, enable **Camera simulation** and open **Lens**. Switch from 85 to 200 mm to change the game camera’s projection. Choose from eight [sensor formats](docs/sensors.md), adjust focus and aperture, and monitor light, linear gain and relative noise at 18% gray. New and reset lenses start with manual exposure and sensor noise enabled. Older configurations keep saved switches. At fixed ISO and shutter, opening from f/5.6 to f/2.8 quadruples light and linear brightness. Automatic compensation holds brightness while reduced light still increases relative noise. Cooling reduces dark current while preserving photon noise.
 
 ![Standalone Unity test crops comparing sensor formats and ISO above, cooling and dark current below](docs/SensorViews.png)
 
