@@ -139,6 +139,21 @@ namespace ReCam
                 state.Localize(); state.Dirty=true;
                 editing=""; GUI.FocusControl(null);
             }
+            GUILayout.Space(8);
+            bool high=GUILayout.Toggle(state.HighQualityScreenshots,L.T("原生高清截图（默认 F1）"));
+            if(high!=state.HighQualityScreenshots)
+            {
+                state.HighQualityScreenshots=high;
+                if(high) screenshots.Tick(); else screenshots.Restore();
+                state.Dirty=true; lastChange=Time.unscaledTime;
+            }
+            if(high)
+            {
+                int scale=screenshots.Scale;
+                GUILayout.Label((scale>0 ? (Screen.width*scale)+" × "+(Screen.height*scale)+"    "+scale+"×" :
+                    L.T("待机"))+"    ·    Screenshots/",dim);
+                GUILayout.Label(L.T("按帧耗时和显存选择倍率，目标约 0.5 秒。保存 PNG 可能更久。"),dim);
+            }
             TopOptions();
             if(GUILayout.Button(L.T("恢复默认界面")))
             {
@@ -207,7 +222,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.2",title);
+            GUILayout.Label("  ReCam    /    1.0.3",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("A / 文",GUILayout.Width(66))) { options=!options; ResetPage(); }

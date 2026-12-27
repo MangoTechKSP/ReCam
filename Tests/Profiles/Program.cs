@@ -102,6 +102,8 @@ internal static partial class Program
         a.Switch("FlightSceneProfile");
         Check(a.TopBar && a.TopItems==31 && a.TopHintHeight==96 && a.TopDuration==.36f && a.TopScale==1,"New toolbar defaults");
         Check(a.RecordSound && a.CpuWorkers==0,"Legacy settings default to game sound and automatic CPU compression");
+        Check(!a.HighQualityScreenshots && !new Library(false,Entries(),null).HighQualityScreenshots,
+            "Stock screenshots unchanged on upgrade or first run");
         Check(a.TopLineY==216,"Legacy settings move below the stock HUD");
         Check(a.Camera && a.Filter && a.Lens.FocalLength==300 && a.Lens.Exposure==-.75f,"Existing lens");
         Check(a.Lens.Sensor==0 && !a.Lens.SensorNoise && a.Lens.NoiseStrength==1f &&
@@ -182,12 +184,15 @@ internal static partial class Program
         a.TopItems=9; a.TopBar=false; a.TopHintHeight=125.5f; a.TopDuration=.53f; a.TopScale=1.15f;
         a.TopBounce=.57f; a.TopGlass=false; a.GlassStrength=.42f;
         a.RecordSound=false; a.CpuWorkers=3;
+        a.HighQualityScreenshots=true;
         a.TopLineY=190;
         a.Clean=true; a.MistUntil=10;
         var text=a.Snapshot().GetNode("RECAM_STATE").ToString();
         var snapshot=ConfigNode.Parse(text).GetNode("RECAM_STATE");
         Check(snapshot!=null,"Settings root: "+text);
         var b=new Library(true,Entries(),snapshot);
+        Check(b.HighQualityScreenshots && snapshot.GetValues("highQualityScreenshots").Length==1,
+            "High quality screenshot opt-in round trip");
         Check(!b.Compare && b.Applying, "Compare is a transient preview control");
         Check(!b.Clean && b.MistUntil==0,"Temporary preview excluded from settings");
         b.Switch("FlightSceneProfile");

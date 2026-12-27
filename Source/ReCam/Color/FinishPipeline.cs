@@ -153,14 +153,14 @@ namespace ReCam
             return rt;
         }
 
-        public void Render(RenderTexture source,RenderTexture destination,Texture glints=null,Texture water=null)
+        public void Render(RenderTexture source,RenderTexture destination,Texture glints=null,Texture water=null,bool stillSample=false)
         {
             if (!Active && !glints && !water) { Graphics.Blit(source,destination); return; }
             draw.SetFloat("_WetLens",water?1:0);
             if(water) draw.SetTexture("_DropsMap",water);
             draw.SetTexture("_Glints",glints?glints:Texture2D.blackTexture);
             draw.SetFloat("_GlintOn",glints?1:0);
-            if (metering) Measure(source);
+            if (metering && (!stillSample || fresh || !ev[current] || !ev[current].IsCreated())) Measure(source);
             draw.SetFloat("_Seed",Time.frameCount%4096);
             try
             {

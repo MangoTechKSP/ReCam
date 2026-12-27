@@ -125,12 +125,16 @@ namespace ReCam.EditorTools
                 pipeline.Configure(camera, profile, false);
                 pipeline.Render(scene, target);
                 Compare(target, readback, original, "AO + SSR + TAA warmup", false);
+                pipeline.Render(scene, target, true);
+                Compare(target, readback, original, "screenshot AO + SSR without advancing TAA", false);
                 camera.projectionMatrix = tele;
                 profile.SecondaryAntialiasing = "TemporalAntialiasing";
                 pipeline.Configure(camera, profile, true);
                 pipeline.Render(scene, target);
                 Check(camera.projectionMatrix == tele, "secondary AA changed optical projection");
                 Compare(target, readback, original, "secondary TAA warmup", true);
+                pipeline.Render(scene, target, true);
+                Check(Delta(original, Sample(target,readback))<.001,"screenshot uses fresh projection without temporal smoothing");
                 pipeline.Configure(camera, profile, false);
                 pipeline.Render(scene, target);
                 Check(camera.projectionMatrix == tele, "primary AA changed optical projection");

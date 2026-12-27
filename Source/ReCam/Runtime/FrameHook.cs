@@ -148,10 +148,13 @@ namespace ReCam
         internal float Focal => optics?.EffectiveFocalLength??0;
         internal Action<Exception> Failed;
         internal Action<RenderTexture> ToolbarSource;
+        bool highQualityShots;
+        int renderedFrame=-1;
 
         internal void Bind(Camera camera,Library state,bool secondary,bool lens,bool atmo,ReplayController recorder,ShotAssistant ai)
         {
             cam=camera;
+            highQualityShots=state.HighQualityScreenshots;
             replay=secondary?null:recorder;
             assistant=secondary?null:ai;
             CamProfile profile=state.Applying?state.Profile:null;
@@ -186,8 +189,13 @@ namespace ReCam
 
         void OnRenderImage(RenderTexture source,RenderTexture destination)
         {
+            // Unity renders N² additional projections for one supersized screenshot.
+            // Those are samples of the same instant, not new video or metering frames.
+            bool sample=highQualityShots && renderedFrame==Time.frameCount;
+            if(highQualityShots) renderedFrame=Time.frameCount;
             bool sp=spatial!=null && spatial.Active, op=optics!=null && optics.NeedsRender, co=finish!=null && (finish.Active || glints!=null || moisture!=null);
-            bool save=replay!=null && replay.NeedsFrame, preview=assistant!=null && assistant.NeedsFrame;
+            bool save=replay!=null && replay.NeedsFrame && (!sample || replay.Playing);
+            bool preview=!sample && assistant!=null && assistant.NeedsFrame;
             RenderTexture a=null,b=null,frame=source,copy=null;
             try
             {
@@ -196,7 +204,7 @@ namespace ReCam
                 if (sp)
                 {
                     if (op || co) a=Make(source);
-                    spatial.Render(source,a?a:output);
+                    spatial.Render(source,a?a:output,sample);
                     frame=a;
                 }
                 if (op)
@@ -205,8 +213,8 @@ namespace ReCam
                     optics.Render(frame,b?b:output);
                     frame=b;
                 }
-                ToolbarSource?.Invoke(frame?frame:source);
-                if (co) finish.Render(frame,output,glints?.Render(frame,spikes,threshold,gain),moisture?.Render(drops,cam.aspect));
+                if(!sample) ToolbarSource?.Invoke(frame?frame:source);
+                if (co) finish.Render(frame,output,glints?.Render(frame,spikes,threshold,gain),moisture?.Render(drops,cam.aspect),sample);
                 if (preview) assistant.Capture(copy?copy:source);
                 if (save) replay.Render(copy?copy:source,destination);
                 else if (copy || (!co && !op && !sp)) Graphics.Blit(copy?copy:source,destination);

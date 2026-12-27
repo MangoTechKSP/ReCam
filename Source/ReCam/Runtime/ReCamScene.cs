@@ -47,6 +47,7 @@ namespace ReCam
         Type tufxType;
         bool reAtmo,failed,running;
         Library state;
+        readonly StockScreenshots screenshots=new StockScreenshots();
         ReplayController replay;
         FlightStudio studio;
         ShotAssistant assistant;
@@ -160,6 +161,7 @@ namespace ReCam
         void Update()
         {
             if(!running) return;
+            if(state.HighQualityScreenshots) screenshots.Tick();
             replay.Tick();
             studio.Tick();
             if (replay.Playing && Input.GetKeyDown(KeyCode.Escape)) replay.Stop();
@@ -168,6 +170,7 @@ namespace ReCam
             string scene=CurrentScene();
             if(scene!=null && scene!=state.Scene)
             {
+                screenshots.Restore();
                 studio.Stop();
                 director.Stop();
                 replay.Stop();
@@ -326,6 +329,7 @@ namespace ReCam
 
         void OnDisable()
         {
+            screenshots.Restore();
             if (!running) return;
             FocalSlider.Release();
             Camera.onPreRender-=PublishView;

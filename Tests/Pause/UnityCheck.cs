@@ -268,6 +268,51 @@ namespace ReCam.PauseSupport
             detach();
             Debug.Log("[PauseTest] Playback priority under pause/keyboard lock, migration and standalone exclusion passed");
             Debug.Log("[PauseTest] Flight fixture passed, both toggle directions, capture, locks, hidden UI and scene teardown");
+            Check(StockScreenshots.ChooseScale(2560,1440,16384,8192,.04f)==3 &&
+                StockScreenshots.ChooseScale(1920,1080,8192,8192,1f/30)==4 &&
+                StockScreenshots.ChooseScale(3840,2160,8192,8192,.03f)==2 &&
+                StockScreenshots.ChooseScale(2560,1440,4096,8192,.02f)==1 &&
+                StockScreenshots.ChooseScale(1920,1080,16384,4096,.02f)==2 &&
+                StockScreenshots.ChooseScale(2560,1440,16384,8192,.09f)==2 &&
+                StockScreenshots.ChooseScale(3840,2160,8192,0,.02f)==1 &&
+                StockScreenshots.ChooseScale(0,1440,16384,8192,.04f)==1,"screenshot budget");
+            Screen.SetResolution(1920,1080,false);
+            yield return new WaitForSeconds(.25f);
+            var stock=camera.gameObject.AddComponent<ScreenShot>();
+            var stills=new StockScreenshots();
+            stock.superSize=9;
+            stills.Tick();
+            Check(stock.superSize==9,"preserve larger stock multiplier");
+            stock.superSize=2;
+            stills.Restore();
+            Check(stock.superSize==2,"do not overwrite other mod on exit");
+            stock.superSize=0;
+            Time.timeScale=0;
+            for(int i=0;i<6;i++) yield return null;
+            stills.Tick();
+            int factor=stock.superSize, w=Screen.width, h=Screen.height;
+            Check(factor>1 && stills.Scale==factor,"paused high resolution capture");
+            yield return null;
+            Check(stock.MaxWidth==w,"no high resolution rendering while idle");
+            string png=Path.Combine(Output,"HighQuality.png");
+            if(File.Exists(png)) File.Delete(png);
+            float begin=Time.realtimeSinceStartup;
+            ScreenCapture.CaptureScreenshot(png,stock.superSize);
+            for(int i=0;i<180 && !File.Exists(png);i++) yield return null;
+            yield return null;
+            yield return null;
+            byte[] header=new byte[24];
+            using(var file=File.OpenRead(png)) Check(file.Read(header,0,24)==24 && header[0]==137,"PNG header");
+            int sizeX=(header[18]<<8)+header[19], sizeY=(header[22]<<8)+header[23];
+            Debug.Log($"[PauseTest] Screenshot {w}x{h} x{factor} rendered {stock.MaxWidth}x{stock.MaxHeight} PNG {sizeX}x{sizeY} elapsed {Time.realtimeSinceStartup-begin:F3}s");
+            Debug.Log($"[PauseTest] Capture passes {stock.Renders}, max per frame {stock.MaxPerFrame}, distinct sample offsets {stock.MaxOffsets}");
+            Check(sizeX==w*factor && sizeY==h*factor,"PNG dimensions");
+            Check((sizeX==stock.MaxWidth && sizeY==stock.MaxHeight) ||
+                (stock.MaxPerFrame>=factor*factor && stock.MaxOffsets>=factor*factor),"distinct subpixel renders");
+            Check(stock.LastWidth==w && Screen.width==w && Screen.height==h,"native rendering restored");
+            stills.Restore();
+            Check(stock.superSize==0 && stills.Scale==0,"restore stock screenshot scale");
+            Time.timeScale=1;
         }
 
         void CheckLayouts(bool attached)

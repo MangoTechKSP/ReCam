@@ -1,4 +1,4 @@
-# ReCam 1.0.2
+# ReCam 1.0.3
 
 [简体中文](README.md) · [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -24,6 +24,12 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 - In external flight view, enable **Camera simulation** and open **Lens**. Switch from 85 to 200 mm to change the game camera’s projection. Choose from eight [sensor formats](docs/sensors.md), adjust focus and aperture, and monitor light, linear gain and relative noise at 18% gray. New and reset lenses start with manual exposure and sensor noise enabled. Older configurations keep saved switches. At fixed ISO and shutter, opening from f/5.6 to f/2.8 quadruples light and linear brightness. Automatic compensation holds brightness while reduced light still increases relative noise. Cooling reduces dark current while preserving photon noise.
 
 ![Standalone Unity test crops comparing sensor formats and ISO above, cooling and dark current below](docs/SensorViews.png)
+
+## High-resolution screenshots
+
+Open **Alt + F8 → A / 文** or the toolbar gear and enable **High-resolution screenshots (default F1)**. This is off by default. The panel shows the estimated PNG size. Use KSP's screenshot binding, including any remap. Press F2 first for a clean view. KSP keeps its normal numbering in the game's `Screenshots` folder.
+
+ReCam selects an integer multiplier from recent frame times, VRAM and texture limits. It targets about 0.5 seconds of rendering. PNG compression and disk writes take additional time. With enough headroom, 1080p at 4× or 1440p at 3× produces a 7680×4320 PNG. Existing higher multipliers take priority. Disabling the option restores the previous setting. Normal frames and video settings are unchanged. Capturing an existing flat video cannot recover extra scene detail.
 
 ## Record and reshoot
 

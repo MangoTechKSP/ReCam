@@ -12,6 +12,7 @@ New-Item -ItemType Directory -Force -Path "$project\Assets\Toolbar","$project\Pa
 Set-Content -LiteralPath "$project\ProjectSettings\ProjectVersion.txt" -Value 'm_EditorVersion: 2019.4.18f1' -Encoding ascii
 Set-Content -LiteralPath "$project\Packages\manifest.json" -Value '{"dependencies":{"com.unity.ugui":"1.0.0","com.unity.modules.physics":"1.0.0","com.unity.modules.imgui":"1.0.0","com.unity.modules.imageconversion":"1.0.0","com.unity.modules.screencapture":"1.0.0"}}' -Encoding ascii
 Copy-Item -Path "$root\Source\ReCam\Pause\*.cs","$PSScriptRoot\UnityCheck.cs","$PSScriptRoot\FlightStubs.cs" -Destination "$project\Assets" -Force
+Copy-Item -LiteralPath "$root\Source\ReCam\Runtime\StockScreenshots.cs","$PSScriptRoot\ScreenShot.cs" -Destination "$project\Assets" -Force
 Set-Content -LiteralPath "$project\Assets\Toolbar\ReCam.asmdef" -Value '{"name":"ReCam"}' -Encoding ascii
 Copy-Item -Path "$root\Source\ReCam\Toolbar\Toolbar*.cs","$PSScriptRoot\ToolbarProbe.cs" -Destination "$project\Assets\Toolbar" -Force
 $hasPanel=Test-Path -LiteralPath "$root\Source\ReCam\Runtime\RoundedSkin.cs"
@@ -39,7 +40,7 @@ if (!$process.WaitForExit(45000)) { $process.Kill(); throw "Test player timed ou
 Select-String -LiteralPath $log -Pattern '\[PauseTest\]|Exception:|Error:' | ForEach-Object Line
 if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] PASS' -Quiet) -or
     (Select-String -LiteralPath $log -Pattern 'Exception:|Error:|Failed to capture' -Quiet)) { throw "Pause test failed. Inspect $log" }
-$previews=@('Running','Paused')
+$previews=@('Running','Paused','HighQuality')
 if ($hasPanel) { $previews+='Panel' }
 foreach ($state in $previews) {
     if ((Get-Item -LiteralPath "$output\Check\$state.png").LastWriteTime -lt $start) { throw "Missing $state preview" }

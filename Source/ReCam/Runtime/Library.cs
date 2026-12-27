@@ -33,6 +33,7 @@ namespace ReCam
         internal float Water=1,Wind=1,Evaporate=12;
         internal int Language;
         internal bool TopBar=true,RecordSound=true;
+        internal bool HighQualityScreenshots;
         internal int CpuWorkers;
         internal int TopItems=31;
         internal float TopLineY=216,TopHintHeight=96,TopDuration=.36f,TopScale=1;
@@ -80,6 +81,7 @@ namespace ReCam
             Language=L.Resolve((int)v.Float("language"),v.Text("languageCode"));
             TopBar=v.Bool("topBar",true);
             RecordSound=v.Bool("recordSound",true);
+            HighQualityScreenshots=v.Bool("highQualityScreenshots");
             CpuWorkers=Mathf.Clamp((int)v.Float("cpuWorkers",0),0,4);
             TopItems=Mathf.Clamp((int)v.Float("topItems",31),0,31);
             TopLineY=Mathf.Clamp(v.Float("topLineY",216),32,480);
@@ -181,6 +183,7 @@ namespace ReCam
             n.AddValue("language",Language);
             if(Language!=0) n.AddValue("languageCode",L.CodeFor(Language));
             n.AddValue("recordSound",RecordSound); n.AddValue("cpuWorkers",CpuWorkers);
+            n.AddValue("highQualityScreenshots",HighQualityScreenshots);
             n.AddValue("topBar",TopBar); n.AddValue("topItems",TopItems);
             n.AddValue("topLineY",Format(TopLineY));
             n.AddValue("topHintHeight",Format(TopHintHeight)); n.AddValue("topDuration",Format(TopDuration));

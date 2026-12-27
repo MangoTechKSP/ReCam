@@ -232,7 +232,7 @@ namespace ReCam
             }
         }
 
-        public void Render(RenderTexture input, RenderTexture output)
+        public void Render(RenderTexture input, RenderTexture output, bool stillSample=false)
         {
             if (!Active || camera == null || material == null)
             {
@@ -272,13 +272,16 @@ namespace ReCam
                 bool moving = rotation < .99999994f || (view - lastProjection).sqrMagnitude > 1e-8f ||
                     (lastOrigin - tr.position).sqrMagnitude > .0001f;
                 material.SetVector(Id.Principal, new Vector4(view.z * .5f, view.w * .5f, moving ? 1f : 0f, 0));
-                bool blur = shutter != null && continuous;
+                // A screenshot projection samples the current frame. Keep history
+                // from the normal render for the next gameplay frame.
+                bool blur = !stillSample && shutter != null && continuous;
+                bool skipTemporal = stillSample && aa == AA.Temporal;
                 pending = (ao != null ? 1 : 0) + (reflection != null ? 1 : 0) + (lens != null ? 1 : 0)
-                    + (blur ? 1 : 0) + (aa != AA.None ? 1 : 0);
+                    + (blur ? 1 : 0) + (aa != AA.None && !skipTemporal ? 1 : 0);
                 if (pending == 0) Graphics.Blit(input, output);
                 if (ao != null) Obscurance(width, height);
                 if (reflection != null) Reflections(width, height);
-                if (aa == AA.Temporal) Temporal(width, height, continuous);
+                if (aa == AA.Temporal && !skipTemporal) Temporal(width, height, continuous);
                 if (lens != null) Defocus(height, view, ortho);
                 if (blur)
                 {
@@ -287,6 +290,7 @@ namespace ReCam
                     Step(Pass.Shutter);
                 }
                 SpatialAA(width, height);
+                if (stillSample) return;
                 lastFrame = Time.frameCount;
                 lastProjection = view;
                 lastOrtho = ortho;

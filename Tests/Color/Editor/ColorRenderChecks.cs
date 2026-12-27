@@ -67,10 +67,10 @@ namespace ReCam.EditorTools
                 Texture Find(string id) => map.TryGetValue(id,out var t)?t:null;
                 using(var stage=new FinishPipeline(name=>Array.Find(shaders,s=>s.name==name),Find))
                 {
-                    Color Read(CamProfile p,int x=W/2)
+                    Color Read(CamProfile p,int x=W/2,bool stillSample=false)
                     {
-                        stage.Configure(p,++revision,false,false,0);
-                        stage.Render(input,output);
+                        if(!stillSample) stage.Configure(p,++revision,false,false,0);
+                        stage.Render(input,output,stillSample:stillSample);
                         RenderTexture.active=output;
                         pixel.ReadPixels(new Rect(x,H/2,1,1),0,0,false);
                         var raw=pixel.GetPixel(0,0);
@@ -146,6 +146,8 @@ namespace ReCam.EditorTools
                     meter.Set("EyeAdaption","Fixed");
                     meter.Set("KeyValue",.5f);
                     Check("fixed exposure",Linear(Read(profile).r),.5f*Linear(.6f));
+                    Fill(.35f,.35f,.35f);
+                    Check("screenshot holds metering",Linear(Read(profile,stillSample:true).r),.5f*Linear(.35f));
                 }
                 Debug.Log("[ReCamTest] TUFX color modes, LUT strips and 3D volume, curves, cache, mask and bloom passed ("+(report.Count-1)+" probes)");
             }
