@@ -1,4 +1,4 @@
-# ReCam 1.0.3
+# ReCam 1.0.4
 
 [简体中文](README.md) · [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -69,7 +69,7 @@ These examples use .NET 10. Windows users can also run `Video/ReCam.Export.exe`.
 
 ## EasyPause
 
-The toolbar guide sits 216 pixels below the top of the screen to clear the stock altimeter. Use **Settings → Line offset from top (px)** to adjust it from 32 to 480 pixels or click ↺ to restore 216. The marker, hit area and buttons move together. Short windows reserve space for the camera controls. The hint area height controls how early the guide appears.
+Click a toolbar icon again to hide its panel. Open the gear or **Alt + F8 → A / 文** and use **Line offset from top (px)** at the top of settings. Slide left to raise the guide or right to lower it. Hold Shift for fine adjustment or click ↺ to restore **216 pixels**. With settings open you can also drag the center triangle vertically. The guide starts at 32 pixels and stops where the quick camera controls still fit. The marker, hit area and buttons move together. Hint area height controls how early the guide appears.
 
 ![Toolbar position in a standalone Unity render](docs/Toolbar.png)
 

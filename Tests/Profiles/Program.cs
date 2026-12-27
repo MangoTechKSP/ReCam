@@ -213,7 +213,11 @@ internal static partial class Program
         Check(c.TopScale==.75f && c.TopHintHeight==200 && c.TopDuration==.36f && c.TopItems==31,"Toolbar bounds");
         Check(c.TopBounce==0 && c.GlassStrength==1,"Clamp bounce minimum and glass maximum");
         Check(c.CpuWorkers==4,"Bound compressor requests");
-        Check(c.TopLineY==480,"Clamp guide position");
+        Check(c.TopLineY==1500,"Keep tall-screen guide position beyond the old 480 px limit");
+        snapshot.SetValue("topLineY","-99");
+        Check(new Library(true,Entries(),snapshot).TopLineY==32,"Minimum guide offset");
+        snapshot.SetValue("topLineY","NaN");
+        Check(new Library(true,Entries(),snapshot).TopLineY==216,"Invalid guide offset restores default");
         snapshot.SetValue("cpuWorkers","-3");
         snapshot.SetValue("topBounce","10");
         snapshot.SetValue("glassStrength","-0.1");

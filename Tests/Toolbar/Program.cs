@@ -12,6 +12,15 @@ internal static class Program
 
     static void Main()
     {
+        for(int i=0;i<=5;i++)
+        {
+            Check(ToolbarNavigation.Click(i,false,false,i,false,false)==ToolbarAction.Open,"open hidden page "+i);
+            Check(ToolbarNavigation.Click(i,true,i==5,i,true,false)==ToolbarAction.Close,"repeat hides page "+i);
+            Check(ToolbarNavigation.Click(i,true,false,(i+1)%5,false,false)==ToolbarAction.Open,"switch page "+i);
+        }
+        Check(ToolbarNavigation.Click(0,true,true,0,true,false)==ToolbarAction.Open,"gear does not hide the previous page");
+        Check(ToolbarNavigation.Click(1,false,false,0,true,false)==ToolbarAction.ToggleQuickLens,"quick camera toggle");
+        Check(ToolbarNavigation.Click(1,true,true,0,true,true)==ToolbarAction.Open,"more settings opens full camera");
         var guide=new ToolbarGuide();
         var bar=new ToolbarMotion();
         foreach(float dpi in new[]{1,1.25f,1.5f,1.7f})
@@ -39,6 +48,16 @@ internal static class Program
             guide.Configure(1920,410,dpi,48,320);
             Check(!guide.Sample(x,341,true,.1f) && guide.Alpha==1,"Moving line clears old crossing");
             Check(guide.Sample(x,320,true,.1f),"Custom line stays reachable with shortest hint area");
+            Check(guide.OnHandle(x,324) && !guide.OnHandle(x+50,320),"drag target at center only");
+            guide.StartDrag(324);
+            Check(guide.Dragging && guide.DragTo(324,900)==320,"no jump on grab");
+            guide.Configure(1920,410,dpi,48,guide.DragTo(719,900));
+            Check(guide.Y==715 && guide.DragTo(204,900)==200,"drag down and back above start");
+            Check(guide.DragTo(-3,900)==32 && guide.DragTo(1900,900)==900,"drag bounds");
+            guide.EndDrag();
+            Check(!guide.Dragging && !guide.Sample(x,0,true,.1f),"no stale crossing after drag");
+            guide.StartDrag(715); guide.Reset();
+            Check(!guide.Dragging,"hide cancels handle drag");
         }
 
         bar.Tick(0,false,true,.36f);

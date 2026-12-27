@@ -64,8 +64,17 @@ namespace ReCam.EditorTools
                     Check(layout.Guide.Y+layout.Guide.Depth+1<layout.Quick.y,"guide inside screen");
                     Check(layout.Quick.yMax<=width*9/16,"flyout inside screen");
                     if(width>=1280) Check(layout.Guide.Y==216 && layout.Strip.yMin>150,"flight HUD clearance");
+                    layout.Arrange(width,width*9/16,mask,scale,96,16384);
+                    Check(layout.Guide.Y==layout.MaxLineY && layout.Quick.yMax<=width*9/16-3,"lower slider limit");
+                    if(width>=1920) Check(layout.Guide.Y>480,"tall screen can position guide below old limit");
+                    layout.Arrange(width,width*9/16,mask,scale,96,32);
+                    Check(layout.Guide.Y==32 && layout.Strip.yMin>=0,"upper slider limit");
                 }
                 layout.Arrange(W,H,31,1);
+                int previews=0;
+                layout.PaintGuide((rect,texture,tint)=>previews++,true);
+                layout.PaintGuide((rect,texture,tint)=>previews++);
+                Check(previews==1 && !layout.Motion.Open,"settings preview visible without opening buttons");
                 Check(layout.Guide.Y==216 && !layout.Strip.Contains(new Vector2(W/2,72)),"altimeter remains outside UI window");
                 layout.Motion.Tick(0,true,false,.36f);
                 layout.Motion.Tick(.202f,false,true,.36f);

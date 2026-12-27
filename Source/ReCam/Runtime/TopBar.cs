@@ -9,7 +9,9 @@ namespace ReCam
         static readonly string[] ZoomLabels={"24","35","50","85","100","200","500","1000"};
         GUIStyle topLabel;
         Rect topWindow;
-        bool quickLens,topPointed;
+        bool quickLens,topPointed,moreLens;
+        bool GuidePreview => visible && options && state.TopBar && !replay.Playing &&
+            !studio.Exposing && Application.isFocused && top.Guide.Width>0;
         int requestedTab=-1;
         Action<Rect,Texture,Color> paintTop;
         static readonly Action<Rect,Texture,Color> paintPrompt=PaintPrompt;
@@ -32,7 +34,7 @@ namespace ReCam
         {
             ReleaseGlass();
             top.Reset();
-            quickLens=topPointed=false;
+            quickLens=topPointed=moreLens=false;
             requestedTab=-1;
         }
 
@@ -113,12 +115,23 @@ namespace ReCam
             // Defer page changes until Update so the layout and repaint passes agree.
             if(requestedTab>=0)
             {
-                options=requestedTab==5;
-                if(!options) page=requestedTab;
-                ResetPage();
-                if(!visible) Toggle();
+                int item=requestedTab;
                 requestedTab=-1;
-                quickLens=false;
+                var action=ToolbarNavigation.Click(item,visible,options,page,LensAllowed && !failed,moreLens);
+                moreLens=false;
+                if(action==ToolbarAction.ToggleQuickLens) quickLens=!quickLens;
+                else
+                {
+                    quickLens=false;
+                    if(action==ToolbarAction.Close) Toggle();
+                    else
+                    {
+                        options=item==ToolbarNavigation.Options;
+                        if(!options) page=item;
+                        ResetPage();
+                        if(!visible) Toggle();
+                    }
+                }
             }
             if(!state.TopBar || replay.Playing || studio.Exposing || !Application.isFocused)
             {
@@ -127,25 +140,69 @@ namespace ReCam
                 return false;
             }
             top.Arrange(Screen.width,Screen.height,state.TopItems,state.TopScale,state.TopHintHeight,state.TopLineY);
-            bool inBar=top.Strip.Contains(pointer) || (quickLens && top.Quick.Contains(pointer));
             bool held=Input.GetMouseButton(0);
+            bool handle=GuidePreview && !window.Contains(pointer) && !FocalSlider.Dragging &&
+                top.Guide.OnHandle(pointer.x,pointer.y);
+            if(handle && Input.GetMouseButtonDown(0))
+            {
+                top.Reset();
+                top.Guide.StartDrag(pointer.y);
+                quickLens=false;
+                ReleaseGlass();
+            }
+            if(top.Guide.Dragging)
+            {
+                if(GuidePreview && (held || Input.GetMouseButtonUp(0)))
+                {
+                    int next=top.Guide.DragTo(pointer.y,top.MaxLineY);
+                    if(next!=top.Guide.Y)
+                    {
+                        state.TopLineY=next;
+                        state.Dirty=true; lastChange=Time.unscaledTime;
+                        top.Arrange(Screen.width,Screen.height,state.TopItems,state.TopScale,state.TopHintHeight,next);
+                    }
+                }
+                if(!held || !GuidePreview) top.Guide.EndDrag();
+                return topPointed=true;
+            }
+            bool inBar=top.Strip.Contains(pointer) || (quickLens && top.Quick.Contains(pointer));
             if(!held && !Input.GetMouseButtonUp(0)) top.ReleasePress();
-            bool free=!held && !Input.GetMouseButton(1) && !Input.GetMouseButton(2);
+            bool free=!held && !Input.GetMouseButton(1) && !Input.GetMouseButton(2) &&
+                !(visible && window.Contains(pointer));
             bool trigger=top.Guide.Sample(pointer.x,pointer.y,free,Time.unscaledDeltaTime);
             top.Motion.Tick(Time.unscaledTime,trigger,inBar || top.Pressed || (quickLens && FocalSlider.Dragging),state.TopDuration,state.TopBounce);
             if(Input.GetMouseButtonDown(0)) top.Press(pointer);
             if(!top.Motion.Open || (!inBar && Input.GetMouseButtonDown(0))) quickLens=false;
-            topPointed=top.Pointed(pointer,quickLens);
+            topPointed=handle || top.Pointed(pointer,quickLens);
             if(top.Motion.Visible) top.Focus(pointer,Time.unscaledDeltaTime);
             ConfigureGlass();
             return topPointed;
+        }
+
+        void TopPosition()
+        {
+            bool wasChanged=GUI.changed; GUI.changed=false;
+            state.TopBar=GUILayout.Toggle(state.TopBar,L.T("顶部快捷栏"));
+            if(state.TopBar)
+            {
+                float max=Mathf.Max(33,top.MaxLineY);
+                float shown=Mathf.Min(state.TopLineY,max);
+                float next=Number(L.T("横线距顶部 px"),shown,32,max,false,true,reset:216);
+                if(next!=shown) state.TopLineY=next;
+                GUILayout.Label(L.T("向左调高，向右调低。也可上下拖动横条中央的三角形。"),dim);
+            }
+            if(GUI.changed)
+            {
+                state.Dirty=true; lastChange=Time.unscaledTime;
+                if(!state.TopBar) ResetTop();
+            }
+            GUI.changed|=wasChanged;
         }
 
         void TopOptions()
         {
             GUILayout.Space(10);
             bool wasChanged=GUI.changed; GUI.changed=false;
-            state.TopBar=GUILayout.Toggle(state.TopBar,L.T("顶部快捷栏"));
             if(state.TopBar)
             {
                 GUILayout.Label(L.T("靠近屏幕上方显示提示线，碰到横线或倒三角时整排按钮向下展开。"),dim);
@@ -157,7 +214,6 @@ namespace ReCam
                     state.TopItems=on?state.TopItems|bit:state.TopItems&~bit;
                 }
                 GUILayout.EndHorizontal();
-                state.TopLineY=Number(L.T("横线距顶部 px"),state.TopLineY,32,480,false,true,reset:216);
                 state.TopHintHeight=Number(L.T("提示区高度 px"),state.TopHintHeight,48,200,false,true,reset:96);
                 state.TopDuration=Number(L.T("展开用时 s"),state.TopDuration,.12f,.85f,reset:.36f);
                 state.TopBounce=Number(L.T("回弹强度"),state.TopBounce,0,1,reset:.32f);
@@ -171,7 +227,6 @@ namespace ReCam
             if(GUI.changed)
             {
                 state.Dirty=true; lastChange=Time.unscaledTime;
-                if(!state.TopBar) ResetTop();
             }
             GUI.changed|=wasChanged;
         }
@@ -236,8 +291,7 @@ namespace ReCam
                     {
                         if(!HandlePlaybackKey()) ToolbarApi.TogglePause?.Invoke();
                     }
-                    else if(item==1 && LensAllowed && !failed) quickLens=!quickLens;
-                    else { requestedTab=item; quickLens=false; }
+                    else requestedTab=item;
                 }
             }
             if(Event.current.rawType==EventType.MouseUp) top.ReleasePress();
@@ -273,7 +327,7 @@ namespace ReCam
             if(next!=state.Camera) { state.Camera=next; state.Mark(); }
             GUI.Label(new Rect(x+w*.45f,y,w*.25f,32),
                 (studio.Viewing?studio.Edit.Sample(studio.Timecode).Mm:(state.Scene==Flight && ShotDirector.CameraBusy)?effectiveFocal:state.Lens.FocalLength).ToString("0.#")+" mm",topLabel);
-            if(GUI.Button(new Rect(x+w*.70f,y,w*.3f,32),L.T("更多设置"))) requestedTab=1;
+            if(GUI.Button(new Rect(x+w*.70f,y,w*.3f,32),L.T("更多设置"))) { requestedTab=1; moreLens=true; }
             int lens=GUI.Toolbar(new Rect(x,y+37,w,34),state.Lens.Lens,L.List(LensTypes));
             if(lens!=state.Lens.Lens) { state.Lens.Lens=lens; state.Mark(); }
             bool old=GUI.enabled;

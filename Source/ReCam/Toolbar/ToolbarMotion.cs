@@ -2,6 +2,19 @@ using System;
 
 namespace ReCam
 {
+    internal enum ToolbarAction { Open, Close, ToggleQuickLens }
+
+    internal static class ToolbarNavigation
+    {
+        internal const int Options=5;
+        internal static ToolbarAction Click(int item,bool visible,bool settings,int page,bool quickAllowed,bool more)
+        {
+            if(more) return ToolbarAction.Open;
+            if(visible && item==(settings?Options:page)) return ToolbarAction.Close;
+            return item==1 && quickAllowed ? ToolbarAction.ToggleQuickLens : ToolbarAction.Open;
+        }
+    }
+
     // The guide remains passive until the pointer touches the line or its filled tip.
     public sealed class ToolbarGuide
     {
@@ -15,6 +28,8 @@ namespace ReCam
         public int Depth {get; private set;}
         public int HalfBase {get; private set;}
         public float Alpha {get; private set;}
+        public bool Dragging {get; private set;}
+        float grabY;
         float band;
 
         public void Configure(int screen,int width,float dpi,float height,int lineY=216)
@@ -32,6 +47,21 @@ namespace ReCam
         // Distance below the bottom edge of the stroke. Both drawing and hit
         // testing use the same triangle, including its base along the line.
         public float Tip(float offset) => Depth*Math.Max(0,1-Math.Abs(offset)/HalfBase);
+
+        public bool OnHandle(float x,float y) =>
+            Math.Abs(x-Center)<=HalfBase+6 && Math.Abs(y-Y)<=Depth+4;
+
+        public void StartDrag(float y)
+        {
+            grabY=y-Y;
+            Dragging=true;
+            tracking=false;
+        }
+
+        public int DragTo(float y,int limit) =>
+            Math.Min(limit,Math.Max(32,(int)Math.Round(y-grabY)));
+
+        public void EndDrag() { Dragging=tracking=false; }
 
         public bool Sample(float x,float y,bool allowed,float dt)
         {
@@ -58,7 +88,7 @@ namespace ReCam
             return touch;
         }
 
-        public void Reset() { tracking=false; Alpha=0; }
+        public void Reset() { EndDrag(); Alpha=0; }
     }
 
     // Every tile rides the same spring. Retargeting changes only the equilibrium,

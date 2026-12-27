@@ -28,6 +28,7 @@ namespace ReCam
         public bool Pressed => pressed>=0;
         public Rect Strip,Quick;
         public float Size { get; private set; }
+        public int MaxLineY { get; private set; }
         float x,y;
 
         public void Arrange(int width,int height,int mask,float scale,float hintHeight=96,float lineY=216)
@@ -45,8 +46,8 @@ namespace ReCam
             // hint sensitivity. On short screens leave room for the camera flyout.
             int gap=Mathf.RoundToInt(22*dpi),flyoutGap=Mathf.RoundToInt(10*dpi);
             const int flyoutHeight=156;
-            int limit=height-gap-(int)Size-flyoutGap-flyoutHeight-4;
-            int guideY=Mathf.Clamp(Mathf.RoundToInt(lineY),20,Mathf.Max(20,limit));
+            MaxLineY=Mathf.Max(20,height-gap-(int)Size-flyoutGap-flyoutHeight-4);
+            int guideY=Mathf.Clamp(Mathf.RoundToInt(lineY),20,MaxLineY);
             Guide.Configure(width,length,dpi,hintHeight,guideY);
             y=Guide.Y+gap;
             float padding=Mathf.Max(4,Mathf.Ceil(Size*.42f));
@@ -173,9 +174,9 @@ namespace ReCam
             return image;
         }
 
-        public void PaintGuide(Action<Rect,Texture,Color> paint)
+        public void PaintGuide(Action<Rect,Texture,Color> paint,bool preview=false)
         {
-            float alpha=Motion.Visible?1:Guide.Alpha;
+            float alpha=Motion.Visible || preview?1:Guide.Alpha;
             if(alpha<=0) return;
             var tex=Handle();
             var rect=new Rect(Mathf.Round(Guide.Center-tex.width*.5f),Guide.Y-tex.height/2,tex.width,tex.height);

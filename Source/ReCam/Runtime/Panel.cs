@@ -122,6 +122,8 @@ namespace ReCam
         }
         void InterfaceOptions()
         {
+            TopPosition();
+            GUILayout.Space(8);
             GUILayout.Label(L.T("选择语言"),title);
             int next=GUILayout.SelectionGrid(state.Language,L.Languages,3);
             if(next!=state.Language)
@@ -175,8 +177,8 @@ namespace ReCam
                 if(HighLogic.Skin!=null) GUI.skin=HighLogic.Skin;
                 if(replay.Playing && GUI.Button(new Rect(Screen.width/2-178,12,356,30),
                     L.T("正在回放，飞行仍在继续    /    Esc 返回实时画面"),localSkin?localSkin.button:GUI.skin.button)) replay.Stop();
-                if(!top.Motion.Visible && top.Guide.Alpha>0 && Event.current.type==EventType.Repaint)
-                    top.PaintGuide(paintPrompt);
+                if(!top.Motion.Visible && (GuidePreview || top.Guide.Alpha>0) && Event.current.type==EventType.Repaint)
+                    top.PaintGuide(paintPrompt,GuidePreview);
                 if (!visible && !top.Motion.Visible) return;
                 if(!localSkin || fontLocale!=L.Locale)
                 {
@@ -222,7 +224,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.3",title);
+            GUILayout.Label("  ReCam    /    1.0.4",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("A / 文",GUILayout.Width(66))) { options=!options; ResetPage(); }

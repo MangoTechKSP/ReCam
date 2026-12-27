@@ -84,7 +84,9 @@ namespace ReCam
             HighQualityScreenshots=v.Bool("highQualityScreenshots");
             CpuWorkers=Mathf.Clamp((int)v.Float("cpuWorkers",0),0,4);
             TopItems=Mathf.Clamp((int)v.Float("topItems",31),0,31);
-            TopLineY=Mathf.Clamp(v.Float("topLineY",216),32,480);
+            // Preserve the requested position across resolution changes. The
+            // live layout reserves room for the quick lens panel on each screen.
+            TopLineY=Mathf.Clamp(v.Float("topLineY",216),32,16384);
             TopHintHeight=Mathf.Clamp(v.Float("topHintHeight",96),48,200);
             TopDuration=Mathf.Clamp(v.Float("topDuration",.36f),.12f,.85f);
             TopScale=Mathf.Clamp(v.Float("topScale",1),.75f,1.5f);
