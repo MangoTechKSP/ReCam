@@ -91,8 +91,13 @@ Shader "Hidden/ReCam/Finish"
             float3 c;
             UNITY_BRANCH if(_Grade>1.5) c=displayRGB(saturate(color))*31;
             else c=saturate(log2(1+max(0,color)*15)/8)*31;
-            float2 p = (float2(c.r+32*floor(c.b),c.g)+.5)/float2(1024,32);
-            return lerp(tex2D(_Lut,p).rgb,tex2D(_Lut,p+float2(1./32,0)).rgb,frac(c.b));
+            // A blue-slice jump creates a large screen-space derivative in U.
+            // Sample level zero so filtering cannot span unrelated red ramps.
+            float slice=min(floor(c.b),30);
+            float2 p=(float2(c.r+32*slice,c.g)+.5)/float2(1024,32);
+            float3 low=tex2Dlod(_Lut,float4(p,0,0)).rgb;
+            float3 high=tex2Dlod(_Lut,float4(p+float2(1./32,0),0,0)).rgb;
+            return lerp(low,high,c.b-slice);
         }
         float exposure()
         {

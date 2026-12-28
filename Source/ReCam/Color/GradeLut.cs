@@ -21,10 +21,13 @@ namespace ReCam
         internal GradeLut(Shader shader)
         {
             bake = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            // These are lookup tables. Opt out of forced anisotropy without
+            // changing the game's texture settings or the user's LUT assets.
             strip = new RenderTexture(1024,32,0,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear)
-                { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+                { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, anisoLevel = 0,
+                  hideFlags = HideFlags.HideAndDontSave };
             curves = new Texture2D(256,2,TextureFormat.RGBAFloat,false,true)
-                { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+                { wrapMode = TextureWrapMode.Clamp, anisoLevel = 0, hideFlags = HideFlags.HideAndDontSave };
         }
 
         static Vector4 Mixer(CamEffect e, string to) => .01f * new Vector4(
