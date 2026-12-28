@@ -38,6 +38,9 @@ namespace ReCam
         public bool ReAtmoLinked => link.Linked;
         public bool IsReflector => settings != null && settings.IsReflector;
         internal int RayCount => settings?.SpikeCount??0;
+        internal bool TrackGlintPlume { get; set; }
+        internal Vector4 GlintPlume => path.Jet;
+        internal float GlintPlumeRadius => path.PlumeRadius;
         public float EffectiveFocalLength => settings?.FocalLength ?? 0;
         public bool NeedsDepth => material != null && settings != null &&
             (settings.DepthOfField || sun.Visible || path.Heat.x>.1f || path.Air.x>.65f);
@@ -78,7 +81,7 @@ namespace ReCam
             link.Update(settings, Time.unscaledTime);
             if (material == null) return;
             Sensor(camera.pixelWidth);
-            path.Update(camera, settings);
+            path.Update(camera, settings, maskPlume: TrackGlintPlume && settings.SpikeCount != 0);
             sun.Prepare(camera, link.AllowFallback);
             if (!NeedsRender) sun.Restore();
         }
