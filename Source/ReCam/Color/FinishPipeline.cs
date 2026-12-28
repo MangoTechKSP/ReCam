@@ -11,8 +11,8 @@ namespace ReCam
         readonly RenderTexture[] levels=new RenderTexture[9];
         readonly RenderTexture[] ev=new RenderTexture[2];
         GradeLut grade;
-        bool metering, fixedEV, fresh, fast;
-        float dirtAspect, lastSharpness;
+        bool metering, fixedEV, fresh, fast, constantLight, reuseExposure;
+        float dirtAspect, lastSharpness, lastLight, lastKey;
         int current, steps;
         CamProfile last;
         int lastRevision=-1;
@@ -47,11 +47,9 @@ namespace ReCam
             var meter=profile?.Get("AutoExposure");
             var cg=profile?.Get("ColorGrading");
             var scatter=atmosphere?null:profile?.Get("Scattering");
-            Active=b!=null || ca!=null || v!=null || g!=null || lens!=null || meter!=null || cg!=null ||
-                scatter!=null || sharpness>0;
             draw.SetFloat("_Sharpness",lastSharpness=sharpness);
-            draw.SetVector("_Airlight",scatter==null?Vector4.zero:
-                new Vector4(scatter.Float("Exposure",1),.5f,scatter.Bool("DoWhiteBalance",true)?1:0,0));
+            float airlight=scatter?.Float("Exposure",1)??0;
+            draw.SetVector("_Airlight",new Vector4(airlight,.5f,scatter!=null && scatter.Bool("DoWhiteBalance",true)?1:0,0));
             if (cg!=null)
             {
                 if (grade==null) grade=new GradeLut(shader("Hidden/ReCam/Grade"));
@@ -60,17 +58,21 @@ namespace ReCam
             else if (grade!=null) { grade.Dispose(); grade=null; }
             draw.SetFloat("_Grade",grade==null?0:grade.DisplayDomain?2:1);
 
-            draw.SetVector("_Warp",lens==null?new Vector4(0,0,0,1):new Vector4(
+            var warp=lens==null?new Vector4(0,0,0,1):new Vector4(
                 Mathf.Clamp(lens.Float("Intensity"),-100,100)*.011f,lens.Float("IntensityX",1),
-                lens.Float("IntensityY",1),1/Mathf.Max(.01f,lens.Float("Scale",1))));
+                lens.Float("IntensityY",1),1/Mathf.Max(.01f,lens.Float("Scale",1)));
+            draw.SetVector("_Warp",warp);
             draw.SetVector("_Offset",lens==null?Vector4.zero:new Vector4(lens.Float("CenterX"),lens.Float("CenterY"),0,0));
-            var lut=Read(ca,"SpectralLut");
+            float fringe=ca?.Float("Intensity")??0;
+            var lut=fringe>0?Read(ca,"SpectralLut"):null;
             draw.SetTexture("_Spectrum",lut);
             draw.SetVector("_Fringe",ca==null?Vector4.zero:new Vector4(
-                ca.Float("Intensity")*.10f,ca.Bool("FastMode")?1:0,lut?1:0,0));
-            draw.SetVector("_Grain",g==null?Vector4.zero:new Vector4(g.Float("Intensity")*.25f,
+                fringe*.10f,ca.Bool("FastMode")?1:0,lut?1:0,lut ? .5f/lut.width : 0));
+            float grain=g?.Float("Intensity")??0;
+            draw.SetVector("_Grain",g==null?Vector4.zero:new Vector4(grain*.25f,
                 Mathf.Max(g.Float("Size",1),.1f),g.Float("LumContrib",.8f),g.Bool("Colored",true)?1:0));
-            var mask=Read(v,"Mask");
+            bool masked=string.Equals(v?.Text("Mode"),"Masked",StringComparison.OrdinalIgnoreCase);
+            var mask=masked && v.Float("Opacity",1)>0?Read(v,"Mask"):null;
             draw.SetTexture("_Mask",mask);
             if (v!=null)
             {
@@ -79,10 +81,10 @@ namespace ReCam
                 draw.SetVector("_VCenter",center);
                 draw.SetVector("_VColor",v.Vector("Color",Vector4.zero));
             }
-            bool masked=string.Equals(v?.Text("Mode"),"Masked",StringComparison.OrdinalIgnoreCase);
-            draw.SetVector("_Vignette",v==null?Vector4.zero:new Vector4(masked?0:v.Float("Intensity")*3,
+            var vignette=v==null?Vector4.zero:new Vector4(masked?0:v.Float("Intensity")*3,
                 Mathf.Max(.01f,v.Float("Smoothness",.2f)*5),Mathf.Lerp(5,1,v.Float("Roundness",1)),
-                masked && mask?Mathf.Clamp01(v.Float("Opacity",1)):0));
+                mask?Mathf.Clamp01(v.Float("Opacity",1)):0);
+            draw.SetVector("_Vignette",vignette);
 
             steps=0; dirtAspect=0;
             Vector4 bloom=Vector4.zero;
@@ -107,19 +109,30 @@ namespace ReCam
             }
             draw.SetVector("_Bloom",bloom);
 
-            fresh=changed || !metering;
+            // Keep a pending reset through multiple edits before the next render.
+            fresh |= changed || !metering;
             metering=meter!=null;
+            draw.SetFloat("_UseExposure",metering?1:0);
             if (metering)
             {
                 Vector4 bounds=meter.Vector("Filtering",new Vector4(50,95,0,0))*.01f;
                 float a=meter.Float("MinLuminance"),z=meter.Float("MaxLuminance");
+                float key=meter.Float("KeyValue",1);
+                constantLight=a==z;
+                reuseExposure &= constantLight && !fresh && a==lastLight && key==lastKey;
+                lastLight=a;
+                lastKey=key;
                 float bottom=Mathf.Clamp(Mathf.Min(bounds.x,bounds.y),0,.99f);
                 draw.SetVector("_Lum",new Vector4(bottom,Mathf.Clamp(Mathf.Max(bounds.x,bounds.y),bottom+.01f,1),
                     Mathf.Min(a,z),Mathf.Max(a,z)));
-                draw.SetVector("_Meter",new Vector4(meter.Float("KeyValue",1),meter.Float("SpeedUp",2),meter.Float("SpeedDown",1),0));
+                draw.SetVector("_Meter",new Vector4(key,meter.Float("SpeedUp",2),meter.Float("SpeedDown",1),0));
                 fixedEV=string.Equals(meter.Text("EyeAdaption"),"Fixed",StringComparison.OrdinalIgnoreCase);
             }
             else draw.SetTexture("_EV",Texture2D.whiteTexture);
+
+            bool distorted=warp.w!=1 || (warp.x!=0 && (warp.y!=0 || warp.z!=0));
+            Active=steps>0 || fringe>0 || vignette.x>0 || vignette.w>0 || grain>0 || distorted ||
+                metering || grade!=null || airlight>0 || sharpness>0;
         }
 
         void Measure(RenderTexture src)
@@ -131,18 +144,22 @@ namespace ReCam
                 fresh=true;
             }
             fresh |= !ev[current].IsCreated();
-            var bins=RenderTexture.GetTemporary(48,1,0,RenderTextureFormat.RFloat,RenderTextureReadWrite.Linear);
+            if (!fresh && reuseExposure) return;
+            // Equal bounds make the target independent of the image. A change
+            // in progressive mode still needs the previous 1x1 exposure.
+            var bins=constantLight?null:RenderTexture.GetTemporary(48,1,0,RenderTextureFormat.RFloat,RenderTextureReadWrite.Linear);
             try
             {
                 draw.SetTexture("_EV",fresh?(Texture)Texture2D.whiteTexture:ev[current]);
                 draw.SetVector("_TimeStep",new Vector4(Mathf.Min(Time.unscaledDeltaTime,.25f),fresh||fixedEV?1:0,0,0));
-                Graphics.Blit(src,bins,draw,4);
-                Graphics.Blit(bins,ev[1-current],draw,5);
+                if (bins) Graphics.Blit(src,bins,draw,4);
+                Graphics.Blit(bins?bins:src,ev[1-current],draw,5);
                 current=1-current;
                 draw.SetTexture("_EV",ev[current]);
+                reuseExposure=constantLight && (fresh || fixedEV);
                 fresh=false;
             }
-            finally { RenderTexture.ReleaseTemporary(bins); }
+            finally { if (bins) RenderTexture.ReleaseTemporary(bins); }
         }
 
         static RenderTexture Temp(int width,int height)
@@ -182,12 +199,8 @@ namespace ReCam
                     } while (count<steps && w>2 && h>2);
                     for(int i=count-2;i>=0;i--)
                     {
-                        var high=levels[i];
-                        draw.SetTexture("_Small",levels[i+1]);
-                        var combined=Temp(high.width,high.height);
-                        try { Graphics.Blit(high,combined,draw,3); }
-                        catch { RenderTexture.ReleaseTemporary(combined); throw; }
-                        RenderTexture.ReleaseTemporary(high); levels[i]=combined;
+                        // Blend the smaller level into the existing larger one.
+                        Graphics.Blit(levels[i+1],levels[i],draw,3);
                         RenderTexture.ReleaseTemporary(levels[i+1]); levels[i+1]=null;
                     }
                     draw.SetTexture("_Glare",levels[0]);
@@ -201,7 +214,7 @@ namespace ReCam
                     RenderTexture.ReleaseTemporary(levels[i]);
                     levels[i]=null;
                 }
-                if (steps>0) { draw.SetTexture("_Glare",null); draw.SetTexture("_Small",null); }
+                if (steps>0) draw.SetTexture("_Glare",null);
             }
         }
 

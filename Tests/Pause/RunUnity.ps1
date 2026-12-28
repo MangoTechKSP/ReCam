@@ -1,4 +1,4 @@
-param([string]$Unity=$env:UNITY_EDITOR,[string]$PreviewVersion)
+param([string]$Unity=$env:UNITY_EDITOR,[string]$PreviewVersion,[switch]$Offscreen)
 $ErrorActionPreference='Stop'
 if (!$Unity -or !(Test-Path -LiteralPath $Unity -PathType Leaf)) { throw 'Specify -Unity with the Unity 2019.4.18f1 editor executable.' }
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot\..\..").Path
@@ -35,15 +35,26 @@ if ($process.ExitCode -ne 0 -or (Select-String -LiteralPath $log -Pattern 'error
 
 $log=Join-Path $output 'player.log'
 $options=@('-force-d3d11','-screen-width','690','-screen-height','510','-screen-fullscreen','0','-logFile',('"{0}"' -f $log))
+if ($Offscreen) { $options+='-recam-offscreen' }
 $start=Get-Date
 $process=Start-Process -FilePath "$output\Check\UnityCheck.exe" -ArgumentList $options -PassThru -WindowStyle Hidden
 if (!$process.WaitForExit(45000)) { $process.Kill(); throw "Test player timed out. Inspect $log" }
-Select-String -LiteralPath $log -Pattern '\[PauseTest\]|Exception:|Error:' | ForEach-Object Line
+$messages=Select-String -LiteralPath $log -Pattern '\[PauseTest\]|Exception:|Error:|Failed to capture' | ForEach-Object Line
+$messages
+# The software D3D11 device has no hardware video decoder. This fixture never plays video.
+$failures=$messages | Where-Object {
+    $_ -match 'Exception:|Error:|Failed to capture' -and
+    $_ -notmatch '^Dedicated video D3D11 device creation failed \(error: 0x887a0004\)\. This device is used specifically for video decoding, we will use software video decoding instead\.(<RI> Initializing input\.)?\s*$'
+}
 if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] PASS' -Quiet) -or
     !(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] Single toolbar' -Quiet) -or
-    (Select-String -LiteralPath $log -Pattern 'Exception:|Error:|Failed to capture' -Quiet)) { throw "Pause test failed. Inspect $log" }
+    $failures) { throw "Pause test failed. Inspect $log" }
 $previews=@('Running','Paused','HighQuality')
 if ($hasPanel) { $previews+='Panel' }
+if ($Offscreen) {
+    if (!(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] Offscreen camera' -Quiet)) { throw 'Offscreen check missing' }
+    $previews=@('HighQualityOffscreen')
+}
 foreach ($state in $previews) {
     if ((Get-Item -LiteralPath "$output\Check\$state.png").LastWriteTime -lt $start) { throw "Missing $state preview" }
 }

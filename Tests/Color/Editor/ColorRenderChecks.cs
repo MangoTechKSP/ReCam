@@ -67,10 +67,10 @@ namespace ReCam.EditorTools
                 Texture Find(string id) => map.TryGetValue(id,out var t)?t:null;
                 using(var stage=new FinishPipeline(name=>Array.Find(shaders,s=>s.name==name),Find))
                 {
-                    Color Read(CamProfile p,int x=W/2,bool stillSample=false)
+                    Color Read(CamProfile p,int x=W/2,bool stillSample=false,Texture glints=null,Texture water=null)
                     {
                         if(!stillSample) stage.Configure(p,++revision,false,false,0);
-                        stage.Render(input,output,stillSample:stillSample);
+                        stage.Render(input,output,glints,water,stillSample);
                         RenderTexture.active=output;
                         pixel.ReadPixels(new Rect(x,H/2,1,1),0,0,false);
                         var raw=pixel.GetPixel(0,0);
@@ -130,6 +130,48 @@ namespace ReCam.EditorTools
                     vignette.Set("Mask","flat");
                     vignette.Set("Opacity",0);
                     Check("zero mask opacity",Read(profile,1).b,.8f);
+                    profile.Ensure("LensDistortion");
+                    profile.Ensure("ChromaticAberration");
+                    profile.Ensure("Grain");
+                    profile.Ensure("Bloom");
+                    profile.Ensure("Scattering").Set("Exposure",0);
+                    Check("neutral finish preserves alpha",Read(profile).a,.75f);
+                    Check("neutral finish bypass",stage.Active?1:0,0);
+                    profile.Get("LensDistortion").Set("Scale",.75f);
+                    Check("scale without radial distortion",Read(profile,0).r,0);
+                    vignette.Set("Opacity",1);
+                    profile.Get("LensDistortion").Set("Scale",1);
+                    Read(profile);
+                    Check("masked finish stays active",stage.Active?1:0,1);
+
+                    var red=new Texture2D(1,1,TextureFormat.RGBA32,false,true);
+                    red.SetPixel(0,0,Color.red);
+                    red.Apply();
+                    map.Add("red",red);
+                    Check("glints without a filter",Linear(Read(null,glints:red).r),Linear(.2f)+1);
+                    Check("wet lens without a filter",Linear(Read(null,water:red).b),Linear(.8f)*.83f);
+                    profile=new CamProfile();
+                    var fringe=profile.Ensure("ChromaticAberration");
+                    fringe.Set("Intensity",1);
+                    fringe.Set("SpectralLut","red");
+                    foreach(string fast in new[]{"True","False"})
+                    {
+                        fringe.Set("FastMode",fast);
+                        v=Read(profile,1);
+                        Check("sparse spectrum red "+fast,v.r,.2f);
+                        Check("sparse spectrum missing green "+fast,v.g,.45f);
+                        Check("sparse spectrum missing blue "+fast,v.b,.8f);
+                        Check("sparse spectrum alpha "+fast,v.a,.75f);
+                    }
+                    // Repeating sources must not leak the opposite edge into blue.
+                    for(int y=0;y<H;y++) chart.SetPixel(0,y,Color.black);
+                    chart.Apply();
+                    Graphics.Blit(chart,input);
+                    input.wrapMode=TextureWrapMode.Repeat;
+                    fringe.Set("SpectralLut","");
+                    fringe.Set("Intensity",4);
+                    Check("clamped chromatic edge",Read(profile,0).b,0);
+                    input.wrapMode=TextureWrapMode.Clamp;
                     Fill(.6f,.6f,.6f);
                     profile=new CamProfile();
                     var bloom=profile.Ensure("Bloom");
@@ -148,6 +190,24 @@ namespace ReCam.EditorTools
                     Check("fixed exposure",Linear(Read(profile).r),.5f*Linear(.6f));
                     Fill(.35f,.35f,.35f);
                     Check("screenshot holds metering",Linear(Read(profile,stillSample:true).r),.5f*Linear(.35f));
+                    meter.Set("MinLuminance",-1);
+                    meter.Set("MaxLuminance",-1);
+                    Check("changed constant luminance",Read(profile).r,.35f);
+                    meter.Set("EyeAdaption","Progressive");
+                    meter.Set("KeyValue",.25f);
+                    meter.Set("SpeedDown",0);
+                    Check("constant target keeps adaptation history",Read(profile).r,.35f);
+                    meter.Set("EyeAdaption","Fixed");
+                    Check("fixed target replaces history",Linear(Read(profile).r),.5f*Linear(.35f));
+                    meter.Set("MinLuminance",-6);
+                    meter.Set("MaxLuminance",6);
+                    meter.Set("Filtering","0,100");
+                    float measured=Linear(Read(profile).r);
+                    Check("variable bounds restore histogram",measured,.25f);
+                    Fill(.7f,.7f,.7f);
+                    Check("variable exposure holds across samples",Linear(Read(profile,stillSample:true).r),
+                        measured*Linear(.7f)/Linear(.35f));
+                    Check("variable exposure follows next frame",Linear(Read(profile).r),.25f);
                 }
                 Debug.Log("[ReCamTest] TUFX color modes, LUT strips and 3D volume, curves, cache, mask and bloom passed ("+(report.Count-1)+" probes)");
             }

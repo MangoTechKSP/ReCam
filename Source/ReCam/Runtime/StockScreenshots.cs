@@ -49,8 +49,18 @@ namespace ReCam
             width=Screen.width;
             height=Screen.height;
             if(bindings!=null)
+            {
+                // A scene can disable its old handler before destroying it.
+                // Discover the replacement without scanning on every frame.
+                bool active=false;
                 for(int i=0;i<bindings.Length;i++)
-                    if(!bindings[i].Target) { Restore(); break; }
+                {
+                    var target=bindings[i].Target;
+                    if(!target) { active=false; break; }
+                    active |= target.isActiveAndEnabled;
+                }
+                if(!active) Unbind();
+            }
             if(bindings==null)
             {
                 var targets=UnityEngine.Object.FindObjectsOfType<ScreenShot>();
@@ -66,21 +76,28 @@ namespace ReCam
                 ref Binding entry=ref bindings[i];
                 var shot=entry.Target;
                 if(shot.superSize!=entry.Applied) entry.Original=shot.superSize;
-                int desired=factor>1 ? Math.Max(factor,entry.Original) : entry.Original;
+                bool active=shot.isActiveAndEnabled;
+                int desired=active && factor>1 ? Math.Max(factor,entry.Original) : entry.Original;
                 if(shot.superSize!=desired) shot.superSize=desired;
                 entry.Applied=desired;
-                if(shot.isActiveAndEnabled) Scale=Math.Max(1,desired);
+                if(active) Scale=Math.Max(Scale,Math.Max(1,desired));
             }
+            if(Scale==0) { bindings=null; nextCheck=now+2; }
         }
 
-        internal void Restore()
+        void Unbind()
         {
             if(bindings!=null)
                 foreach(var entry in bindings)
                     if(entry.Target && entry.Target.superSize==entry.Applied) entry.Target.superSize=entry.Original;
             bindings=null;
-            nextCheck=frameSeconds=0;
             Scale=0;
+        }
+
+        internal void Restore()
+        {
+            Unbind();
+            nextCheck=frameSeconds=0;
         }
     }
 }
