@@ -58,6 +58,25 @@ namespace ReCam
             }
         }
 
+        internal string Retime(double seconds, out ShotPath result)
+        {
+            result = null;
+            if (!(seconds >= .5 && seconds <= 300)) return "时长应为 0.5 到 300 秒。";
+            if (seconds == Duration) { result = this; return null; }
+            var scaled = new ShotKey[Count];
+            for (int i = 0; i < Count; i++)
+            {
+                ShotKey key = keys[i];
+                double t = i == Count - 1 ? seconds : key.Time / Duration * seconds;
+                if (i > 0 && t <= scaled[i - 1].Time)
+                    return "第 " + (i + 1) + " 行的时间必须晚于上一帧。";
+                scaled[i] = new ShotKey(t, key.Yaw, key.Pitch, key.Distance, key.Focal);
+            }
+            // Rebuild time-dependent tangents without changing the camera or lens keys.
+            result = new ShotPath(scaled);
+            return null;
+        }
+
         internal ShotKey Sample(double seconds)
         {
             if (seconds <= 0) return keys[0];

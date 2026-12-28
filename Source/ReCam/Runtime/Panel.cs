@@ -224,7 +224,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.8",title);
+            GUILayout.Label("  ReCam    /    1.0.9",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("Settings",GUILayout.Width(80))) { options=!options; ResetPage(); }
@@ -446,11 +446,11 @@ namespace ReCam
         }
 
         static readonly CameraSettings DefaultLens=new CameraSettings();
-        float Number(string label,float value,float low,float high,bool log=false,bool integer=false,float reset=0)
+        float Number(string label,float value,float low,float high,bool log=false,bool integer=false,float reset=0,bool capAtMax=false)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label,caption);
-            value=NumericField(label,value,low,high);
+            value=NumericField(label,value,low,high,capAtMax);
             GUILayout.EndHorizontal();
             float offset=low<=0?1-low:0;
             float v=Mathf.Clamp(value,low,high);
@@ -471,7 +471,7 @@ namespace ReCam
             return integer?Mathf.Round(value):value;
         }
 
-        float NumericField(string label,float value,float low,float high)
+        float NumericField(string label,float value,float low,float high,bool capAtMax=false)
         {
             string display=value.ToString("0.####",CultureInfo.InvariantCulture);
             GUI.SetNextControlName(label);
@@ -481,7 +481,8 @@ namespace ReCam
             {
                 editing=label; entry=text;
                 float number;
-                if(ProfileNumbers.TryFloat(text.Replace(',','.'),out number) && number>=low && number<=high) value=number;
+                if(ProfileNumbers.TryFloat(text.Replace(',','.'),out number) && number>=low && (number<=high || capAtMax))
+                    value=Mathf.Min(number,high);
             }
             if(editing==label && (GUI.GetNameOfFocusedControl()!=label || Event.current.keyCode==KeyCode.Return))
             { editing=""; GUI.FocusControl(null); }

@@ -48,12 +48,12 @@ enum ControlTypes : ulong
 }
 static class InputLockManager
 {
-    public static Dictionary<string,ControlTypes> Locks = new Dictionary<string,ControlTypes>();
-    public static void SetControlLock(ControlTypes controls, string id) => Locks[id] = controls;
-    public static void RemoveControlLock(string id) => Locks.Remove(id);
+    public static Dictionary<string,ulong> lockStack = new Dictionary<string,ulong>();
+    public static void SetControlLock(ControlTypes controls, string id) => lockStack[id] = (ulong)controls;
+    public static void RemoveControlLock(string id) => lockStack.Remove(id);
     public static bool IsAllLocked(ControlTypes mask)
     {
-        foreach (var controls in Locks.Values) mask &= ~controls;
+        foreach (var controls in lockStack.Values) mask &= ~(ControlTypes)controls;
         return mask == ControlTypes.None;
     }
 }
