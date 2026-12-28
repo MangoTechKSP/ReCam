@@ -6,11 +6,11 @@ Shader "Hidden/ReCam/Finish"
         Cull Off ZWrite Off ZTest Always
         CGINCLUDE
         #include "UnityCG.cginc"
-        sampler2D _MainTex, _Lut, _Glare, _Dirt, _Spectrum, _Mask, _EV, _Small;
+        sampler2D _MainTex, _Lut, _Glare, _Dirt, _Spectrum, _Mask, _EV;
         sampler2D _Glints;
         sampler2D _DropsMap;
         float _WetLens;
-        float _GlintOn;
+        float _GlintOn, _UseExposure;
         float4 _MainTex_TexelSize;
         float4 _Warp, _Offset, _Fringe, _Grain, _Vignette, _VCenter, _VColor, _Bloom;
         float4 _Prefilter, _Stretch, _Lum, _Meter, _TimeStep, _Airlight;
@@ -54,19 +54,31 @@ Shader "Hidden/ReCam/Finish"
             float3 gain = _Sharpness * saturate(range*32) / (1+range*4);
             return clamp(center+gain*(center-(a+b+c+d)*.25),lo-range*.07,hi+range*.07);
         }
-        float3 fringe(float2 uv, float2 offset)
+        float3 fringe(float2 uv, float2 offset, float3 center)
         {
-            float3 result=0, weights=0;
-            int n = _Fringe.y > .5 ? 3 : 7;
-            [loop] for (int j=0;j<n;j++)
+            // Sample pairs around the pixel already fetched by the finish pass.
+            float2 edge=.5*abs(_MainTex_TexelSize.xy);
+            int radius = _Fringe.y > .5 ? 1 : 3;
+            float3 weights=float3(0,1,0);
+            UNITY_BRANCH if (_Fringe.z>.5) weights=tex2Dlod(_Spectrum,float4(.5,.5,0,0)).rgb;
+            float3 result=center*weights;
+            [loop] for (int j=1;j<=radius;j++)
             {
-                float f = (float)j/(n-1);
-                float3 w = _Fringe.z>.5 ? tex2Dlod(_Spectrum,float4(f,.5,0,0)).rgb :
-                    saturate(1-abs(float3(0,.5,1)-f)*2);
-                result += tex2Dlod(_MainTex,float4(saturate(uv+offset*(f-.5)),0,0)).rgb*w;
-                weights += w;
+                float f=(float)j/radius;
+                float2 delta=offset*(.5*f);
+                float3 left=float3(f,1-f,0), right=left.bgr;
+                UNITY_BRANCH if (_Fringe.z>.5)
+                {
+                    float x=max(_Fringe.w,.5-.5*f);
+                    left=tex2Dlod(_Spectrum,float4(x,.5,0,0)).rgb;
+                    right=tex2Dlod(_Spectrum,float4(1-x,.5,0,0)).rgb;
+                }
+                result+=tex2Dlod(_MainTex,float4(clamp(uv-delta,edge,1-edge),0,0)).rgb*left;
+                result+=tex2Dlod(_MainTex,float4(clamp(uv+delta,edge,1-edge),0,0)).rgb*right;
+                weights+=left+right;
             }
-            return result/max(weights,.0001);
+            // Sparse spectral LUTs may carry no energy in one or more channels.
+            return lerp(center,result/max(weights,.0001),step(.0001,weights));
         }
         float3 noiseRGB(float2 pixel)
         {
@@ -81,6 +93,33 @@ Shader "Hidden/ReCam/Finish"
             else c=saturate(log2(1+max(0,color)*15)/8)*31;
             float2 p = (float2(c.r+32*floor(c.b),c.g)+.5)/float2(1024,32);
             return lerp(tex2D(_Lut,p).rgb,tex2D(_Lut,p+float2(1./32,0)).rgb,frac(c.b));
+        }
+        float exposure()
+        {
+            UNITY_BRANCH if (_UseExposure>0) return tex2D(_EV,float2(.5,.5)).r;
+            return 1;
+        }
+        float3 applyLight(float3 color, float2 uv, float2 screenUV, float4 drop)
+        {
+            // Display-space effects need no round trip through linear light.
+            UNITY_BRANCH if (_UseExposure==0 && _GlintOn==0 && _Bloom.a==0 &&
+                _Airlight.x<=0 && _WetLens==0 && _Grade==0) return max(0,color);
+            color=linearRGB(color)*exposure();
+            UNITY_BRANCH if (_GlintOn>0) color+=tex2D(_Glints,uv).rgb;
+            UNITY_BRANCH if (_Bloom.a>0)
+            {
+                float3 light = tex2D(_Glare,uv).rgb*_Bloom.rgb*_Bloom.a;
+                if (_DirtPower>0) light *= 1+tex2D(_Dirt,(screenUV-.5)*_DirtScale+.5).rgb*_DirtPower;
+                color += light;
+            }
+            if (_Airlight.x>0)
+            {
+                float haze = saturate(.17*_Airlight.x*exp2(-7*abs(uv.y-_Airlight.y)));
+                color=lerp(color,_Airlight.z>.5 ? float3(.45,.64,.98):float3(.32,.56,1),haze);
+            }
+            if (_WetLens>0) color=lerp(color,color*.83+drop.b,drop.a);
+            UNITY_BRANCH if (_Grade>0) color = grade(color);
+            return screenRGB(color);
         }
         float4 finish(v2f_img i) : SV_Target
         {
@@ -97,24 +136,9 @@ Shader "Hidden/ReCam/Finish"
             if (any(uv<0) || any(uv>1)) return float4(0,0,0,1);
             float4 src = tex2D(_MainTex,uv);
             float3 color = src.rgb;
-            UNITY_BRANCH if (_Fringe.x>0) color = fringe(uv, p*dot(p,p)*_Fringe.x);
+            UNITY_BRANCH if (_Fringe.x>0) color = fringe(uv, p*dot(p,p)*_Fringe.x, src.rgb);
             UNITY_BRANCH if (_Sharpness>0) color += sharpen(uv,src.rgb)-src.rgb;
-            color = linearRGB(color)*tex2D(_EV,float2(.5,.5)).r;
-            UNITY_BRANCH if (_GlintOn>0) color+=tex2D(_Glints,uv).rgb;
-            UNITY_BRANCH if (_Bloom.a>0)
-            {
-                float3 light = tex2D(_Glare,uv).rgb*_Bloom.rgb*_Bloom.a;
-                if (_DirtPower>0) light *= 1+tex2D(_Dirt,(i.uv-.5)*_DirtScale+.5).rgb*_DirtPower;
-                color += light;
-            }
-            if (_Airlight.x>0)
-            {
-                float haze = saturate(.17*_Airlight.x*exp2(-7*abs(uv.y-_Airlight.y)));
-                color=lerp(color,_Airlight.z>.5 ? float3(.45,.64,.98):float3(.32,.56,1),haze);
-            }
-            if (_WetLens>0) color=lerp(color,color*.83+drop.b,drop.a);
-            UNITY_BRANCH if (_Grade>0) color = grade(color);
-            color = screenRGB(color);
+            color = applyLight(color,uv,i.uv,drop);
             UNITY_BRANCH if (_Vignette.w>0)
                 color=lerp(color,_VColor.rgb,_Vignette.w*(1-tex2D(_Mask,i.uv).a));
             else if (_Vignette.x>0)
@@ -145,7 +169,7 @@ Shader "Hidden/ReCam/Finish"
         float4 bright(v2f_img i) : SV_Target
         {
             float3 x = gather4(i.uv, _MainTex_TexelSize.xy*.65*_Stretch.xy,true);
-            x = min(_Prefilter.z,x*tex2D(_EV,float2(.5,.5)).r);
+            x = min(_Prefilter.z,x*exposure());
             float y=max(x.r,max(x.g,x.b));
             float k=_Prefilter.y;
             float soft=clamp(y-_Prefilter.x+k,0,2*k);
@@ -158,7 +182,7 @@ Shader "Hidden/ReCam/Finish"
         }
         float4 up(v2f_img i) : SV_Target
         {
-            return float4(lerp(tex2D(_MainTex,i.uv).rgb,tex2D(_Small,i.uv).rgb,_Spread),1);
+            return float4(tex2D(_MainTex,i.uv).rgb,_Spread);
         }
         // 48 bins. Only 12,288 fixed-cost point samples per frame regardless of screen size.
         float4 histogram(v2f_img i) : SV_Target
@@ -176,16 +200,20 @@ Shader "Hidden/ReCam/Finish"
         }
         float4 adapt(v2f_img i) : SV_Target
         {
-            float cumulative=0, weighted=0, mass=0;
-            [loop] for(int j=0;j<48;j++)
+            float light=exp2(_Lum.z);
+            UNITY_BRANCH if (_Lum.z<_Lum.w)
             {
-                float freq=tex2Dlod(_MainTex,float4((j+.5)/48,.5,0,0)).r;
-                float included=max(0,min(cumulative+freq,_Lum.y)-max(cumulative,_Lum.x));
-                weighted+=included*exp2((j+.5)*.5-12);
-                mass+=included;
-                cumulative+=freq;
+                float cumulative=0, weighted=0, mass=0;
+                [loop] for(int j=0;j<48;j++)
+                {
+                    float freq=tex2Dlod(_MainTex,float4((j+.5)/48,.5,0,0)).r;
+                    float included=max(0,min(cumulative+freq,_Lum.y)-max(cumulative,_Lum.x));
+                    weighted+=included*exp2((j+.5)*.5-12);
+                    mass+=included;
+                    cumulative+=freq;
+                }
+                light=clamp(weighted/max(.00001,mass),light,exp2(_Lum.w));
             }
-            float light=clamp(weighted/max(.00001,mass),exp2(_Lum.z),exp2(_Lum.w));
             float target=clamp(_Meter.x/max(.00001,light),.0001,2048);
             if (_TimeStep.y>.5) return target;
             float last=tex2D(_EV,float2(.5,.5)).r;
@@ -219,6 +247,8 @@ Shader "Hidden/ReCam/Finish"
         }
         Pass
         {
+            Blend SrcAlpha OneMinusSrcAlpha
+            ColorMask RGB
             CGPROGRAM
             #pragma target 3.5
             #pragma vertex vert_img

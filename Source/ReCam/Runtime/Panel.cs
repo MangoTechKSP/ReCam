@@ -224,7 +224,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.6",title);
+            GUILayout.Label("  ReCam    /    1.0.7",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("Settings",GUILayout.Width(80))) { options=!options; ResetPage(); }

@@ -1,4 +1,4 @@
-# ReCam 1.0.6
+# ReCam 1.0.7
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 

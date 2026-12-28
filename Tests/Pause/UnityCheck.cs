@@ -56,6 +56,37 @@ namespace ReCam.PauseSupport
             if (!ok) throw new InvalidOperationException(message);
         }
 
+        // Hidden players can skip all backbuffer rendering. Exercise the camera
+        // and image effect explicitly, without claiming to test ScreenCapture.
+        static void RenderOffscreen(Camera camera,int width,int height,string path=null)
+        {
+            var previous=RenderTexture.active;
+            var target=camera.targetTexture;
+            var rt=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32);
+            Texture2D pixels=null;
+            try
+            {
+                camera.targetTexture=rt;
+                camera.Render();
+                if(path==null) return;
+                RenderTexture.active=rt;
+                pixels=new Texture2D(width,height,TextureFormat.RGB24,false);
+                pixels.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                var center=pixels.GetPixel(width/2,height/2);
+                Check(Mathf.Abs(center.r-.21f)<.01f && Mathf.Abs(center.g-.33f)<.01f &&
+                    Mathf.Abs(center.b-.44f)<.01f,"offscreen camera color");
+                File.WriteAllBytes(path,pixels.EncodeToPNG());
+                Debug.Log($"[PauseTest] Offscreen camera {width}x{height}, center {center}");
+            }
+            finally
+            {
+                camera.targetTexture=target;
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(rt);
+                if(pixels) Destroy(pixels);
+            }
+        }
+
         IEnumerator Start()
         {
             var test = Exercise();
@@ -77,6 +108,7 @@ namespace ReCam.PauseSupport
 
         IEnumerator Exercise()
         {
+            bool offscreen=Array.IndexOf(Environment.GetCommandLineArgs(),"-recam-offscreen")>=0;
             QualitySettings.vSyncCount = 0;
             App.targetFrameRate = 60;
             StartCoroutine(Waits());
@@ -230,14 +262,14 @@ namespace ReCam.PauseSupport
             Input.key=KeyCode.None;
             Flight.HandlePlaybackKey=()=>false;
             yield return null;
-            ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Running.png"));
+            if(!offscreen) ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Running.png"));
             yield return null;
             Input.key = KeyCode.Pause;
             yield return null;
             Input.key = KeyCode.None;
             Check(ToolbarProbe.Frozen && launcher.Button.Icon != liveIcon && ToolbarProbe.Hint.Contains("Resume"),"hotkey pause");
             Check(!InputLockManager.IsAllLocked(ControlTypes.CAMERACONTROLS) && !InputLockManager.IsAllLocked(ControlTypes.APPLAUNCHER_BUTTONS), "camera and launcher available");
-            ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Paused.png"));
+            if(!offscreen) ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Paused.png"));
             int still = steps;
             yield return new WaitForSeconds(.2f);
             Check(steps == still,"physics after shortcut");
@@ -288,15 +320,18 @@ namespace ReCam.PauseSupport
             bar.Dispose();
             bar = null;
 #if RECAM_PANEL_TEST
-            Screen.SetResolution(710,710,false);
-            yield return new WaitForSeconds(.25f);
-            panelActive=true;
-            yield return null;
-            yield return null;
-            ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Panel.png"));
-            yield return new WaitForSeconds(.2f);
-            panelActive=false;
-            Debug.Log("[PauseTest] Main panel styles and launcher rendered");
+            if(!offscreen)
+            {
+                Screen.SetResolution(710,710,false);
+                yield return new WaitForSeconds(.25f);
+                panelActive=true;
+                yield return null;
+                yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Panel.png"));
+                yield return new WaitForSeconds(.2f);
+                panelActive=false;
+                Debug.Log("[PauseTest] Main panel styles and launcher rendered");
+            }
 #endif
             Flight.HandlePlaybackKey=null;
             int external=0;
@@ -321,7 +356,7 @@ namespace ReCam.PauseSupport
                 StockScreenshots.ChooseScale(2560,1440,16384,8192,.09f)==2 &&
                 StockScreenshots.ChooseScale(3840,2160,8192,0,.02f)==1 &&
                 StockScreenshots.ChooseScale(0,1440,16384,8192,.04f)==1,"screenshot budget");
-            Screen.SetResolution(1920,1080,false);
+            if(!offscreen) Screen.SetResolution(1920,1080,false);
             yield return new WaitForSeconds(.25f);
             var stock=camera.gameObject.AddComponent<ScreenShot>();
             var stills=new StockScreenshots();
@@ -332,20 +367,39 @@ namespace ReCam.PauseSupport
             stills.Restore();
             Check(stock.superSize==2,"do not overwrite other mod on exit");
             stock.superSize=0;
+            stills.Tick();
+            stock.enabled=false;
+            var replacement=new GameObject("Replacement").AddComponent<ScreenShot>();
+            replacement.superSize=9;
+            yield return new WaitForSeconds(.6f);
+            stills.Tick();
+            Check(stock.superSize==0 && stills.Scale==9,"replace disabled screenshot handler");
+            stock.enabled=true;
+            yield return new WaitForSeconds(.6f);
+            stills.Tick();
+            Check(stills.Scale==9,"keep largest active multiplier");
+            stills.Restore();
+            Check(stock.superSize==0 && replacement.superSize==9,"restore multiple handlers");
+            Destroy(replacement.gameObject);
+            Debug.Log("[PauseTest] Screenshot handler replacement and restoration passed");
             Time.timeScale=0;
             for(int i=0;i<6;i++) yield return null;
             stills.Tick();
             int factor=stock.superSize, w=Screen.width, h=Screen.height;
             Check(factor>1 && stills.Scale==factor,"paused high resolution capture");
             yield return null;
-            Check(stock.MaxWidth==w,"no high resolution rendering while idle");
-            string png=Path.Combine(Output,"HighQuality.png");
+            if(offscreen) RenderOffscreen(camera,w,h);
+            Debug.Log($"[PauseTest] Idle screen {w}x{h}, renders {stock.Renders}, largest source {stock.MaxWidth}x{stock.MaxHeight}");
+            Check(stock.MaxWidth==w && stock.MaxHeight==h,"native resolution rendering while idle");
+            string png=Path.Combine(Output,offscreen?"HighQualityOffscreen.png":"HighQuality.png");
             if(File.Exists(png)) File.Delete(png);
             float begin=Time.realtimeSinceStartup;
-            ScreenCapture.CaptureScreenshot(png,stock.superSize);
+            if(offscreen) RenderOffscreen(camera,w*factor,h*factor,png);
+            else ScreenCapture.CaptureScreenshot(png,stock.superSize);
             for(int i=0;i<180 && !File.Exists(png);i++) yield return null;
             yield return null;
             yield return null;
+            if(offscreen) RenderOffscreen(camera,w,h);
             byte[] header=new byte[24];
             using(var file=File.OpenRead(png)) Check(file.Read(header,0,24)==24 && header[0]==137,"PNG header");
             int sizeX=(header[18]<<8)+header[19], sizeY=(header[22]<<8)+header[23];
