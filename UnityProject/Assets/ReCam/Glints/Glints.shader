@@ -6,8 +6,8 @@ Shader "Hidden/ReCam/Glints"
         Cull Off ZWrite Off ZTest Always
         CGINCLUDE
         #include "UnityCG.cginc"
-        sampler2D _MainTex, _Seeds, _Input;
-        float4 _Grid, _Style, _Exclude;
+        sampler2D _MainTex, _Seeds, _Input, _History;
+        float4 _Grid, _Style, _Exclude, _Plume, _Valid, _MainTex_TexelSize;
 
         float3 sceneLight(float3 rgb)
         {
@@ -52,17 +52,45 @@ Shader "Hidden/ReCam/Glints"
                 pick = l > top ? uv : pick;
                 top = max(top, l);
             }
-            if (length((pick - _Exclude.xy) * float2(_Grid.z,1)) < _Exclude.z) return 0;
-            // Suppress broad light sources, highlight edges and non-maxima.
-            float blockers = 0;
+            float2 aspect = float2(_Grid.z,1);
+            if (length((pick - _Exclude.xy) * aspect) < _Exclude.z) return 0;
+            // Exclude only the projected exhaust, including an end-on jet.
+            if (_Valid.z > 0)
+            {
+                float2 delta = (pick - _Plume.xy) * aspect;
+                float2 axis = _Plume.zw * aspect;
+                float t = saturate(dot(delta,axis) / max(1e-8,dot(axis,axis)));
+                if (length(delta - t * axis) < _Valid.z * (1 + 2.1 * t)) return 0;
+            }
+            // Require support on both sides of the peak in at least one axis.
+            // A hot pixel may cover multiple bilinear samples, but not a whole pair.
+            float2 pixel = abs(_MainTex_TexelSize.xy);
+            float xPair = min(brightness(pick + float2(pixel.x,0)),brightness(pick - float2(pixel.x,0)));
+            float yPair = min(brightness(pick + float2(0,pixel.y)),brightness(pick - float2(0,pixel.y)));
+            if (max(xPair,yPair) < max(_Style.x * .35, top * .035)) return 0;
+            // An extended strip can have just one bright neighbour at its tip.
+            float shoulder = 0;
             [unroll] for (int j = 0; j < 8; ++j)
             {
                 float angle = j * 0.78539816;
                 float l = brightness(pick + cell * 1.96 * float2(cos(angle),sin(angle)));
-                blockers += l > top * 1.02 ? 3 : step(top * .77, l);
+                shoulder = max(shoulder, l);
             }
-            if (blockers >= 3) return 0;
-            float ratio = max(0, top / _Style.x - 1);
+            if (shoulder >= top * .85) return 0;
+            // Match a nearby source across cell boundaries. Store the raw peak
+            // even on the first observation, but never draw a missing source.
+            float confirmed = _Valid.y > .5 ? top : 0;
+            if (_Valid.x > .5 && _Valid.y < .5)
+            {
+                [unroll] for (int h = 0; h < 9; ++h)
+                {
+                    float2 uv = baseUV + (float2(h % 3, h / 3) - .5) / _Grid.xy;
+                    float4 prior = tex2Dlod(_History, float4(uv,0,0));
+                    float2 d = (prior.xy - pick) * _Grid.xy;
+                    if (dot(d,d) < .04) confirmed = max(confirmed,prior.w);
+                }
+            }
+            float ratio = max(0, min(top,confirmed) / _Style.x - 1);
             float response = _Style.w > .5 ? min(3, log2(1 + ratio)) : saturate(ratio * 12);
             return float4(pick, response, top);
         }

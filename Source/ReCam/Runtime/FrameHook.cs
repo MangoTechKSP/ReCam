@@ -150,6 +150,7 @@ namespace ReCam
         internal Action<RenderTexture> ToolbarSource;
         bool highQualityShots;
         int renderedFrame=-1;
+        static bool GlintScene => HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene==GameScenes.SPACECENTER;
 
         internal void Bind(Camera camera,Library state,bool secondary,bool lens,bool atmo,ReplayController recorder,ShotAssistant ai)
         {
@@ -158,9 +159,11 @@ namespace ReCam
             replay=secondary?null:recorder;
             assistant=secondary?null:ai;
             CamProfile profile=state.Applying?state.Profile:null;
+            bool highlights=lens && !secondary && GlintScene && Assets.GlintsAvailable && state.Glints && state.GlintGain>0;
             if (lens)
             {
                 if (optics==null) optics=new OpticsController(Assets.Find);
+                optics.TrackGlintPlume=highlights;
                 optics.Update(cam,state.Lens,HighLogic.LoadedSceneIsFlight && ShotDirector.CameraBusy);
             }
             else if (optics!=null) { optics.Dispose(); optics=null; }
@@ -169,7 +172,7 @@ namespace ReCam
             spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && state.Lens.DepthOfField,
                 lens?state.Lens.SensorWidth:36f);
             spikes=0;
-            if (lens && Assets.GlintsAvailable && state.Glints && state.GlintGain>0)
+            if (highlights)
             {
                 spikes=optics.RayCount;
                 gain=state.GlintGain; threshold=state.Threshold;
@@ -214,7 +217,12 @@ namespace ReCam
                     frame=b;
                 }
                 if(!sample) ToolbarSource?.Invoke(frame?frame:source);
-                if (co) finish.Render(frame,output,glints?.Render(frame,spikes,threshold,gain),moisture?.Render(drops,cam.aspect),sample);
+                if (co)
+                {
+                    Texture stars=glints!=null && GlintScene ? glints.Render(frame,spikes,threshold,gain,
+                        Time.frameCount,optics.GlintPlume,optics.GlintPlumeRadius,sample) : null;
+                    finish.Render(frame,output,stars,moisture?.Render(drops,cam.aspect),sample);
+                }
                 if (preview) assistant.Capture(copy?copy:source);
                 if (save) replay.Render(copy?copy:source,destination);
                 else if (copy || (!co && !op && !sp)) Graphics.Blit(copy?copy:source,destination);
