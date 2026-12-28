@@ -1,41 +1,43 @@
-# 传感器与噪点
+# Sensors and noise
 
-打开「仿真相机 → 镜头」，点击当前传感器的名称。画幅会影响真实取景、景深、焦点微调、空气扰动和衍射的像素尺度。切换画幅后仍可单独关闭任何噪点。仅开启滤镜时，传感器选项不会改变 TUFX 的渲染。
+Select the sensor name under **Camera simulation → Lens**. Format affects framing, depth of field, focus trim, heat shimmer and diffraction scale. Noise can be disabled independently. Filters alone ignore these settings.
 
-## 选择画幅
+## Sensor formats
 
-以下是模拟用的代表参数，实际产品会随像素数、读出模式与厂商而不同。宽高为标称毫米尺寸。KSP 固定使用所选宽度，纵向取景随窗口长宽比变化。等效焦距按相同水平视角计算，36 mm 除以所选宽度后乘以物理焦距。
+These are representative model values. KSP fixes the selected width and derives height from the window aspect ratio. Multiply physical focal length by 36 divided by gate width in millimetres for horizontal equivalence.
 
-| 格式 | 标称尺寸 mm | 像元 μm | 模拟满阱 e⁻ | 读出噪声 e⁻ RMS |
+| Format | Nominal size (mm) | Pitch (µm) | Full well (electrons) | RMS read noise (electrons) |
 | --- | --- | --- | --- | --- |
-| 全画幅 | 36 × 24 | 6 | 65000 | 2 |
+| Full frame | 36 × 24 | 6 | 65000 | 2 |
 | APS-C | 23.5 × 15.7 | 3.9 | 34000 | 2 |
 | M4/3 | 17.3 × 13 | 3.34 | 24500 | 1.9 |
 | 1″ | 13.2 × 8.8 | 2.4 | 14500 | 1.7 |
-| 手机 1/1.3″ | 9.6 × 7.2 | 1.2 | 5400 | 1.45 |
-| 手机 1/2.55″ | 5.64 × 4.23 | 1.4 | 4200 | 1.8 |
-| 中画幅 | 43.8 × 32.9 | 5.3 | 72000 | 2 |
-| 制冷天文 APS-C | 23.5 × 15.7 | 3.76 | 50000 | 1.3 |
+| Phone 1/1.3″ | 9.6 × 7.2 | 1.2 | 5400 | 1.45 |
+| Phone 1/2.55″ | 5.64 × 4.23 | 1.4 | 4200 | 1.8 |
+| Medium format | 43.8 × 32.9 | 5.3 | 72000 | 2 |
+| Cooled astronomy APS-C | 23.5 × 15.7 | 3.76 | 50000 | 1.3 |
 
-「保持视场切换」只在手动选择传感器时换算当前焦距，受 8–2000 mm 范围限制。例如全画幅 100 mm 切换到 1/1.3″ 手机画幅，视场相同的物理焦距约为 26.67 mm。Camera Tools 或实时运镜控制焦距时不干预其机位。公开接口详见 [CameraApi](camera-api.md)。
+Keeping field of view converts the current manual lens within 8–2000 mm. A 100 mm full-frame lens becomes about 26.67 mm on the 1/1.3″ phone sensor. External controllers and live paths retain control. See [CameraApi](camera-api.md).
 
-![相同机位和 16 mm 焦距的四次独立渲染。分别使用全画幅、APS-C、M4/3 和一英寸](SensorGates.png)
+![Full frame, APS-C, M4/3 and one-inch gates from the same position at 16 mm](SensorGates.png)
 
-## 对比噪点
+## Comparing noise
 
-1. 开启「传感器噪点」。强度 1 使用预设参数，调到 0 会跳过噪点计算。彩噪比例 0 时各通道共享同一随机量，1 时各通道独立。滤镜中的胶片颗粒可以叠加，单独检查传感器时建议关闭。
-2. 先用固定中灰和相同输出亮度比较不同格式。ISO 越高，等亮度所需的电子数越少，相对噪点越明显。提高 ISO 也会提亮画面，可用更快的手动快门抵消亮度变化。避免让过曝区域掩盖差异。
-3. 比较暗场时选 APS-C，ISO 6400，暗电流计时 30 秒，切换制冷。普通格式未制冷时按 25°C 估算，可模拟加装制冷。制冷天文格式始终制冷。温度可调 −40 到 +15°C，默认 −15°C。环境温度和散热能力没有实时求解。
-4. **暗电流计时** 为 0 时跟随快门。单独设置 0–300 秒仅用于热噪声估算，不延长快门、不累积帧，也不会生成星轨。一般日间短曝光的热噪声很弱。制冷后仍保留光子统计和读出噪声。
+1. Enable sensor noise. Strength 1 uses the preset, zero skips the calculation. A color ratio of zero shares a random value across channels and 1 makes them independent. Disable filter grain for comparisons.
+2. Compare a fixed gray patch at equal output brightness. Higher ISO requires fewer electrons at that brightness, increasing relative noise. Shorten the manual shutter to compensate for gain. Avoid clipped highlights.
+3. Try APS-C at ISO 6400 with a 30-second dark-current timer and toggle cooling. Ordinary sensors assume 25°C uncooled. Astronomy mode always cools. Choose −40 to +15°C, default −15°C. The model omits ambient and cooling dynamics.
+4. A dark-current timer of zero follows shutter time. An override up to 300 seconds affects thermal noise only, without accumulating frames or creating star trails. Short daytime exposures show little thermal noise. Cooling retains photon and read noise.
 
-重拍时传感器与 ISO、光圈和快门使用当前全局镜头设置。重拍不会把传感器写入每个关键帧。选择「保持视场切换」会修改当前手动机位的焦距，保存关键帧时才写进剪辑。实时噪点逐帧更新，重拍按片段时间确定纹理，同一时刻和输入可重复渲染。
+Reshoots use global sensor, ISO, aperture and shutter settings. Changing format with a preserved field of view changes the manual focal length. Save a key to record that change. Live noise updates per frame. Reshoots seed noise by clip time for repeatable output.
 
-## 模型与验证
+## Model and verification
 
-以场景线性亮度 × 相对进光量 × 预设满阱电子数估计光电子数。光圈直径减半，电子数降为四分之一，光子散粒噪声占信号的比例约翻倍。相同快门下，若再把亮度补回来，读取噪声在输出中的幅度会放大四倍。ISO 和 EV 仅调整增益。着色器在线性空间内处理曝光和噪声，按方差叠加读出噪声与暗电流散粒噪声。假设已校正黑电平，暗电流每下降 6°C 约减半。传感器启用时，着色器在现有镜头处理中直接生成近似随机样本，不读回图像，也不需要历史缓存。模型以每个输出像素代表一个感光单元，没有显式模拟拜耳阵列、电子饱和、像素合并、手机多帧降噪或真实器材的逐台差异。
+Photoelectrons equal scene-linear brightness times relative light times full well. Halving aperture diameter quarters the signal and roughly doubles relative shot noise. Restoring brightness at the same shutter multiplies output read noise by four. ISO and EV affect gain only.
 
-独立 Unity 测试输出 `build/SensorChecks.tsv`。在 ISO 6400 和 30 秒暗电流计时下，APS-C 黑场绿色通道的线性标准差由 0.003652 降至 0.002201。该读数包含零下限截断，不能外推到任意亮度下的画面。
+The lens shader combines read and dark-current shot noise by variance in linear space. It assumes a corrected black level and halves dark current roughly every 6°C of cooling. Random samples need no readback or history. Each output pixel represents one photosite. The model omits Bayer sampling, electronic saturation, binning, phone frame stacking and individual device variation.
 
-![同一局部的 ISO、传感器与制冷比较](SensorViews.png)
+Unity writes `build/SensorChecks.tsv`. An earlier APS-C dark-frame test at ISO 6400 and 30 seconds measured green-channel linear standard deviation falling from 0.003652 to 0.002201. Zero clipping affects those numbers. Other brightness levels will differ.
 
-噪声来源参考 [Hamamatsu 暗噪声说明](https://camera.hamamatsu.com/eu/en/learn/technical_information/thechnical_guide/dark_noise.html)。天文相机画幅和像元量级参考 [ZWO ASI2600 系列手册](https://i.zwoastro.com/wp-content/uploads/2024/07/3d6d8c03e5a8f79c22098e78edcfe5a3.pdf) 和 [ZWO 制冷说明](https://www.zwoastro.com/product/new-asi2600mm-mc-pro/)。
+![ISO, format and cooling comparison](SensorViews.png)
+
+See [Hamamatsu on dark noise](https://camera.hamamatsu.com/eu/en/learn/technical_information/thechnical_guide/dark_noise.html), the [ZWO ASI2600 manual](https://i.zwoastro.com/wp-content/uploads/2024/07/3d6d8c03e5a8f79c22098e78edcfe5a3.pdf) and [ZWO cooling notes](https://www.zwoastro.com/product/new-asi2600mm-mc-pro/).

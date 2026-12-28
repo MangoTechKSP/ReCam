@@ -1,14 +1,12 @@
-# ReCam 镜头接口 v1
+# ReCam camera API v1
 
-从 ReCam 0.2.0 开始，其他模组可读取 `ReCam.CameraApi`。仿真相机在 Unity 剔除场景物体前设置透视投影，游戏自行绘制新视野内的物体。滤镜中的缩放、畸变和后期裁切不影响这里的数据。飞行或航天中心打开仿真相机后即可读取。轨迹重拍期间自动切换到重拍相机。
+Since 0.2.0, mods can query `ReCam.CameraApi` in flight or at the Space Center with camera simulation enabled. ReCam sets the perspective projection before Unity culls objects. Filter zoom, distortion and cropping have no effect on the reported view. Reshoots automatically use their own camera.
 
-0.2.2 继续使用 API v1 并支持不同尺寸的感光面。输入和保存的焦距始终为镜头的物理焦距。横向成像宽度由相机设置给出，默认 36 mm。有效高度依据投影和当前画幅比例计算。以 16∶9 为例，36 mm 宽的成像区域高 20.25 mm。这里的等效焦距依据相同水平视角计算。
+API v1 gained sensor sizes in 0.2.2. Focal length is always physical. The horizontal gate defaults to 36 mm. Projection and aspect determine effective height, so a 16∶9 image uses 36 × 20.25 mm. Equivalent focal length matches horizontal field of view. Reshoots use the selected gate with simulation on and 36 mm otherwise. Changing formats refreshes paused previews without changing saved keyframes. When Camera Tools takes over, ReCam infers focal length from its projection and preserves the requested setting.
 
-轨迹重拍时开启仿真相机会使用当前传感器宽度，关闭后回到 36 mm。切换画幅会使暂停预览重新渲染，已有的机位和焦距关键帧保持原数值。Camera Tools 接管期间，ReCam 依据对方实际投影和当前传感器宽度反推物理焦距，保留用户原来设定的焦距。
+## Optional integration with ReCity and other mods
 
-## ReCity 与其他可选调用方
-
-只在 Unity 主线程上调用。若不想为 ReCity 添加 ReCam 安装依赖，可在加载程序集后绑定一次公开 getter。不要每帧遍历程序集或读取私有字段。
+Call on the Unity main thread. To avoid a hard dependency, bind public getters once after assemblies load. Avoid reflection and assembly scans per frame.
 
 ```csharp
 using System;
@@ -54,19 +52,19 @@ internal sealed class LensLink
 }
 ```
 
-`center`、相机位置和直径使用同一套 KSP 近景世界坐标和米制单位。浮动原点变更后要重新获取位置。示例估算一个与成像面平行物体的投影直径，仍要进行视锥和遮挡判断。建议根据像素大小切换楼体细节，切换阈值加滞回，镜头无效时退回游戏相机。
+Use metres and KSP local world coordinates for the camera, centre and diameter. Refresh positions after floating-origin shifts. The example estimates the projected size of a face parallel to the sensor. Check frustum visibility and occlusion separately. Add hysteresis to detail thresholds and fall back to the game camera when the view is invalid.
 
-ReCity 的细节预算可直接使用 `PixelsPerRadian`，这样即使机位、传感器和输出分辨率一起变化也不需要自行换算。以 3840 像素宽的画面为例，目标位于相机前方 1000 m，正面宽度为 10 m。
+`PixelsPerRadian` accounts for position-independent angular scale, sensor size and source resolution. For a 3840-pixel image and a 10 m object 1000 m ahead, the projected widths are as follows.
 
-| 传感器宽度 | 物理焦距 | 等效焦距 | 目标宽度 |
+| Sensor width | Physical lens | Equivalent lens | Object width |
 | --- | --- | --- | --- |
 | 36 mm | 180 mm | 180 mm | 192 px |
 | 24 mm | 180 mm | 270 mm | 288 px |
 | 24 mm | 120 mm | 180 mm | 192 px |
 
-兼容旧版本时，可用上方的 `Read<float>(api, "EquivalentFocalLengthMm")` 探测新增属性。若 getter 为空，0.2.0 和 0.2.1 的固定画幅下可直接使用 `FocalLengthMm`。
+Probe `Read<float>(api, "EquivalentFocalLengthMm")` for older releases. If absent, use `FocalLengthMm` on the fixed gate in 0.2.0 and 0.2.1.
 
-## 直接引用 ReCam.dll
+## Referencing ReCam.dll directly
 
 ```csharp
 if (ReCam.CameraApi.TryGetView(out ReCam.CameraView v))
@@ -79,21 +77,21 @@ if (ReCam.CameraApi.TryGetView(out ReCam.CameraView v))
 }
 ```
 
-| 公开成员 | 语义 |
+| Member | Meaning |
 | --- | --- |
-| `ApiVersion` | 版本 1 |
-| `SensorWidthMm`、`SensorHeightMm` | 实际水平成像宽度和有效高度。无有效视图时静态属性分别回退到 36 和 0 |
-| `CropFactor` | 36 mm / SensorWidthMm，按水平视场计算 |
-| `IsActive`、`TryGetView(out CameraView)` | 有效视图才返回真。场景切换、关闭镜头或播放平面录像后可能无效 |
-| `FocalLengthMm` | 从 Unity 已接受的投影矩阵读取物理焦距，等于 SensorWidthMm × abs(m00) / 2 |
-| `EquivalentFocalLengthMm` | 36 mm 水平画幅等效焦距，等于 18 × abs(m00)，数值可超出用户输入的物理焦距范围 |
-| `RequestedFocalLengthMm` | 用户或当前镜头路径要求的数值。Camera Tools 控制时可与实际值不同 |
-| `VerticalFovDegrees`、`HorizontalFovDegrees` | 垂直、水平视场角，单位为度 |
-| `PixelWidth`、`PixelHeight` | 实际渲染尺寸。半分辨率重拍时返回源尺寸，后续放大到 4K 不会虚增 LOD 预算 |
-| `PixelsPerRadian` | 画面中心的像素角密度，等于 PixelWidth × FocalLengthMm / SensorWidthMm |
-| `Position`、`Rotation` | 本地世界空间下的 Unity 位置和四元数。镜头正前方向为 Rotation × Vector3.forward |
-| `IsPassive`、`IsRenderingReplay` | 外部接管状态和轨迹预览／离线渲染状态。快照中的回放标记名为 `IsReplay` |
-| `MinimumFocalLengthMm`、`MaximumFocalLengthMm` | 8 与 2000 mm |
-| `TrySetFocalLength(float mm)` | 仅在手动仿真镜头可写时接受有限范围内的值。返回真表示已接受，在下次更新投影后生效。不会打开开关、抢占 Camera Tools 或改写正在播放的镜头路径 |
+| `ApiVersion` | 1 |
+| `SensorWidthMm`, `SensorHeightMm` | Active gate width and effective height. Static defaults are 36 and 0 without a view. |
+| `CropFactor` | 36 / SensorWidthMm |
+| `IsActive`, `TryGetView(out CameraView)` | False without a valid view, including during scene changes, disabled optics or flat video playback. |
+| `FocalLengthMm` | SensorWidthMm × abs(m00) / 2 from Unity's accepted projection |
+| `EquivalentFocalLengthMm` | 18 × abs(m00). May exceed the input range. |
+| `RequestedFocalLengthMm` | User or path request. May differ during external control. |
+| `VerticalFovDegrees`, `HorizontalFovDegrees` | View angles in degrees |
+| `PixelWidth`, `PixelHeight` | Render dimensions before upscaling. A half-resolution reshoot keeps its original detail budget. |
+| `PixelsPerRadian` | PixelWidth × FocalLengthMm / SensorWidthMm at image centre |
+| `Position`, `Rotation` | Local world position and quaternion. Forward is Rotation × Vector3.forward. |
+| `IsPassive`, `IsRenderingReplay` | External control and reshoot preview or export. The snapshot flag is `IsReplay`. |
+| `MinimumFocalLengthMm`, `MaximumFocalLengthMm` | 8 and 2000 mm |
+| `TrySetFocalLength(float mm)` | Accepts finite in-range values when the manual lens is writable. Changes apply at the next projection update. Leaves disabled cameras, Camera Tools and playing paths alone. |
 
-ReCam 在 LateUpdate 更新投影，在主相机渲染前再次核对。快照是值类型，`Frame` 是最近提交视图时的 Unity 帧号。比 ReCam 更早运行的调用方可能读到上一帧。在重拍暂停且内容未变化时沿用最后一帧。想在同一次剔除前得到新值，可在相机回调里读公开属性。接口不会替其他模组执行地形射线、加载地标或切换 LOD。
+ReCam updates in LateUpdate and checks again before the main camera renders. The value-type snapshot's `Frame` records the last submitted Unity frame. Early callers may see the previous frame. Paused previews reuse unchanged frames. Read from a camera callback for the latest pre-cull values. Callers handle terrain queries, landmark loading and detail changes.

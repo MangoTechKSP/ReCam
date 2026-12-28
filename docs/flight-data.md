@@ -1,68 +1,62 @@
-# 飞行轨迹与事后重拍
+# Recording and reshooting a flight
 
-在飞行外部视角打开 **回放 → 轨迹重拍**。确认「录制游戏声音」开关，点「录制飞行轨迹」，等物理系统至少更新两次后再点「停止并保存」。回看时可以暂停、拖时间轴、更改机位、调整焦距并另存镜头。画面录像和轨迹文件分别保存。已经拍成的 JPG、PNG 或 MP4 只有原视角里的像素，换机位需要这次飞行的轨迹。
+In external flight view, open **Replay → Reshoot flight**, check **Record game audio** and select **Record flight path**. Wait at least two physics updates before **Stop and save**. This records positions and poses for new shots. A flat video retains only the original view.
 
-重拍时请进入录制所在的天体，尽量靠近原拍摄区域并保留原机体所用的零件模组。可选的飞船、轨迹线和遥测条会进入输出画面。遥测条从左到右显示回放时间、海拔高度（米）、相对地表速度（米/秒）、当前取景焦距（毫米）。遥测按回放时间计算，暂停时读数保持不变。
+Return to the same celestial body, preferably near the original location with the same parts installed. Vessel, trajectory and telemetry overlays appear in the output when enabled. From left to right the strip shows replay time, altitude in metres, surface speed in m/s and focal length in mm.
 
-![遥测条的可见位置](FlightHud.png)
+![Telemetry strip in the output](FlightHud.png)
 
-## 边回放边录制运镜
+## Recording camera moves during playback
 
-1. 从「飞行记录」选择一段轨迹，或直接使用刚录完的轨迹。先结束 Camera Tools 运镜，再点 **重拍预览 / 暂停实飞，自由重拍**。ReCam 必须确认实飞已经暂停才能进入。退出时只解除本次重拍发起的暂停。
-2. 拖动时间轴或点「前一帧」「后一帧」定位。分别在起始和结束位置点「入点」「出点」。旁边的 **↺** 恢复整段范围。设置「回放和导出速度」后调整入点机位。
-3. 点 **录制运镜**，轨迹从入点开始播放。边播放边操作镜头，点「暂停构图」可以在同一时刻调整角度、焦距和位置。点「继续录制」再往后拍。暂停构图花掉的时间不会增加片长。顶栏左侧的按钮同样控制轨迹播放，使用[内置 EasyPause](replay.md) 时也可以按暂停快捷键。
-4. 到出点自动保存，提前点「结束运镜」或按 Esc 会保留已录部分。如果片段太短，先继续播放再结束。点「放弃本次运镜」会恢复录制前的机位。结束后回到入点，点「播放」查看效果。
-5. 点 **运镜记录**，从本次飞行的 `CameraTakes/camera-*.csv` 选择镜头。录完或载入后可用「恢复之前的机位」返回上一次取景。若要把当前取景设为这段轨迹的默认方案，再点「保存机位」，写入单独的 `camera.csv`。多次运镜共享同一份 `flight.bin` 和录音。若提示机位保存失败，请在退出前检查磁盘余量并尝试「保存机位」。
+1. Select a flight or use the latest track. Stop Camera Tools and select **Preview reshoot**. ReCam waits for KSP to pause live flight. On exit it releases only the pause it initiated.
+2. Scrub or step by frame. Mark the in and out points. Reset beside them restores the full range. Choose playback and export speed and frame the opening shot.
+3. **Record camera move** starts at the in point. Use **Pause to reframe** and **Resume recording** to adjust angle, zoom and position without adding duration. The toolbar and [built-in EasyPause](replay.md) also control playback.
+4. Reaching the out point saves the move. **Finish take** or Esc saves a partial move. If too short, play further first. **Discard take** restores the original framing. Return to the in point to review.
+5. Open **Camera takes** to load `CameraTakes/camera-*.csv`. Restore the previous view if needed. **Save camera setup** writes the default edit to `camera.csv`.
 
-录制运镜保存相机参数和对应的轨迹时刻。静止镜头会合并重复采样，达到 2,048 个采样点后会优先保留转向、停顿和模式切换，精简中间点。较长或变化很快的镜头建议分段拍摄。退出重拍预览前，按 Esc 时请留意是否仍在录制运镜。
+Moves store camera parameters at track times. Stationary samples merge. At 2048 samples the recorder simplifies intermediate points while preserving turns, pauses and mode changes. Split long or fast moves into sections. Esc ends an active take before it exits preview.
 
-## 调整相机
+## Camera controls
 
-| 机位 | 如何控制 |
+| Mode | Controls |
 | --- | --- |
-| 自由机位 | 绕目标转动，依据当地北向和地平线定义角度。右键拖动旋转，滚轮改距离。展开「相机位置」可输入三个方向的位移，单位为米 |
-| 跟随飞船 | 采用机体坐标，跟随姿态。可一键选择船头、船尾或侧面 |
-| 飞越 | 以入点作为第一个拍摄站的参考位置，持续跟踪目标。移动超过设定距离时重新定位，输入 0 保持原站位 |
-| 无人机 | 相对入点位置独立移动。在面板外按住鼠标右键，用 WASD 飞行、Q 降低、E 升高，移动鼠标转向。即使飞船飞出画面，仍按所设路线拍摄 |
-| 前视 | 从机头向前看，可改位置、偏转及横滚。这是外部相机，不会创建舱内模型 |
+| Free orbit | Right-drag around the target relative to local north and the horizon. Scroll for distance. Enter offsets in metres under camera position. |
+| Vessel follow | Follow body orientation. Choose nose, tail or side. |
+| Flyby | Track from a station based on the in point. Relocate after the selected distance or set zero to stay fixed. |
+| Drone | Hold the right mouse button outside the panel. Move with WASD, descend with Q and climb with E. Mouse motion steers. The camera moves independently from the in point even if the vessel leaves view. |
+| Forward | Look ahead from the nose. Adjust position, aim and roll. This external view has no cockpit model. |
 
-按住 Shift 滚动滚轮调整焦距，也可以在面板直接输入。无人机与前视模式直接滚动滚轮即可变焦。拖动各项数值滑块时按住 Shift 可精调，点击旁边的 **↺** 单独复位。
+Shift-scroll or type to change focal length. Drone and forward views take plain scrolling for zoom. Shift-drag for precision and reset each slider separately.
 
-若想手动编排关键帧，先调整第一帧再点「新增或更新」，拖动时间轴拍第二帧。相同机位在帧间平滑过渡，切换机位类型或给后一帧标记硬切时直接切换。点击列表中的时间可回到那一帧并修改。导入运镜会把运镜页当前路径映射到入点和出点之间，替换当前关键帧。可先「保存机位」，再尝试导入。点击「加载机位」恢复上次主动保存的 `camera.csv`。
+For manual animation, frame the first shot, click **Add or update**, move forward and add another key. Matching modes interpolate smoothly. Mode changes or a hard cut on the next key switch instantly. Click a time to edit it. Import maps the current [Motion](director.md) path across the trim range.
 
-离线重拍时相机按每一帧的目标时刻定位。「每轮帧数」控制一次提交的帧数，默认 1，最高 4。「CPU 压缩线程」控制后台帧压缩，可选自动或 1–4，实际数量受帧缓冲和处理器数量限制。写入图片与索引只用一个线程。录制队列满会暂停提交。导出保留原始序列，请留意磁盘余量。SDR 重拍支持 ReCam 的调色、辉光、镜头畸变等最终处理。HDR 直接保留浮点场景亮度，跳过 SDR 调色链。预览显示器上的颜色可能与 HDR 播放器不同。
+Offline rendering positions the camera at each target time. Submit 1–4 frames per batch (default 1). CPU compression uses automatic or 1–4 workers, bounded by buffers and processors. One writer orders frames and indexes. A full queue stalls rendering to preserve timing.
 
-### 满规格回放与慢放
+### Full-quality playback and slow motion
 
-在「重拍预览」设置入点、出点及「回放和导出速度」。范围为 0.05× 至 5×。按「保存机位」可同时记住速度。旧版机位文件按 1× 读取。选「离线渲染 → 4K 120 · 原生渲染」或「4K 120 · Dolby Vision 8.1」，会开启满规格回放，关闭半分辨率渲染、运动插帧和仅保存序列。前者输出 SDR，后者会开启 HDR10 和自动 RPU。
+Set speed from 0.05× to 5×. Saving the setup stores it. Older files use 1×. The 4K120 full-resolution and Dolby Vision presets enable full-quality playback. **Render in Dolby Vision** selects the latter, returns to the in point and opens offline rendering. Review frame count, duration, disk estimate and [encoder requirements](movies.md) before exporting. For HDR10, disable automatic RPU generation and export HEVC. Stay in flight until done or cancel.
 
-在运镜区直接点 **渲染杜比视界** 也可套用后一组设置，返回入点并打开「离线渲染」。先确认预计帧数、时长、文件大小和[编码工具](movies.md)，再点 **导出 MP4 / Dolby Vision 8.1** 开始渲染。若只需 HDR10，取消自动生成 RPU 后点「导出 MP4 / HEVC」。导出期间请留在飞行场景，点「取消导出」可中止当前任务。
+Full quality renders at target resolution and fits the window. Position and orientation interpolate between physics samples. Each update advances at most one target frame. Disable it for a lighter preview up to 720p without changing the export. At 0.25× and 120 fps, a frame advances 1/480 second of flight and plays for 1/120 second. Find output under `Renders/take-…/`.
 
-满规格回放用目标分辨率绘制，显示时适配游戏窗口。物理样本之间按位置和姿态插值。每个显示更新最多推进一个目标帧，避免低帧率时跳过镜头。关闭满规格回放可回到最高 720p 的实时预览，导出仍按所设速度和画质执行。
+The original `audio.wav` preserves the recorded mix regardless of angle. Preview pitch follows speed. Export trims from the in point and retimes while preserving pitch. Older flights without audio remain silent.
 
-以 0.25× 重拍时，120 fps 每帧推进 1/480 秒飞行时间，播放文件每帧仍为 1/120 秒。录制队列满时等待写入，保持每张照片对应的时刻。导出按钮上方会显示预计帧数、时长和未压缩体积。成片在当前飞行记录目录内的 `Renders/take-…/ReCam.mp4`。
+### Pulling focus
 
-「录制游戏声音」默认开启。重拍用原飞行的 `audio.wav`，改变取景不会重新生成发动机声或声场。预览时音高随回放速度改变。导出时从入点截取，按所选速度调整音轨长度并保持音高。缺少录音的旧轨迹可以无声重拍。选择「仅保存序列」会保留图片和索引，使用独立工具编码时请显式指定原录音、入点和倍速，参见[命令行示例](movies.md)。
+Enable physical depth of field. Enter foreground focus and add a key. Move forward, lock focus to the vessel and add a second key. Keep depth of field enabled at both ends, use the same camera mode and disable hard cuts. Focus interpolates in reciprocal distance.
 
-### 拉焦
+Keyed focus works in SDR and HDR. Camera simulation adds exposure, diffraction and wind. Heat uses recorded thrust and current atmosphere. Shimmer follows clip time and stops while paused. Pixel blur varies with resolution for the same trim.
 
-在重拍相机面板启用物理景深，在第一帧输入前景的对焦距离，点「新增或更新」。移到后一时刻，点「锁定距离」将焦点落在飞船上，再写入关键帧。让两帧的景深都保持开启，使用同一机位并取消硬切。重拍会在距离的倒数上平滑插值。两帧都用自动跟焦时会跟随飞船，自动与手动混合时以自动端的机位距离近似。微调可以跨过 0 μm。保存机位后，`camera.csv` 每行末尾增加景深开关、米数与微米数。旧版 13 列文件仍可读取，缺失的景深默认关闭。
+## What the track stores
 
-SDR 和 HDR 重拍都可单独使用关键帧景深。启用仿真相机后，曝光、衍射和风随镜头设置生效，热流依据录制推力和当前大气估算，扰动按片段时间计算，暂停不会继续漂移。预览和输出的像素宽度不同，微调数值相同时，以像素计的弥散直径会随之改变。
+- Each physics update samples the active vessel at universal time. Duplicate timestamps are skipped. Switching vessel or body, moving backward in time or packing the vessel ends the segment.
+- Double-precision body-fixed coordinates survive floating-origin changes. Playback uses current body position and rotation, shape-preserving cubic position interpolation and quaternion spherical interpolation.
+- Visible rigid meshes are captured at start and when part count, root or control point changes. Layouts switch at their recorded times. A byte per engine stores thrust fraction for approximate nozzle plumes. The trajectory uses up to 512 vertices.
+- In-session playback reuses cached meshes and materials. Reloading resolves parts by name and mesh index. During rendering ReCam temporarily hides and restores the live vessel and effects. Playback leaves the real craft and save in place.
 
-## 记录内容
+## Files and recovery
 
-- 每个物理更新按游戏世界时间采样活动飞船。重复时间戳会跳过。换船、跨天体、时间回退或进入打包状态会结束当前片段。
-- 位置以天体中心为原点，在随天体旋转的坐标系中用双精度保存。重新取景时按当前天体位置和朝向还原，适应 KSP 的浮动原点。位置使用保形三次插值，姿态使用四元数球面插值。120 fps 导出时会在物理采样点之间按目标时刻计算姿态。
-- 在开始、部件数量变化、根部件或控制点变化时保存可见的刚性网格布局。新布局从对应记录时刻切入。每个发动机另存一字节的推力比例，按喷口位置绘制近似尾焰。3D 轨迹线最多使用 512 个顶点。
-- 同一段飞行内优先使用缓存的网格和材质。重新载入后依据零件名称和模型内的网格序号，从本机已加载的零件恢复可视外形。真实飞船和存档不随回放移动。每次重拍绘制期间暂时隐藏活动飞船及其动态特效，绘制完立即恢复。录制布局时排除 Waterfall 和粒子材质。重建尾焰使用共享三维网格，按喷口和推力变化，受船体遮挡。
+Back up the entire `ReCam/Flights/flight-…/` directory under KSP, including `flight.bin`, `audio.wav`, `CameraTakes/`, `camera.csv` and `title.txt`. Export `telemetry.csv` for times, zero-based layout indexes, body-fixed positions, quaternions, altitude, surface speed and engine thrust percentages. Local +Z points along the control-point nose and +Y along its negative forward axis.
 
-## 文件与恢复
+## Limits
 
-每段存放在 KSP 根目录的 `ReCam/Flights/flight-…/` 下。建议备份整段目录，包括 `audio.wav`、`CameraTakes/`、`camera.csv` 和 `title.txt`。旧路径的自动迁移规则见[录像目录](replay.md)。轨迹主体为版本标记 `RFT1` 的 `flight.bin`，每个物理样本约 65 字节，另加发动机数据。文件按记录追加，每 100 个样本刷新写入缓冲区。写入中断后，读取器可恢复末尾未写完的记录之前的完整样本。至少要有两个完整样本。正常结束时过短的录制保留为 `flight.incomplete`。
-
-导出 `telemetry.csv` 可查看时间、几何布局序号、天体固定坐标、四元数、海拔、地表速度和各发动机推力百分比。姿态的本地 +Z 指向控制点的机头方向，本地 +Y 对应控制点的负前向。布局序号从 0 开始，发动机列以竖线分隔。
-
-## 已知边界
-
-回放只跟随录制的活动飞船。分离出的独立残骸、其他飞船、使相同数量零件变形的动画、动态蒙皮、复杂羽流、烟雾和逐帧材质变化未单独记录。切换零件变体或修改模组可能影响历史外观。天气、昼夜、地形细节和加载范围取决于当前场景。距离当前游戏位置很远时，KSP 局部场景的浮点精度和地形加载可能限制成片质量。轨迹录制上限为一百万个物理样本，大型飞船可能更早达到布局或发动机数据上限。
+Only the recorded active vessel is tracked. Detached debris, other craft, animations without part-count changes, skinning, complex plumes, smoke and per-frame materials are not fully captured. Part variants and mod changes can affect old shots. Weather, lighting, terrain detail and loading range depend on the current scene.

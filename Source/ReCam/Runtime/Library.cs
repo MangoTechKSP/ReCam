@@ -31,7 +31,7 @@ namespace ReCam
         internal bool Clean;
         internal float MistUntil;
         internal float Water=1,Wind=1,Evaporate=12;
-        internal int Language;
+        internal int Language = 2; // English for new installs. Zero still means follow KSP.
         internal bool TopBar=true,RecordSound=true;
         internal bool HighQualityScreenshots;
         internal int CpuWorkers;
@@ -78,7 +78,7 @@ namespace ReCam
             Filter=v.Bool("filter",Filter);
             Camera=v.Bool("camera");
             Glints=v.Bool("glints",true);
-            Language=L.Resolve((int)v.Float("language"),v.Text("languageCode"));
+            Language=L.Resolve((int)v.Float("language", Language),v.Text("languageCode"));
             TopBar=v.Bool("topBar",true);
             RecordSound=v.Bool("recordSound",true);
             HighQualityScreenshots=v.Bool("highQualityScreenshots");

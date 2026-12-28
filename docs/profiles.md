@@ -1,14 +1,14 @@
-# ReCam 滤镜配置
+# Filter profiles
 
-## 使用现有预设
+## Using existing presets
 
-ReCam 从 KSP 的 `GameDatabase` 读取 `TUFX_PROFILE` 和 `RECAM_PROFILE`，不依赖 TUFX.dll。已有预设可以保留原名和目录。外部纹理需要保留原来的 GameData 相对路径，尤其是 `TUFX/Textures` 中的光谱、镜头污渍和调色 LUT。预设里的路径并不包含图像数据。
+ReCam reads `TUFX_PROFILE` and `RECAM_PROFILE` from KSP's `GameDatabase` without TUFX.dll. Retain original names and GameData-relative texture paths, especially spectral, dirt and grading assets in `TUFX/Textures`. A path does not embed the image.
 
-兼容目标为 [TUFX 1.1.0](https://github.com/KSPModStewards/TUFX/blob/1.1.0/Source/TUFXProfile.cs) 和 [1.1.1](https://github.com/KSPModStewards/TUFX/blob/1.1.1/Source/TUFXProfile.cs) 的配置约定。两版内置效果清单相同。测试用例独立列出了 11 个效果名、89 个属性、8 条调色曲线，以及主相机和副相机各 7 个抗锯齿参数。数值、光照环境、深度与运动向量可用性、外部贴图和后处理算法都会影响成片。配置成功读取不能保证与 TUFX 逐像素相同。
+[TUFX 1.1.0](https://github.com/KSPModStewards/TUFX/blob/1.1.0/Source/TUFXProfile.cs) and [1.1.1](https://github.com/KSPModStewards/TUFX/blob/1.1.1/Source/TUFXProfile.cs) share the same standard effects. Independent tests cover 11 names, 89 properties, eight curves and seven AA settings per camera. Lighting, depth, motion, external textures and processing algorithms can make the output differ from TUFX.
 
-若配置使用 ModuleManager 补丁，ReCam 只能读取补丁执行后实际存在的节点。带有 `:NEEDS[TUFX]` 的补丁可能随安装环境改变而跳过。可以把自己的滤镜另存成独立的 `.cfg`，使用 `RECAM_PROFILE` 根节点。无需修改他人的预设。单独启用一套后期处理即可避免曝光、辉光、抗锯齿重复叠加。
+ReCam sees only nodes that survive ModuleManager patches. `:NEEDS[TUFX]` may exclude a patch. Save a separate `RECAM_PROFILE` in your own `.cfg` to avoid editing other presets. Use one post-processing stack at a time to avoid duplicate effects.
 
-下面的预设给画面轻微去饱和，叠加少量桶形或枕形畸变。修改 `Intensity` 的正负号即可改变方向，`Scale` 控制画面缩放。更多例子见 [随包预设](../GameData/ReCam/Profiles/ReCam.cfg)。
+This example reduces saturation and adds distortion. Reverse the sign of `Intensity` for the opposite direction. `Scale` controls zoom. See [bundled presets](../GameData/ReCam/Profiles/ReCam.cfg).
 
 ```cfg
 RECAM_PROFILE
@@ -44,52 +44,50 @@ RECAM_PROFILE
 }
 ```
 
-## 在滤镜页检查
+## Checking profiles
 
-点击「检查全部预设」，每帧检查一条，进度和需核对的条目会在面板中显示。× 表示资源缺失、尺寸或数值异常，? 表示未识别字段。完整提示会写入 KSP 日志。检查不改写预设，也不会自动切换画面。选好预设后按住对比按钮可临时跳过滤镜，放开恢复。HDR 重拍保留线性亮度并跳过显示调色，建议在实时或 SDR 预览比较滤镜。
+**Check all profiles** inspects one entry per frame without changing the view or source files. A cross marks missing assets, invalid dimensions or values. A question mark indicates an unknown field. Details go to the KSP log. Hold the comparison button to bypass filters temporarily. Check grading live or in SDR because HDR reshoots preserve linear values and skip display grading.
 
-除 GameDatabase 纹理外，也能引用 GameData 目录下的 RGB 三维 `.cube` 文件，例如 `ExternalLut = MyLook/Film.cube`。尺寸支持 2 到 65，最大 32 MiB，支持 DOMAIN_MIN 和 DOMAIN_MAX。单独给出文件名会在 TUFX/Textures 下查找。色域、条带排列与数值验证见[调色](color.md)。
+Reference GameDatabase textures or RGB 3D files such as `ExternalLut = MyLook/Film.cube` under GameData. Supported sizes are 2–65, up to 32 MiB, including DOMAIN_MIN and DOMAIN_MAX. Bare names resolve under TUFX/Textures. See [color grading](color.md).
 
-运行 `Tools/Release.ps1 -PackageOnly` 会在独立 Unity 工程中生成本机 `build/FilterReport.html`。报告可以搜索来源和效果、按空格看原图、逐条浏览结果。画面差异只反映同一张测试图上的效果。时间抗锯齿、运动模糊等还需结合多帧场景判断。
+`Tools/Release.ps1 -PackageOnly` generates `build/FilterReport.html` in standalone Unity. Search by source or effect and hold Space for the original. The report compares stills. Temporal AA and motion blur also need moving scenes.
 
-## 读取规则
+## Import rules
 
-| 项目 | 规则 |
+| Item | Behaviour |
 | --- | --- |
-| 名称 | 省略 `name` 的预设会跳过。重名时第一个保留，后续显示为 `名称 (2)`、`名称 (3)`，原文件保持不变。 |
-| HDR、抗锯齿 | 默认关闭。旧式 `antialiasing = ...` 仍然有效，嵌套 `Antialiasing` 的 `Mode` 优先。副相机独立读取 `SecondaryCameraAntialiasing`。 |
-| 效果 | 每个 `EFFECT` 默认启用。重复的同名效果合并，后写的同名参数优先。ReCam 自有预设可用 `enabled = False` 暂停某项并保留参数。 |
-| 数字 | 建议用英文句点写小数，支持科学计数法。已知单值数字字段也可读取小数逗号。向量和曲线仍以逗号分隔。无效数字或非有限值回退到调用方默认值。导入时不按界面滑块范围裁剪。 |
-| 纹理 | `TUFX_TEXTURES` 与 `RECAM_TEXTURES` 中的同名属性可以重复，路径按出现顺序去重。支持保存 `BUILTIN:` 标识，实际可用性取决于能否找到对应资源。 |
-| 场景 | `TUFX_CONFIGURATION` 与 `RECAM_CONFIGURATION` 中的 `*Profile` 字段按名称登记，后出现的值优先。导入时会读取 `ShowToolbarButton`。ReCam 始终独立注册到 KSP 原生应用栏，隐藏 TUFX 图标不会隐藏 ReCam。 |
-| 扩展 | ReCam 自有设置保留未知效果和字段。向 TUFX 1.1.x 导出时仅写入已启用的 11 类标准效果，跳过屏幕空间反射和第三方扩展，避免旧版 TUFX 误识别。 |
+| Names | Skip unnamed profiles. Repeated names receive suffixes such as (2) in memory only. |
+| HDR and AA | Both default off. Nested `Antialiasing.Mode` takes precedence over legacy `antialiasing`. Secondary cameras read `SecondaryCameraAntialiasing` independently. |
+| Effects | Each `EFFECT` defaults on. Repeated effects merge with later values taking priority. `enabled = False` retains inactive settings in native profiles. |
+| Numbers | Use decimal points or scientific notation. Known scalar fields also accept decimal commas. Vectors and curves remain comma-separated. Invalid or nonfinite numbers use defaults. Import preserves values beyond slider ranges. |
+| Textures | `TUFX_TEXTURES` and `RECAM_TEXTURES` accept repeated keys and deduplicate paths in order. `BUILTIN:` still needs a resolvable asset. |
+| Scenes | Later `*Profile` fields in `TUFX_CONFIGURATION` and `RECAM_CONFIGURATION` take priority. `ShowToolbarButton` is read independently of ReCam's KSP launcher icon. |
+| Extensions | Native settings retain unknown effects and fields. TUFX 1.1.x export writes only enabled standard effects, omitting reflections and third-party extensions. |
 
-抗锯齿接受 `None`、`FastApproximateAntialiasing`、`SubpixelMorphologicalAntialiasing`、`TemporalAntialiasing` 及对应的 FXAA、SMAA、TAA 缩写。主副相机各保留七项算法参数，切换模式时可以复用原值。
+AA accepts None, FastApproximateAntialiasing, SubpixelMorphologicalAntialiasing, TemporalAntialiasing and the FXAA, SMAA and TAA aliases. Each camera retains seven parameters across mode switches. TUFX export writes both legacy and nested forms and retains algorithm extensions. Grading normalizes LDR and HDR aliases. Legacy `mobileOptimized` maps to fast FXAA, bloom and chromatic aberration. Bloom defaults to zero intensity, exposure bounds to 0 EV, shutter to 270° and AO to MultiScaleVolumetricObscurance.
 
-导出 TUFX 时会同时写入旧式 `antialiasing` 和新版嵌套字段，并保留算法子节点中的扩展信息。导入时将 `GradingMode` 的 LDR、HDR 缩写转换为正式名称。旧的 `mobileOptimized` 兼容 FXAA、辉光和色差的快速模式。缺省值已按 TUFX 调整，空的 Bloom 节点强度为零，自动曝光上下限均为 0 EV，运动模糊默认快门角为 270°，环境光遮蔽默认使用 MultiScaleVolumetricObscurance。
+### Effects and controls
 
-### 滤镜与参数
+[EffectCatalog.cs](https://github.com/MangoTechKSP/ReCam/blob/main/Source/ReCam/Profiles/EffectCatalog.cs) defines editable fields, labels, options and defaults. Curves load separately.
 
-[EffectCatalog.cs](../Source/ReCam/Profiles/EffectCatalog.cs) 列出可编辑字段、中文标签、枚举与默认值。调色曲线单独从配置读取。
-
-| 配置名 | 参数范围 |
+| Effect | Controls |
 | --- | --- |
-| `ColorGrading` | 色温、色调、色相、饱和度、亮度、对比度、后期曝光、调色模式、色调映射、自定义曲线、LUT、三通道混合器、阴影与中间调及高光 |
-| `Bloom` | 强度、阈值、柔和过渡、上限、扩散、变形、颜色、快速模式、污渍纹理与强度 |
-| `AutoExposure` | 亮度分位、最大与最小亮度、补偿、明暗过渡速度，兼容 `EyeAdaption` 和 `EyeAdaptation` |
-| `LensDistortion` | 畸变、水平和垂直强度、中心偏移、画面缩放 |
-| `ChromaticAberration` | 强度、光谱 LUT、快速模式 |
-| `Vignette` | 暗角模式、遮罩、颜色、中心、强度、平滑度、圆度、保持正圆、不透明度 |
-| `Grain` | 强度、大小、亮度影响、彩色开关 |
-| `DepthOfField` | 对焦距离、光圈、焦距、模糊范围、跟随视角 |
-| `MotionBlur` | 快门角度、采样数 |
-| `AmbientOcclusion` | 模式、强度、半径、颜色、质量、照明影响、滤波容差、厚度、深度偏移 |
-| `Scattering` | 识别 TUFX 实验性散射效果名，ReCam 增加散射曝光与白平衡参数 |
-| `ScreenSpaceReflections` | ReCam 扩展，包含质量预设、步数、分辨率、厚度、距离与边缘衰减 |
+| ColorGrading | Temperature, tint, hue, saturation, brightness, contrast, exposure, mode, tone mapping, custom curve, LUT, mixer, lift, gamma and gain |
+| Bloom | Intensity, threshold, knee, clamp, diffusion, anamorphic ratio, color, speed and dirt |
+| AutoExposure | Percentiles, limits, compensation and transition speeds. Both `EyeAdaption` and `EyeAdaptation` are accepted. |
+| LensDistortion | Strength, axes, centre and scale |
+| ChromaticAberration | Strength, spectral LUT and fast mode |
+| Vignette | Mode, mask, tint, centre, strength, smoothness, roundness, circular lock and opacity |
+| Grain | Amount, size, luminance contribution and color |
+| DepthOfField | Focus, aperture, focal length, kernel and field-of-view tracking |
+| MotionBlur | Shutter angle and sample count |
+| AmbientOcclusion | Mode, intensity, radius, color, quality, lighting, tolerances, thickness and depth bias |
+| Scattering | Experimental TUFX name plus ReCam exposure and white balance |
+| ScreenSpaceReflections | ReCam presets, steps, resolution, thickness, distance and edge fade |
 
-### 调色曲线
+### Grading curves
 
-在 `ColorGrading` 的 `EFFECT` 中添加 `SPLINE` 节点。曲线名可以是 `MasterCurve`、`RedCurve`、`GreenCurve`、`BlueCurve`、`HueVsHueCurve`、`HueVsSatCurve`、`SatVsSatCurve` 或 `LumVsSatCurve`。每个 `key` 依次填写时间、数值、入切线、出切线、入权重、出权重。下例为恒等映射。
+Add a `SPLINE` inside the ColorGrading effect. Names are MasterCurve, RedCurve, GreenCurve, BlueCurve, HueVsHueCurve, HueVsSatCurve, SatVsSatCurve and LumVsSatCurve. A key stores time, value, incoming and outgoing tangents, then incoming and outgoing weights. This example is an identity curve.
 
 ```cfg
 SPLINE
@@ -102,11 +100,11 @@ SPLINE
 }
 ```
 
-曲线保留 `range` 字段，按 TUFX 的配置读取约定在归一化的 0 到 1 区间取样。循环曲线跨越首尾插值。同一时间的多个关键帧以最后一个为准，空曲线使用 `zero`。导出 TUFX 时会补齐六个分量、排序并去除无效关键帧。曲线由 ReCam 自行求值，权重和循环边界的画面可能与其他实现有差异。
+ReCam preserves `range` and samples normalized 0–1 coordinates. Loops interpolate across the boundary, duplicate times keep the last key and empty curves use `zero`. TUFX export fills six components, sorts keys and drops invalid entries. Weighting and loop boundaries may differ from other evaluators.
 
-## 独立验证
+## Standalone checks
 
-在仓库根目录运行以下命令，按实际安装位置调整路径。测试调用 KSP 1.12.5 托管程序集自带的 `ConfigNode.Parse`，不会启动游戏或写入安装目录。第一条路径用于装载程序集。可以追加其他安装路径以验证多份已有的 ModuleManager 缓存。
+Run from the repository root. The first directory supplies KSP 1.12.5 assemblies for `ConfigNode.Parse`. Append other installation paths for additional caches. Tests leave game files unchanged and never launch KSP.
 
 ```powershell
 $ksp = 'E:\SteamLibrary\steamapps\common\Kerbal Space Program'
@@ -114,8 +112,8 @@ dotnet build Tests/Profiles/ProfileTests.csproj -c Release "-p:KspRoot=$ksp"
 & ./Tests/Profiles/bin/Release/net472/ProfileTests.exe $ksp
 ```
 
-测试覆盖随包预设、人工构造的边界案例及各个安装的 `GameData/ModuleManager.ConfigCache` 中已生效的根节点，并从缓存记录的来源路径读取原始 cfg。测试只读取游戏 GameData 内的相对路径。若缓存不存在会明确跳过该项，仍会尝试读取 TUFX 的默认预设、纹理表和场景设置。检查内容包括新旧格式、不同系统小数点设置、重复节点、无效数值、曲线、克隆及 TUFX 与 ReCam 两种格式导出后的重新读取。缓存代表上次生成时的配置，不能证明当前游戏中的渲染效果或性能。
+Tests cover bundled and synthetic presets, available ModuleManager cache nodes and source paths under GameData. Missing or unpopulated caches are optional. The suite checks legacy and nested formats, locale differences, duplicates, invalid values, curves, cloning and round trips through both formats. Cache data reflects the last patch run.
 
-需要在独立 Unity 测试中重放本机预设时，运行测试前可把环境变量 `RECAM_PROFILE_FIXTURES` 设置为临时文件路径，例如 `$env:RECAM_PROFILE_FIXTURES = "$PWD\build\profiles.tsv"`。行首的 `p` 标识预设，末列为来源组别（`cache` 补丁后、`source` 原始文件、`test` 人工样例）。`a` 和 `b` 分别记录主副抗锯齿参数，`e` 和 `v` 记录效果开关及属性，`c` 记录曲线参数和关键帧。原始和补丁后可能是同一套预设，统计合计数代表测试次数。图片和随包示例不写入此文件。临时文件仅供本地测试，请勿随发布包分发。
+Set `RECAM_PROFILE_FIXTURES` to a local file such as `build/profiles.tsv` to replay fixtures in Unity. A `p` row identifies the profile and its source (cache, source or test). Rows `a` and `b` store AA, `e` and `v` store effects and values, and `c` stores curves. Counts include repeated sources. Keep fixtures local. They contain no texture data.
 
-格式参考来自 TUFX 公开的 [默认预设](https://github.com/KSPModStewards/TUFX/blob/main/GameData/TUFX/Profiles/TUFX-Default.cfg)、[配置约定](https://github.com/KSPModStewards/TUFX/blob/main/Source/TUFXProfile.cs)、[贴图与曲线字段](https://github.com/KSPModStewards/TUFX/blob/main/Source/PostProcessing/PostProcessEffectSettings.cs) 和 [版本说明](https://github.com/KSPModStewards/TUFX/blob/main/CHANGELOG.md)。ReCam 独立实现读取、模型、缓存和曲线计算，无需分发 TUFX 源码、二进制或预设素材。
+See TUFX [defaults](https://github.com/KSPModStewards/TUFX/blob/main/GameData/TUFX/Profiles/TUFX-Default.cfg), [profile format](https://github.com/KSPModStewards/TUFX/blob/main/Source/TUFXProfile.cs), [textures and curves](https://github.com/KSPModStewards/TUFX/blob/main/Source/PostProcessing/PostProcessEffectSettings.cs) and [release notes](https://github.com/KSPModStewards/TUFX/blob/main/CHANGELOG.md). ReCam implements parsing, caching and curve evaluation independently.
