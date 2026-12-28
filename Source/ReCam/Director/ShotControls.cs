@@ -7,7 +7,18 @@ namespace ReCam
     public sealed partial class ShotDirector
     {
         private string duration = "12", orbit = "180";
-        private bool editing;
+        private bool editing, durationEdited;
+
+        internal void ToggleMove(CameraSettings settings)
+        {
+            if (Playing) Stop();
+            else if (ApplyChanges()) Play(settings);
+        }
+
+        internal void TogglePause()
+        {
+            if (Playing) paused = !paused;
+        }
 
         public void Draw(CameraSettings settings,bool canPlay)
         {
@@ -17,13 +28,10 @@ namespace ReCam
             GUILayout.BeginHorizontal();
             bool enabled=GUI.enabled;
             GUI.enabled=enabled && canPlay;
-            if (GUILayout.Button(Playing ? L.T("重新播放") : L.T("播放")))
-            {
-                if (draft == path.ToString() || AcceptDraft()) Play(settings);
-            }
+            if (GUILayout.Button(Playing ? L.T("重新播放") : L.T("播放") + "   F6") && ApplyChanges()) Play(settings);
             GUI.enabled=enabled && Playing;
-            if (GUILayout.Button(paused ? L.T("继续") : L.T("暂停")) && Playing) paused = !paused;
-            if (GUILayout.Button(L.T("停止"))) Stop();
+            if (GUILayout.Button((paused ? L.T("继续") : L.T("暂停")) + "   F7")) TogglePause();
+            if (GUILayout.Button(L.T("停止") + "   F6")) Stop();
             GUI.enabled=enabled;
             GUILayout.EndHorizontal();
             if (Playing)
@@ -35,7 +43,11 @@ namespace ReCam
             GUILayout.Space(5);
             GUILayout.BeginHorizontal();
             GUILayout.Label(L.T("时长 s"));
-            duration = GUILayout.TextField(duration, 7, GUILayout.Width(65));
+            string seconds = GUILayout.TextField(duration, 10, GUILayout.Width(78));
+            if (seconds != duration) { duration = seconds; durationEdited = true; }
+            if (GUILayout.Button(L.T("应用路径"))) ApplyChanges();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
             GUILayout.Label(L.T("环绕角 °"));
             orbit = GUILayout.TextField(orbit, 7, GUILayout.Width(75));
             GUILayout.EndHorizontal();
@@ -68,18 +80,34 @@ namespace ReCam
             GUILayout.Label(L.T("秒，环绕角，俯仰角，距离 m，焦距 mm"));
             draft = GUILayout.TextArea(draft, 8192, GUILayout.MinHeight(96));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(L.T("应用路径"))) AcceptDraft();
-            if (GUILayout.Button(L.T("撤销编辑"))) draft = path.ToString();
+            if (GUILayout.Button(L.T("应用路径"))) ApplyChanges();
+            if (GUILayout.Button(L.T("撤销编辑"))) ResetDraft();
             if (GUILayout.Button(L.T("复制"))) GUIUtility.systemCopyBuffer = draft;
             GUILayout.EndHorizontal();
         }
 
-        private bool AcceptDraft()
+        private void ResetDraft()
         {
-            string message = Import(draft);
-            if (message == null) return true;
-            Status = message;
-            return false;
+            draft = path.ToString();
+            duration = path.Duration.ToString("0.######", CultureInfo.InvariantCulture);
+            durationEdited = false;
+        }
+
+        private bool ApplyChanges()
+        {
+            bool edited = draft != path.ToString();
+            if (!edited && !durationEdited) return true;
+            ShotPath next = path;
+            string error = edited ? ShotPath.Parse(draft, out next) : null;
+            if (error == null && durationEdited)
+            {
+                double.TryParse(duration.Replace(',', '.'), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double seconds);
+                error = next.Retime(seconds, out next);
+            }
+            if (error != null) { Status = error; return false; }
+            SetPath(next, !edited && groundMode);
+            return true;
         }
 
         private static float Slide(string label, float current, float min, float max)
@@ -121,7 +149,7 @@ namespace ReCam
         }
 
         private static bool Number(string text, float min, float max, out float number) =>
-            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number)
+            float.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out number)
             && number >= min && number <= max;
     }
 }

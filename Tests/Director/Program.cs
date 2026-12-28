@@ -49,6 +49,21 @@ internal static class Program
         Check(Parse(rows.ToString()).Count == 32, "max keys");
         Check(ShotPath.Parse(rows + "32,0,0,8,50", out _) != null, "reject excess keys");
         var uneven = Parse("0,0,0,12,50\n3.7,275,87,400,800\n4,530,-84,60,12\n20,-180,10,120,110");
+        foreach (double length in new[] { .5, 6.25, 20, 300 })
+        {
+            Check(uneven.Retime(length, out var resized) == null && resized.Duration == length &&
+                resized.Count == uneven.Count && uneven.Duration == 20, "retime endpoints");
+            var saved = Parse(resized.ToString());
+            for (int i = 0; i <= 100; i++)
+            {
+                var a = uneven.Sample(i * .2);
+                var b = saved.Sample(i * length / 100);
+                Check(Close(a.Yaw, b.Yaw) && Close(a.Pitch, b.Pitch) && Close(a.Distance, b.Distance)
+                    && Close(a.Focal, b.Focal), "retime preserves motion and zoom");
+            }
+        }
+        foreach (double length in new[] { 0, .499, 300.1, double.NaN, double.PositiveInfinity })
+            Check(uneven.Retime(length, out var invalidPath) != null && invalidPath == null, "invalid duration");
         Check(Close(uneven.Sample(3.7).Distance, 400) && Close(uneven.Sample(4).Focal, 12), "through keys");
         double dl = (uneven.Sample(3.7).Yaw - uneven.Sample(3.699999).Yaw) / .000001;
         double dr = (uneven.Sample(3.700001).Yaw - uneven.Sample(3.7).Yaw) / .000001;

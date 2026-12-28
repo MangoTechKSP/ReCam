@@ -112,11 +112,11 @@ namespace ReCam
             }
             if(s.RecordingCamera)
             {
-                GUILayout.Label(L.T("运镜录制中")+"    "+(s.Timecode-s.Edit.Start).ToString("0.00")+" s   /   "+
-                    (s.Edit.End-s.Edit.Start).ToString("0.00")+" s    ·    "+s.Edit.Speed.ToString("0.###")+"×",title);
+                GUILayout.Label(L.T("运镜录制中")+"    "+s.Edit.OutputSeconds(s.Timecode-s.Edit.Start).ToString("0.00")+" s   /   "+
+                    s.Edit.OutputDuration.ToString("0.00")+" s    ·    "+s.Edit.Speed.ToString("0.###")+"×",title);
                 GUILayout.BeginHorizontal();
-                if(GUILayout.Button(L.T(s.Play?"暂停构图":"继续录制"))) HandlePlaybackKey();
-                if(GUILayout.Button(L.T("结束运镜"))) Guard(s.FinishCamera);
+                if(GUILayout.Button(L.T(s.Play?"暂停构图":"继续录制")+"   F7")) HandlePlaybackKey();
+                if(GUILayout.Button(L.T("结束运镜")+"   F6")) ToggleCameraTake();
                 if(GUILayout.Button(L.T("放弃本次运镜"))) s.DiscardCamera();
                 GUILayout.EndHorizontal();
                 if(!s.RecordingCamera) return;
@@ -125,7 +125,7 @@ namespace ReCam
                 return;
             }
             GUILayout.BeginHorizontal();
-            if(GUILayout.Button(L.T(s.Play?"暂停":"播放"))) HandlePlaybackKey();
+            if(GUILayout.Button(L.T(s.Play?"暂停":"播放")+"   F7")) HandlePlaybackKey();
             if(GUILayout.Button(L.T("前一帧"))) s.Seek(s.Timecode-s.PlaybackPlan.Step);
             if(GUILayout.Button(L.T("后一帧"))) s.Seek(s.Timecode+s.PlaybackPlan.Step);
             if(GUILayout.Button(L.T("退出预览"))) s.Leave();
@@ -150,12 +150,13 @@ namespace ReCam
             if(GUILayout.Button(L.T("出点")+"   "+edit.End.ToString("F3")) && s.Timecode>edit.Start) edit.End=s.Timecode;
             if(GUILayout.Button("↺",GUI.skin.FindStyle("ReCamReset") ?? GUI.skin.button,GUILayout.Width(44))) { edit.Start=0; edit.End=track.Duration; }
             GUILayout.EndHorizontal();
-            GUILayout.Label(L.T("先选入点和出点，再点录制运镜。实飞保持暂停。"),dim);
+            float length=(float)edit.OutputDuration;
+            float max=(float)edit.OutputSeconds(track.Duration-edit.Start);
+            float requested=Number(L.T("运镜时长 s"),length,Math.Min(.01f,max),max,true,reset:max,capAtMax:true);
+            if(requested!=length) edit.SetOutputDuration(requested,track.Duration);
+            GUILayout.Label(L.T("按成片秒数调整出点。实飞保持暂停。")+"    ≤ "+max.ToString("0.##")+" s",dim);
             GUILayout.BeginHorizontal();
-            if(GUILayout.Button("●   "+L.T("录制运镜")))
-            {
-                Guard(s.StartCamera); takesOpen=false; studioPage=0; scroll=Vector2.zero;
-            }
+            if(GUILayout.Button("●   "+L.T("录制运镜")+"   F6")) ToggleCameraTake();
             if(GUILayout.Button(L.T("运镜记录")))
             {
                 takesOpen=!takesOpen; takePage=0;
@@ -192,6 +193,14 @@ namespace ReCam
             if(studioPage==0) CameraControls(s);
             KeyControls(s);
         }
+        void ToggleCameraTake()
+        {
+            if(studio.RecordingCamera) { Guard(studio.FinishCamera); return; }
+            Guard(studio.StartCamera);
+            if(!studio.RecordingCamera) return;
+            takesOpen=false; studioPage=0; scroll=Vector2.zero; editing="";
+        }
+
         void Guard(Action action)
         {
             try { action(); } catch(Exception error) { studio.Report(error); }

@@ -97,12 +97,17 @@ namespace ReCam
         {
             string error = ShotPath.Parse(raw, out ShotPath imported);
             if (error != null) return error;
+            SetPath(imported, false);
+            return null;
+        }
+
+        private void SetPath(ShotPath imported, bool ground)
+        {
             Stop();
             path = imported;
-            draft = path.ToString();
-            groundMode = false;
+            ResetDraft();
+            groundMode = ground;
             Status = "已载入 " + path.Count + " 帧，共 " + path.Duration.ToString("0.##") + " 秒。";
-            return null;
         }
 
         private static bool ExternalView => HighLogic.LoadedSceneIsFlight && FlightGlobals.ready &&

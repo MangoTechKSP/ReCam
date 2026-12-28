@@ -132,6 +132,27 @@ namespace ReCam.PauseSupport
             return selected && (selected.GetComponent<UnityEngine.UI.InputField>() || selected.GetComponent<TMPro.TMP_InputField>());
         }
 
+        internal static KeyCode MotionKey(string panelLock, string studioLock)
+        {
+            KeyCode key = Input.GetKeyDown(KeyCode.F6) ? KeyCode.F6 :
+                Input.GetKeyDown(KeyCode.F7) ? KeyCode.F7 : KeyCode.None;
+            if (key == KeyCode.None || !Application.isFocused || Settings.Held() != 0 || Typing())
+                return KeyCode.None;
+            // A user binding takes precedence regardless of MonoBehaviour update order.
+            if (active != null && (active.leaving || active.capturing || active.window.Listening ||
+                active.settings.Pressed())) return KeyCode.None;
+            // Preview and panel locks must not mask a second window's keyboard lock.
+            if (InputLockManager.IsAllLocked(ControlTypes.KEYBOARDINPUT))
+            {
+                ulong other = 0;
+                foreach (var item in InputLockManager.lockStack)
+                    if (item.Key != panelLock && item.Key != studioLock) other |= item.Value;
+                const ulong keyboard = (ulong)ControlTypes.KEYBOARDINPUT;
+                if ((other & keyboard) == keyboard) return KeyCode.None;
+            }
+            return key;
+        }
+
         void Update()
         {
             if (leaving) return;

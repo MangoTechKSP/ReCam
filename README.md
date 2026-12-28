@@ -1,4 +1,4 @@
-# ReCam 1.0.8
+# ReCam 1.0.9
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -27,6 +27,17 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 
 For detailed settings, see [optics](docs/optics.md), [glints](docs/glints.md), [color grading](docs/color.md), [depth and antialiasing](docs/spatial.md) and the [camera API](docs/camera-api.md).
 
+## Camera move shortcuts
+
+| Where | F6 | F7 |
+| --- | --- | --- |
+| External flight with **Camera simulation** enabled | Play or stop the current [Motion path](docs/director.md) | Pause or resume the move |
+| **Preview reshoot** | Start recording a camera move or finish and save it | Pause or resume playback, including during a take |
+
+The shortcuts work with the interface hidden. Use the keys without modifiers. If you assigned either key to built-in EasyPause, that binding takes priority.
+
+In **Motion**, enter **Duration s** (0.5–300 seconds) and choose **Apply path** or press **F6** to play. ReCam scales the timing of the current path, including imported keyframes, while preserving the framing and zoom.
+
 ## High-resolution screenshots
 
 Open **Alt + F8 → Settings** or the toolbar gear and enable **High-resolution screenshots (default F1)**. This is off by default. The panel shows the estimated PNG size. Use KSP's screenshot binding, including any remap. Press F2 first for a clean view. KSP keeps its normal numbering in the game's `Screenshots` folder.
@@ -37,7 +48,7 @@ ReCam selects an integer multiplier from recent frame times, VRAM and texture li
 
 1. Before launch, choose **Replay → Reshoot flight → Record flight path**. After the maneuver, click **Stop and save**. **Video capture** saves only the original view, and flight continues during video playback.
 2. **Preview reshoot** waits for KSP to pause live flight. Set the in and out points and **Playback and export speed**. Right-drag to orbit, scroll to change distance and use Shift + scroll for focal length. In **Drone**, hold the right mouse button outside the panel, fly with WASD and use Q to descend or E to climb. In Drone and forward views, scrolling alone changes focal length.
-3. Select **Record camera move** to play from the in point. Use **Pause to reframe** and **Resume recording** as needed. Reaching the out point, clicking **Finish take** or pressing Esc saves the move in `CameraTakes/`. **Discard take** restores the previous camera. Open **Camera takes** to reuse a saved move. To animate manually, set keyframes with **Add or update**, enable **Follow keyframes** and click **Save camera setup** to write `camera.csv`.
+3. Set **Move duration (s)** in seconds of finished video. ReCam keeps the in point and adjusts the out point. At 0.25×, an 8-second move uses 2 seconds of flight. Press **F6** or select **Record camera move**. Use **F7** to pause and reframe. Reaching the out point, pressing **F6** again or pressing **Esc** saves the move in `CameraTakes/`. **Discard take** restores the previous camera. Open **Camera takes** to reuse a saved move. To animate manually, set keyframes with **Add or update**, enable **Follow keyframes** and click **Save camera setup** to write `camera.csv`.
 4. Under **Offline render**, choose **4K 120 · Full resolution** to render SDR. For experimental Dolby Vision, click **Render in Dolby Vision** to select the 4K120 HDR preset, review the disk estimate, then click **Export MP4 / Dolby Vision 8.1**. Both presets enable **Full-quality playback**. Preview slows down under load to avoid skipping poses. At 120 fps, a one-second shot at 0.25× yields four seconds and 480 frames. Turn full-quality playback off for a lighter preview up to 720p.
 
 The Lens panel, quick camera menu and reshoot panel all offer 8–2000 mm controls. Adjusting live focal length enables camera simulation when the camera is available. Outside camera recording, press Esc to leave the preview. Stay in flight until export finishes or cancel the export in the panel.

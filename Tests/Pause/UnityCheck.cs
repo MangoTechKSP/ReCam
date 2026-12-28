@@ -236,6 +236,31 @@ namespace ReCam.PauseSupport
             Check(bar.Hovered == 6 && bar.Pointed(bar.Bounds(0).center,false), "hover and hit test");
             bar.Focus(Vector2.zero, .5f);
             var window = (SettingsWindow)typeof(Flight).GetField("window", BindingFlags.Instance|BindingFlags.NonPublic).GetValue(flight);
+            KeyCode Motion() => Flight.MotionKey("Panel", "Studio");
+            Input.key=KeyCode.F6;
+            Check(Motion()==KeyCode.F6, "start and finish camera move");
+            Input.modifier=KeyCode.LeftAlt;
+            Check(Motion()==KeyCode.None, "ignore modified motion shortcut");
+            Input.modifier=KeyCode.None;
+            window.Listening=true;
+            Check(Motion()==KeyCode.None, "motion shortcut during capture");
+            window.Listening=false;
+            window.Bind(KeyCode.F6,0);
+            Check(Motion()==KeyCode.None, "pause binding takes priority");
+            Input.key=KeyCode.F7;
+            InputLockManager.SetControlLock(ControlTypes.KEYBOARDINPUT,"Studio");
+            InputLockManager.SetControlLock(ControlTypes.KEYBOARDINPUT,"Panel");
+            Check(Motion()==KeyCode.F7, "pause a move under reshoot and panel locks");
+            InputLockManager.SetControlLock(ControlTypes.KEYBOARDINPUT,"Text input");
+            Check(Motion()==KeyCode.None, "ignore motion shortcut under another lock");
+            InputLockManager.RemoveControlLock("Text input");
+            InputLockManager.RemoveControlLock("Panel");
+            InputLockManager.RemoveControlLock("Studio");
+            Application.isFocused=false;
+            Check(Motion()==KeyCode.None, "ignore unfocused motion shortcut");
+            Application.isFocused=true;
+            Input.key=KeyCode.None;
+            Debug.Log("[PauseTest] Camera move keys, capture, focus, conflicts and locks passed");
             window.Bind(KeyCode.Pause,0);
             window.Area.y=304; // Keep both controls visible in the compact preview.
             launcher.Button.Open();
@@ -285,6 +310,9 @@ namespace ReCam.PauseSupport
             Check(ToolbarProbe.Frozen,"ignore shortcut under stock pause");
             FlightDriver.Pause = false;
             GameEvents.onHideUI.Fire();
+            Input.key=KeyCode.F6;
+            Check(Motion()==KeyCode.F6, "camera move with hidden interface");
+            Input.key=KeyCode.Pause;
             yield return null;
             Input.key = KeyCode.None;
             Check(!ToolbarProbe.Frozen,"hotkey resume with hidden UI");
@@ -307,7 +335,7 @@ namespace ReCam.PauseSupport
             GameEvents.onGameSceneLoadRequested.Fire();
             still = steps;
             yield return new WaitForSeconds(.15f);
-            Check(!ToolbarProbe.Attached && InputLockManager.Locks.Count == 0 && steps > still,"departure cleanup");
+            Check(!ToolbarProbe.Attached && InputLockManager.lockStack.Count == 0 && steps > still,"departure cleanup");
             flight.enabled = false;
             flight.enabled = true;
             Check(!ToolbarProbe.Frozen && ToolbarProbe.Hint.Contains("Ctrl+K"),"saved key and fresh state");
@@ -315,7 +343,7 @@ namespace ReCam.PauseSupport
             ToolbarProbe.Click();
             yield return null;
             flight.enabled = false;
-            Check(!launcher.Button && !ToolbarProbe.Attached && InputLockManager.Locks.Count == 0,"disable cleanup");
+            Check(!launcher.Button && !ToolbarProbe.Attached && InputLockManager.lockStack.Count == 0,"disable cleanup");
             CheckLayouts(false);
             bar.Dispose();
             bar = null;
@@ -344,7 +372,7 @@ namespace ReCam.PauseSupport
             yield return null;
             ToolbarProbe.Click();
             Check(!duplicate.enabled && !launcher.Button && ToolbarProbe.Hint=="Standalone" &&
-                external==1 && InputLockManager.Locks.Count==0,"standalone addon wins");
+                external==1 && InputLockManager.lockStack.Count==0,"standalone addon wins");
             detach();
             Debug.Log("[PauseTest] Playback priority under pause/keyboard lock, migration and standalone exclusion passed");
             Debug.Log("[PauseTest] Flight fixture passed, both toggle directions, capture, locks, hidden UI and scene teardown");

@@ -127,6 +127,18 @@ namespace ReCam
         internal bool Continuous;
         internal EditTrack(double length) { End=length; }
 
+        // Match FramePlan's decimal conversion so a speed such as 0.1x does not
+        // add an extra output frame when the requested duration is exact.
+        internal double OutputSeconds(double sourceSeconds) => sourceSeconds/(double)(decimal)Speed;
+        internal double OutputDuration => OutputSeconds(End-Start);
+        internal void SetOutputDuration(float seconds,double length)
+        {
+            if(!(seconds>0) || float.IsInfinity(seconds) || !(length>Start)) return;
+            double end=seconds>=(float)OutputSeconds(length-Start)
+                ? length : Math.Min(length,Start+(double)((decimal)seconds*(decimal)Speed));
+            if(end>Start) End=end;
+        }
+
         internal int Index(double seconds)
         {
             int lo=0,hi=keys.Count;

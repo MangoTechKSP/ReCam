@@ -7,7 +7,7 @@ namespace ReCam
 {
     internal sealed class FlightStudio : IDisposable
     {
-        const string Lock="MangoTech.ReCam.FlightStudio";
+        internal const string Lock="MangoTech.ReCam.FlightStudio";
         readonly object owner;
         internal readonly string Root=RecordingPaths.Flights(KSPUtil.ApplicationRootPath);
         internal FlightTrack Track { get; private set; }

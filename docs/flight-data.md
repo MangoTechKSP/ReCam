@@ -9,10 +9,12 @@ Return to the same celestial body, preferably near the original location with th
 ## Recording camera moves during playback
 
 1. Select a flight or use the latest track. Stop Camera Tools and select **Preview reshoot**. ReCam waits for KSP to pause live flight. On exit it releases only the pause it initiated.
-2. Scrub or step by frame. Mark the in and out points. Reset beside them restores the full range. Choose playback and export speed and frame the opening shot.
-3. **Record camera move** starts at the in point. Use **Pause to reframe** and **Resume recording** to adjust angle, zoom and position without adding duration. The toolbar and [built-in EasyPause](replay.md) also control playback.
-4. Reaching the out point saves the move. **Finish take** or Esc saves a partial move. If too short, play further first. **Discard take** restores the original framing. Return to the in point to review.
+2. Scrub or step by frame. Mark the in point and choose playback and export speed. Set **Move duration (s)** or mark the out point directly. Reset beside the duration extends the move to the end of the recording. Reset beside the in and out points restores the entire flight.
+3. **F6** or **Record camera move** starts at the in point. Press **F7** to pause and reframe, then press it again to resume. The toolbar and [built-in EasyPause](replay.md) also control playback.
+4. Reaching the out point saves the move. **F6**, **Finish take** or **Esc** saves a partial move. If too short, play further first. **Discard take** restores the original framing. Return to the in point to review.
 5. Open **Camera takes** to load `CameraTakes/camera-*.csv`. Restore the previous view if needed. **Save camera setup** writes the default edit to `camera.csv`.
+
+The duration field and recording counter use seconds of finished video. Pausing to reframe adds no time. With an in point of 10 seconds and a speed of 0.25×, setting an 8-second move puts the out point at 12 seconds. Changing speed afterward keeps both points fixed and updates the displayed duration. The maximum is the remaining flight time divided by the selected speed.
 
 Moves store camera parameters at track times. Stationary samples merge. At 2048 samples the recorder simplifies intermediate points while preserving turns, pauses and mode changes. Split long or fast moves into sections. Esc ends an active take before it exits preview.
 

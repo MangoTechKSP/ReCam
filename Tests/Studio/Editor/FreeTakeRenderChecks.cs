@@ -33,6 +33,30 @@ namespace ReCam.EditorTools
             }
         }
 
+        static void Duration()
+        {
+            var edit=new EditTrack(12){Start=2,Speed=.25f};
+            edit.SetOutputDuration(8,12);
+            Check(edit.Start==2 && edit.End==4 && edit.OutputDuration==8 &&
+                edit.OutputSeconds(1)==4,"slow motion duration and counter");
+            var take=new FreeTake(edit,edit.Start);
+            var saved=Reload(take.Finish(4),12);
+            Check(saved.Start==2 && saved.End==4 && saved.OutputDuration==8,"timed take");
+            edit.Speed=2;
+            edit.SetOutputDuration(4.5f,12);
+            Check(edit.Start==2 && edit.End==11 && edit.OutputDuration==4.5,"accelerated duration");
+            foreach(float bad in new[]{0,-1,float.NaN,float.PositiveInfinity}) edit.SetOutputDuration(bad,12);
+            Check(edit.End==11,"invalid duration leaves trim intact");
+            edit.SetOutputDuration(20,12);
+            Check(edit.Start==2 && edit.End==12 && edit.OutputDuration==5,"clamp to source");
+            foreach(float speed in new[]{.05f,.1f,.7f,1f,5f})
+            {
+                edit.Speed=speed;
+                edit.SetOutputDuration(1.1f,12);
+                Check(new FramePlan(edit.Start,edit.End,60,speed).Count==66,"exact output frames at "+speed);
+            }
+        }
+
         static void Session()
         {
             string folder=Path.Combine(Root,"test-flight-"+Guid.NewGuid().ToString("N"));
@@ -182,10 +206,11 @@ namespace ReCam.EditorTools
 
         public static void Run()
         {
+            Duration();
             PauseAndRestore();
             Session();
             int frames=Slow(),keys=Long();
-            UnityEngine.Debug.Log("[ReCamTest] Free take: holds, pause, cuts, original, session, save/load, "+
+            UnityEngine.Debug.Log("[ReCamTest] Free take: duration, holds, pause, cuts, original, session, save/load, "+
                 frames+" slow frames, 60001 samples -> "+keys+" keys passed");
         }
     }

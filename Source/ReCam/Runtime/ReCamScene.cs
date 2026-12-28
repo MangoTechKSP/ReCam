@@ -119,6 +119,22 @@ namespace ReCam
             return true;
         }
 
+        void MotionShortcuts()
+        {
+            if(failed || state.Scene!=Flight || !HighLogic.LoadedSceneIsFlight || replay.Playing ||
+               studio.Exposing || studio.Encoding || (!studio.Viewing && FlightDriver.Pause)) return;
+            var key=PauseSupport.Flight.MotionKey(LockName,FlightStudio.Lock);
+            if(key==KeyCode.None || (!hidden && visible && (options || selecting || editing!=""))) return;
+            if(studio.Viewing)
+            {
+                if(!FlightDriver.Pause || ShotDirector.CameraToolsActive) return;
+                if(key==KeyCode.F6) ToggleCameraTake();
+                else HandlePlaybackKey();
+            }
+            else if(key==KeyCode.F7) director.TogglePause();
+            else if(director.Playing || (LensActive && !ShotDirector.CameraBusy)) director.ToggleMove(state.Lens);
+        }
+
         void BindApi()
         {
             CameraApi.Attach(this,()=>state.Lens.FocalLength,SetFocalLength);
@@ -161,6 +177,8 @@ namespace ReCam
             if(!running) return;
             if(state.HighQualityScreenshots) screenshots.Tick();
             replay.Tick();
+            // Handle finish before Tick can auto-save at the out point.
+            MotionShortcuts();
             studio.Tick();
             if (replay.Playing && Input.GetKeyDown(KeyCode.Escape)) replay.Stop();
             UpdateUI();
