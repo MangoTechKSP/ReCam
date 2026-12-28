@@ -96,14 +96,12 @@ Shader "Hidden/ReCam/Finish"
         }
         float exposure()
         {
-            UNITY_BRANCH if (_UseExposure>0) return tex2D(_EV,float2(.5,.5)).r;
-            return 1;
+            float gain=1;
+            UNITY_BRANCH if (_UseExposure>0) gain=tex2Dlod(_EV,float4(.5,.5,0,0)).r;
+            return gain;
         }
         float3 applyLight(float3 color, float2 uv, float2 screenUV, float4 drop)
         {
-            // Display-space effects need no round trip through linear light.
-            UNITY_BRANCH if (_UseExposure==0 && _GlintOn==0 && _Bloom.a==0 &&
-                _Airlight.x<=0 && _WetLens==0 && _Grade==0) return max(0,color);
             color=linearRGB(color)*exposure();
             UNITY_BRANCH if (_GlintOn>0) color+=tex2D(_Glints,uv).rgb;
             UNITY_BRANCH if (_Bloom.a>0)
@@ -138,7 +136,10 @@ Shader "Hidden/ReCam/Finish"
             float3 color = src.rgb;
             UNITY_BRANCH if (_Fringe.x>0) color = fringe(uv, p*dot(p,p)*_Fringe.x, src.rgb);
             UNITY_BRANCH if (_Sharpness>0) color += sharpen(uv,src.rgb)-src.rgb;
-            color = applyLight(color,uv,i.uv,drop);
+            // Display-space effects need no round trip through linear light.
+            UNITY_BRANCH if (_UseExposure>0 || _GlintOn>0 || _Bloom.a>0 ||
+                _Airlight.x>0 || _WetLens>0 || _Grade>0) color=applyLight(color,uv,i.uv,drop);
+            else color=max(0,color);
             UNITY_BRANCH if (_Vignette.w>0)
                 color=lerp(color,_VColor.rgb,_Vignette.w*(1-tex2D(_Mask,i.uv).a));
             else if (_Vignette.x>0)
