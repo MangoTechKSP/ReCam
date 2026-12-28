@@ -18,13 +18,14 @@ float2 cameraUV(float2 uv)
     return saturate(uv);
 }
 
-float2 velocity(float2 uv)
+bool tryVelocity(float2 uv, out float2 v)
 {
-    float2 v = tex2Dlod(_CameraMotionVectorsTexture, float4(cameraUV(uv), 0, 0)).xy;
+    v = tex2Dlod(_CameraMotionVectorsTexture, float4(cameraUV(uv), 0, 0)).xy;
     #if UNITY_UV_STARTS_AT_TOP
         if (_MainTex_TexelSize.y < 0) v.y = -v.y;
     #endif
-    return all(abs(v) <= 1) ? v : float2(0, 0);
+    // A missing vector is not evidence that this pixel was stationary.
+    return all(abs(v) <= 1);
 }
 
 float metres(float2 uv)
@@ -158,6 +159,7 @@ float4 fragReflection(v2f_img i) : SV_Target
     int steps = (int)_Ray.x;
     float endDistance = _Ray.z;
     if (dir.z < -.0001) endDistance = min(endDistance, (_View.z - start.z) / dir.z);
+    if (dir.z > .0001) endDistance = min(endDistance, (_View.w - start.z) / dir.z);
     if (endDistance <= footprint * 2) return 0;
     float oldDistance = footprint;
     [loop] for (int j = 1; j <= steps; ++j)
@@ -167,21 +169,26 @@ float4 fragReflection(v2f_img i) : SV_Target
         float3 pointOnRay = start + travel * dir;
         float2 uv = projectPoint(pointOnRay);
         if (any(uv < 0) || any(uv > 1)) break;
-        float delta = pointOnRay.z - metres(uv);
-        if (delta > 0 && delta < thickness + travel - oldDistance)
+        float surface = metres(uv);
+        float delta = pointOnRay.z - surface;
+        if (surface < _View.w * .9999 && delta > 0 && delta < thickness + travel - oldDistance)
         {
             // Refine a possible crossing before accepting the material thickness test.
-            float lo = oldDistance, hi = travel;
+            float lo = oldDistance, hi = travel, error = delta;
             [unroll] for (int j2 = 0; j2 < 4; ++j2)
             {
                 float m = .5 * (lo + hi);
                 float3 q = start + m * dir;
-                if (q.z > metres(projectPoint(q))) hi = m;
+                float sampleZ = metres(projectPoint(q));
+                if (sampleZ < _View.w * .9999 && q.z > sampleZ)
+                {
+                    hi = m;
+                    error = q.z - sampleZ;
+                }
                 else lo = m;
             }
             float3 hit = start + hi * dir;
             float2 hitUV = projectPoint(hit);
-            float error = hit.z - metres(hitUV);
             if (error >= 0 && error < thickness)
             {
                 float2 border = min(hitUV, 1 - hitUV);
@@ -239,21 +246,31 @@ float4 fragLens(v2f_img i) : SV_Target
 float4 fragShutter(v2f_img i) : SV_Target
 {
     float4 base = readScene(i.uv);
-    float2 span = velocity(i.uv) * _Shutter.x;
-    float speed = length(span * _MainTex_TexelSize.zw);
-    if (speed < .6) return base;
+    float2 v;
+    if (!tryVelocity(i.uv, v)) return base;
+    float2 span = v * _Shutter.x;
+    float2 pixels = span * _MainTex_TexelSize.zw;
+    float speedSq = dot(pixels, pixels);
+    // A one-tap shutter only resamples the centre. Skip depth and the loop.
+    [branch] if (speedSq <= 1) return base;
+    float speed = sqrt(speedSq);
     span *= min(1, 96 / speed);
     int count = (int)min(_Shutter.y, ceil(speed));
     float z = metres(i.uv);
-    float3 sum = base.rgb;
-    float weight = 1;
-    [loop] for (int j = 0; j < count; ++j)
+    // Odd counts have a centre tap already in hand. Preserve its weight
+    // without fetching either colour or depth again.
+    int pairs = count >> 1;
+    float weight = 1 + (count & 1);
+    float3 sum = base.rgb * weight;
+    float2 stepUV = span / count;
+    float invDepth = 8 / max(z, .0001);
+    [loop] for (int j = 0; j < pairs; ++j)
     {
-        float2 q = i.uv + span * ((j + .5) / count - .5);
-        float sampleZ = metres(q);
-        float w = saturate(1 - 8 * abs(sampleZ - z) / max(z, .0001));
-        sum += readScene(q).rgb * w;
-        weight += w;
+        float2 offset = stepUV * (.5 * (count - 1) - j);
+        float2 a = i.uv - offset, b = i.uv + offset;
+        float2 w = saturate(1 - abs(float2(metres(a), metres(b)) - z) * invDepth);
+        sum += readScene(a).rgb * w.x + readScene(b).rgb * w.y;
+        weight += w.x + w.y;
     }
     return float4(sum / weight, base.a);
 }

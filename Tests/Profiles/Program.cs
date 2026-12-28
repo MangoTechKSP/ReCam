@@ -42,21 +42,27 @@ internal static partial class Program
         Settings();
         string fixture = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
             "..", "..", "..", "..", "..", "GameData", "ReCam", "Profiles", "ReCam.cfg"));
-        TestDatabase(fixture, ConfigNode.Parse(File.ReadAllText(fixture)));
         string tsvPath = Environment.GetEnvironmentVariable("RECAM_PROFILE_FIXTURES");
         var tsv = string.IsNullOrWhiteSpace(tsvPath) ? null : new StringBuilder();
+        TestDatabase(fixture, ConfigNode.Parse(File.ReadAllText(fixture)), tsv, "source");
         TestContract(tsv);
         foreach (var root in roots)
         {
             string path = Path.Combine(root, "GameData", "ModuleManager.ConfigCache");
             var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (File.Exists(path)) TestDatabase(path, ReadCache(path,paths), tsv);
+            if (File.Exists(path))
+            {
+                var data = ReadCache(path, paths);
+                if (data.HasNode("TUFX_PROFILE") || data.HasNode("RECAM_PROFILE"))
+                    TestDatabase(path, data, tsv, "cache");
+                else Console.WriteLine("No optional TUFX or ReCam profiles in " + path);
+            }
             else Console.WriteLine("Skipped missing optional ModuleManager cache " + path);
             TestInstalledFiles(root,paths,tsv);
         }
         if (tsv != null)
         {
-            if (tsv.Length == 0) throw new InvalidOperationException("No cache profiles to export.");
+            if (tsv.Length == 0) throw new InvalidOperationException("No profile fixtures to export.");
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(tsvPath)));
             File.WriteAllText(tsvPath, tsv.ToString(), new UTF8Encoding(false));
             Console.WriteLine("Wrote editor fixtures to " + tsvPath);
@@ -98,6 +104,7 @@ internal static partial class Program
         }
     }
 }").GetNode("RECAM_STATE");
+        Check(new Library(false,Entries(),null).Language==2,"English on a fresh install");
         var a=new Library(true,Entries(),old);
         a.Switch("FlightSceneProfile");
         Check(a.TopBar && a.TopItems==31 && a.TopHintHeight==96 && a.TopDuration==.36f && a.TopScale==1,"New toolbar defaults");
@@ -285,7 +292,7 @@ internal static partial class Program
         return ConfigNode.Parse(selected.ToString());
     }
 
-    private static void TestDatabase(string file, ConfigNode data, StringBuilder tsv = null)
+    private static void TestDatabase(string file, ConfigNode data, StringBuilder tsv, string origin)
     {
         var warnings = new List<string>();
         var profiles = ProfileLoader.Load(data.GetNodes, warnings.Add);
@@ -296,7 +303,7 @@ internal static partial class Program
         foreach (var profile in profiles)
         {
             RoundTrip(profile);
-            if (tsv != null) AppendFixture(tsv, profile,"cache");
+            if (tsv != null) AppendFixture(tsv, profile, origin);
             foreach (var effect in profile.Effects.Values)
             {
                 ++effects;

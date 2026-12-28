@@ -2,24 +2,27 @@ float4 _Fast, _Morph, _Temporal;
 float _Phase;
 sampler2D _History;
 
-float luma(float2 uv)
+float compressedLuma(float3 rgb)
 {
-    float l = max(0, brightness(readScene(uv).rgb));
+    float l = max(0, brightness(rgb));
     return l / (1 + l);
 }
+float luma(float2 uv) { return compressedLuma(readScene(uv).rgb); }
 
 float4 fragFast(v2f_img i) : SV_Target
 {
     float2 p = i.uv;
     float2 dx = float2(pixelSize().x, 0), dy = float2(0, pixelSize().y);
     float4 base = readScene(p);
-    float l = luma(p - dx), r = luma(p + dx), b = luma(p - dy), t = luma(p + dy);
-    float m = max(0, brightness(base.rgb));
-    m /= 1 + m;
+    float4 left = readScene(p - dx), right = readScene(p + dx);
+    float4 bottom = readScene(p - dy), top = readScene(p + dy);
+    float l = compressedLuma(left.rgb), r = compressedLuma(right.rgb);
+    float b = compressedLuma(bottom.rgb), t = compressedLuma(top.rgb);
+    float m = compressedLuma(base.rgb);
     float hi = max(m, max(max(l, r), max(b, t)));
     float lo = min(m, min(min(l, r), min(b, t)));
     float contrast = hi - lo;
-    if (contrast < max(.016, hi * .09)) return base;
+    [branch] if (contrast < max(.016, hi * .09)) return base;
     float2 tangent = float2(t - b, l - r);
     float2 along = tangent / max(.01, max(abs(tangent.x), abs(tangent.y))) * pixelSize();
     float4 shortPair = .5 * (readScene(p + along * .5) + readScene(p - along * .5));
@@ -27,11 +30,10 @@ float4 fragFast(v2f_img i) : SV_Target
     if (_Fast.x < .5)
     {
         float4 longPair = .5 * (readScene(p + along * 1.4) + readScene(p - along * 1.4));
-        float check = max(0, brightness(longPair.rgb));
-        check /= 1 + check;
+        float check = compressedLuma(longPair.rgb);
         if (check >= lo && check <= hi) result = lerp(shortPair, longPair, .35);
         float subpixel = saturate(abs(m - (l + r + b + t) * .25) / contrast);
-        float4 average = (readScene(p - dx) + readScene(p + dx) + readScene(p - dy) + readScene(p + dy)) * .25;
+        float4 average = (left + right + bottom + top) * .25;
         result = lerp(result, average, .32 * subpixel * subpixel);
     }
     if (_Fast.y > .5) result.a = base.a;
@@ -120,9 +122,10 @@ float4 fragTemporal(v2f_img i) : SV_Target
 {
     float2 p = i.uv;
     float2 dx = float2(pixelSize().x, 0), dy = float2(0, pixelSize().y);
-    float2 v = velocity(p);
-    float2 prevUV = p - v;
     float4 base = readScene(p);
+    float2 v;
+    if (!tryVelocity(p, v)) return base;
+    float2 prevUV = p - v;
     if (any(prevUV <= 0) || any(prevUV >= 1)) return base;
     float3 m = opponent(base.rgb);
     float3 l = opponent(readScene(p - dx).rgb), r = opponent(readScene(p + dx).rgb);

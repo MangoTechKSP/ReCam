@@ -1,178 +1,115 @@
-# ReCam 1.0.5 · KSP 1.12.5
+# ReCam 1.0.6
 
-[English](README.en.md) · [版本下载](https://github.com/MangoTechKSP/ReCam/releases) · [语言包](docs/languages.md) · [AGPL-3.0-only](LICENSE)
+[Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
-提供 Windows、Linux 和 macOS 着色器包。已在 Windows x64 的独立 Unity 工程用 Direct3D 11 测试。Linux、macOS 仍待原生环境验证。滤镜和仿真相机可以分别使用。
+ReCam adds photographic controls, TUFX profiles and editable flight replays to **Kerbal Space Program 1.12.5**. The release includes Windows, Linux and macOS shader bundles. The Unity test suite targets Direct3D 11 on Windows. Native Linux and macOS testing is pending.
 
-**必需依赖**　请先安装 [ReAtmo](https://github.com/MangoTechKSP/ReAtmo/releases/latest)。ReCam 1.0.0 自带 EasyPause，独立版可移出 GameData，保留原设置文件即可迁移。
+![Two camera angles at the same instant in a standalone Unity test scene](docs/StudioViews.png)
 
-## 第一次拍摄
+## Install
 
-![独立 Unity 界面样例，展示圆角面板、焦距和单项复位](docs/Panel.png)
+Install [ReAtmo](https://github.com/MangoTechKSP/ReAtmo/releases/latest) first. Check its [compatibility table](https://github.com/MangoTechKSP/ReAtmo#compatibility), especially if you use Scatterer or EVE. Copy the ReCam release ZIP’s `GameData/ReCam` folder into KSP’s `GameData`. Preserve `GameData/ReCam/PluginData` on updates. CKAN can resolve the required dependency once both mods are indexed. See the [metadata and verification steps](Distribution/README.md). Frame compression, interpolation and video encoding use the CPU. Devices without asynchronous GPU readback can use the slower synchronous fallback.
 
-1. 在飞行外部视角按 **Alt + F8**。上方两个开关控制效果，下方五个标签切换设置页。开启「仿真相机」后选「镜头」，拖动青色焦距条，按住 Shift 可精调，也可以直接输入毫米数。滤镜页的 ReCam 16mm 是调色预设名。先试全画幅、85 mm、f/5.6、快门 500（1/500 秒）、ISO 100，关闭自动补偿。把光圈调到 f/2.8，进光量和线性亮度会变成原来的四倍。想轻微失焦可在「物理景深」下点「自动跟焦」再点「轻微失焦」。
-2. 起飞前选 **回放 → 轨迹重拍 → 录制飞行轨迹**。完成动作后点「停止并保存 → 重拍预览」。要按原画面保留动态尾焰，可用「回放 → 画面录像 → 开始录制」，这种记录只保留当时的视角。
-3. 在重拍预览设置「入点」「出点」和「回放和导出速度」。点 **录制运镜**，边看回放边取景，按 Esc 保存这次运镜。先试 1 秒片段，回放确认后再选 **离线渲染 → 4K 120 · 原生渲染**，点 **导出 MP4 / H.264**。要试杜比视界，请先备好[视频工具](docs/movies.md)。
-4. 成片在游戏根目录的 `ReCam/Flights/flight-…/Renders/take-…/ReCam.mp4`。普通画面录像及成片在 `ReCam/take-…/`。面板上的「打开文件夹」可直接进入对应目录。
+At the Space Center or in flight, click the blue aperture in KSP’s app launcher or press **Alt + F8**. English is the default. Use **Settings** to follow KSP’s language or select one of 12 languages, including Korean and Polish.
 
-**小技巧**　各项数值滑块都支持按住 Shift 拖动精调。点滑块旁的 **↺** 只复位这一项。入点和出点旁的 **↺** 将剪辑范围恢复为整段轨迹。
+Hold **Shift** while dragging a numeric slider for one-tenth sensitivity. Click **↺** beside a slider to reset that setting. The reset beside the in and out points restores the entire flight range.
 
-## 选择传感器
+Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/Languages/<language-code>.tsv` (UTF-8). Each line contains a Chinese key or English label, a tab and its translation.
 
-按 **Alt + F8** 开启 **仿真相机**，进入 **镜头 → 传感器**。新建或重置镜头默认使用全画幅，开启传感器噪点，关闭光圈和快门自动补偿。升级时沿用已保存的开关。可切换八种格式，包括两种手机画幅和制冷天文 APS-C。焦距不变时，画幅越小，游戏摄像机看到的范围越窄。勾选「保持视场切换」可在 8–2000 mm 范围内同步换算焦距。[同机位四种画幅对照](docs/SensorGates.png)
+## Try a shot
 
-勾选 **传感器噪点** 可调强度、彩噪比例、制冷温度和暗电流计时。想比较制冷效果，选 APS-C，设 ISO 6400、暗电流计时 30 秒，拍暗部并切换制冷。计时只改变噪点估算，画面不会等待 30 秒。参数与测试边界见[传感器说明](docs/sensors.md)。
+- In **Filters**, try *ReCam Daylight* or a TUFX profile. **Check all profiles** flags missing textures and unknown fields. **Hold for original** bypasses filters while preserving lens effects.
+- In external flight view, enable **Camera simulation** and open **Lens**. Switch from 85 to 200 mm to change the game camera’s projection. Choose from eight [sensor formats](docs/sensors.md), adjust focus and aperture, and monitor light, linear gain and relative noise at 18% gray. New and reset lenses start with manual exposure and sensor noise enabled. Older configurations keep saved switches. At fixed ISO and shutter, opening from f/5.6 to f/2.8 quadruples light and linear brightness. Automatic compensation holds brightness while reduced light still increases relative noise. Cooling reduces dark current while preserving photon noise.
 
-![独立 Unity 测试。上排比较不同 ISO 与传感器，下排比较关闭噪点、常温与制冷](docs/SensorViews.png)
+![Standalone Unity test crops comparing sensor formats and ISO above, cooling and dark current below](docs/SensorViews.png)
 
-## 滤镜测试与对焦
+![Lens controls for focal length, sensor size and focus](docs/LensControls.svg)
 
-- **Alt + F8 → 滤镜 → 检查全部预设** 会依次核对字段和纹理。点有提示的预设查看详情。启用预览后按住「按住对比原图」可暂时旁路滤镜，松开恢复。仿真相机保持当前设置，便于比较同一机位。要看完全未经 ReCam 镜头处理的画面，先关闭仿真相机。
-- **开启仿真相机 → 镜头 → 物理景深**。在飞行外部视角点「自动跟焦」跟随飞船。「锁定距离」固定当前目标所在的平面，也可直接输入米数。「轻微失焦」按光圈与画幅宽度设置约 1.2 像素的弥散直径。用 ±5 μm 细调，点 0 μm 回正。调焦不会改变取景范围。物理景深默认关闭，开启后优先于预设景深。
-- **ISO 25–12800** 支持输入、滑块和整档调整，默认 100。收小光圈或缩短曝光时间会减少进光量，画面变暗，相对噪点增加。开启自动补偿后，ISO 与 EV 决定亮度，进光量仍然影响噪点。
-- **进入轨迹重拍 → 镜头** 可记录对焦距离和焦点微调。将两次对焦分别写入关键帧即可拉焦。ISO、快门与光圈沿用当前的整段镜头设置。具体操作见[镜头](docs/optics.md)和[重拍](docs/flight-data.md)。
+For detailed settings, see [optics](docs/optics.md), [glints](docs/glints.md), [color grading](docs/color.md), [depth and antialiasing](docs/spatial.md) and the [camera API](docs/camera-api.md).
 
-![独立 Unity 测试。上排从左到右为合焦、微调和明显失焦，下排为高速快门、慢速快门及前景遮挡热流](docs/FocusViews.png)
+## High-resolution screenshots
 
-## 依赖模组和可选工具
+Open **Alt + F8 → Settings** or the toolbar gear and enable **High-resolution screenshots (default F1)**. This is off by default. The panel shows the estimated PNG size. Use KSP's screenshot binding, including any remap. Press F2 first for a clean view. KSP keeps its normal numbering in the game's `Screenshots` folder.
 
-| 功能 | 安装要求 |
+ReCam selects an integer multiplier from recent frame times, VRAM and texture limits. It targets about 0.5 seconds of rendering. PNG compression and disk writes take additional time. With enough headroom, 1080p at 4× or 1440p at 3× produces a 7680×4320 PNG. Existing higher multipliers take priority. Disabling the option restores the previous setting. Normal frames and video settings are unchanged. Capturing an existing flat video cannot recover extra scene detail.
+
+## Record and reshoot
+
+1. Before launch, choose **Replay → Reshoot flight → Record flight path**. After the maneuver, click **Stop and save**. **Video capture** saves only the original view, and flight continues during video playback.
+2. **Preview reshoot** waits for KSP to pause live flight. Set the in and out points and **Playback and export speed**. Right-drag to orbit, scroll to change distance and use Shift + scroll for focal length. In **Drone**, hold the right mouse button outside the panel, fly with WASD and use Q to descend or E to climb. In Drone and forward views, scrolling alone changes focal length.
+3. Select **Record camera move** to play from the in point. Use **Pause to reframe** and **Resume recording** as needed. Reaching the out point, clicking **Finish take** or pressing Esc saves the move in `CameraTakes/`. **Discard take** restores the previous camera. Open **Camera takes** to reuse a saved move. To animate manually, set keyframes with **Add or update**, enable **Follow keyframes** and click **Save camera setup** to write `camera.csv`.
+4. Under **Offline render**, choose **4K 120 · Full resolution** to render SDR. For experimental Dolby Vision, click **Render in Dolby Vision** to select the 4K120 HDR preset, review the disk estimate, then click **Export MP4 / Dolby Vision 8.1**. Both presets enable **Full-quality playback**. Preview slows down under load to avoid skipping poses. At 120 fps, a one-second shot at 0.25× yields four seconds and 480 frames. Turn full-quality playback off for a lighter preview up to 720p.
+
+The Lens panel, quick camera menu and reshoot panel all offer 8–2000 mm controls. Adjusting live focal length enables camera simulation when the camera is available. Outside camera recording, press Esc to leave the preview. Stay in flight until export finishes or cancel the export in the panel.
+
+## Recordings and audio
+
+Keep complete recording folders under **`ReCam/` in the KSP installation directory**. This folder is separate from the plugin in `GameData/ReCam/`.
+
+| Contents | Location relative to KSP |
 | --- | --- |
-| 滤镜、镜头、手动运镜、轨迹重拍 | KSP 1.12.5，需要安装 [ReAtmo](https://github.com/MangoTechKSP/ReAtmo/releases/latest)。优先异步读回，缺少硬件支持时改用同步读回。帧压缩、插帧和视频编码默认使用 CPU |
-| TUFX 预设 | 可以直接读取已加载的配置。需要保留预设引用的 LUT、镜头污渍等纹理资源。依赖补丁生成预设时还需相应的 ModuleManager 补丁及依赖 |
-| 太阳和云层 | 由 ReAtmo 提供。自动穿云凝水需要可读取的 ReAtmo 云层数据 |
-| 机位联动 | Camera Tools 和 ReCity 均可选。给 ReCity 等模组的公开接口见 [CameraApi v1](docs/camera-api.md) |
-| EasyPause | 1.0.0 已内置。若检测到独立版 EasyPause 程序集，由独立版提供快捷键和设置，避免重复接管物理更新 |
-| 载入历史飞行 | 需要原飞船所用零件模组与对应天体。建议在同一片区域重拍 |
-| MP4 | 需要 FFmpeg。HDR10 还需支持 EXR、zscale 和 10 位 HEVC 的构建。发布 ZIP 内附安装脚本，未捆绑编码器 |
-| Dolby Vision 8.1 | 可选，默认关闭，另需 ffprobe、dovi_tool 和 GPAC 的 MP4Box。仅离线导出时生成和封装 RPU。详见 [视频工具](docs/movies.md) |
-| AI 试拍 | 只有使用对话时才需要兼容的 API 和用户自己的密钥。轨迹插值、运动补偿及放大均在本地运行 |
+| Video capture, frame index and MP4 | `ReCam/take-…/` |
+| Flight track, camera takes and edits | `ReCam/Flights/flight-…/` |
+| Reshoot frames and finished video | `ReCam/Flights/flight-…/Renders/take-…/ReCam.mp4` |
 
-## 冲突模组和兼容说明
+On upgrade, ReCam moves recognized recordings from `Screenshots/ReCam/`, including flight folders under `Flights/`, if their destinations are free. Conflicting folders, unrecognized screenshots and folders skipped during migration stay in place. Back up the whole take, including its source frames or flight data.
 
-目前没有经过游戏实测确认必须卸载的模组。以下是可能争用同一个相机或渲染阶段的组合。
+**Replay → Record game audio** is on by default for both modes. ReCam saves the game mix in `audio.wav` beside `frames.tsv` or `flight.bin`. The microphone is never used. Older clips without a WAV remain silent. In-game playback changes pitch with speed. Export keeps the original pitch and trims or pads the audio to fit the video. A new camera angle reuses the recorded mix.
 
-| 模组或类型 | 同装时的处理 |
+Under **Replay → CPU compression threads**, choose automatic or 1–4 workers. The frame buffer and logical processor count limit parallelism. A single writer saves frames and the index. This setting does not change FFmpeg's encoder threads.
+
+MP4 export requires FFmpeg. Audio uses 48 kHz stereo AAC. [HDR10 and experimental Dolby Vision 8.1](docs/movies.md) are off by default. Dolby Vision also requires ffprobe, dovi_tool and MP4Box. On Linux and macOS, install native executables on PATH or in `GameData/ReCam/PluginData/Video`.
+
+The standalone exporter accepts a folder containing `frames.tsv` and looks for `audio.wav` there. Use `--no-audio` to mute it. For a reshoot sequence, supply the flight's WAV, source in point in seconds and playback speed (0.05–5). These options retime only the audio. The rendered frames already include the camera edit.
+
+```sh
+dotnet Video/ReCam.Export.dll "ReCam/take-example" --4k --fps 120
+dotnet Video/ReCam.Export.dll "ReCam/Flights/flight-example/Renders/take-example" --audio "ReCam/Flights/flight-example/audio.wav" --audio-start 2.5 --audio-speed 0.5
+```
+
+These examples use .NET 10. Windows users can also run `Video/ReCam.Export.exe`. In-game export does not require .NET 10. The CLI encodes an existing sequence and cannot reconstruct a new camera angle from `flight.bin`.
+
+## Toolbar and EasyPause
+
+Repeated editor loads keep a single toolbar at the selected height. Click a toolbar icon again to hide its panel. Open the gear or **Alt + F8 → Settings** and use **Line offset from top (px)** at the top of settings. Slide left to raise the guide or right to lower it. Hold Shift for fine adjustment or click ↺ to restore **216 pixels**. With settings open you can also drag the center triangle vertically. The guide starts at 32 pixels and stops where the quick camera controls still fit. The marker, hit area and buttons move together. Hint area height controls how early the guide appears.
+
+![Toolbar position in a standalone Unity render](docs/Toolbar.png)
+
+EasyPause is built in. In flight or flight map view, press **Pause / Break** to freeze physics and flight controls while keeping the camera and UI active. Press it again to resume. The leftmost **Ⅱ** and gold **▷** on the flight toolbar do the same. During a reshoot this button controls recorded playback while live flight stays paused. The built-in shortcut also controls playback there.
+
+The round pause icon in KSP’s app launcher opens shortcut and language settings. Preferences are saved in `GameData/ReCam/PluginData/EasyPause.cfg`. If that file is missing, ReCam reads an existing `GameData/EasyPause/PluginData/Settings.cfg`. When the standalone EasyPause assembly is loaded, it handles shortcuts and settings instead. Use the toolbar to pause or resume a reshoot in that setup.
+
+[Video playback and EasyPause controls](docs/replay.md) cover shortcuts, recording limits and migration.
+
+## Compatibility and limits
+
+| Component | What to expect |
 | --- | --- |
-| TUFX | 同一相机叠两套后处理会重复调色。实时画面启用 ReCam 滤镜或镜头时会临时暂停对应世界相机上的 TUFX 后处理层。两项关闭或退出场景后恢复。若要用 TUFX 原效果，关闭 ReCam 两个开关 |
-| Camera Tools | 接管机位时 ReCam 让出实时视场角，按实际焦距估算光学效果。开始轨迹重拍前先结束 Camera Tools 运镜。重拍中检测到接管会退出预览 |
-| [KSP Replay](https://github.com/AlvaroAero-12/KSP-Replay) 及其他时间或回放控制器 | 轨迹、机位和视频导出功能重叠。避免同时打开两边的重拍或暂停控制。同名功能不代表录像格式互通，ReCam 不读取第三方回放文件 |
-| ReAtmo、其他太阳耀斑或天气插件 | 实时镜头优先与 ReAtmo 联动。多个耀斑插件可能重复绘制。重拍相机会复用当前场景和可见层，不克隆第三方相机脚本，云、太阳和大气外观可能不同 |
-| Waterfall、动态零件、地景模组 | 实飞检查本地相机透明层投影与深度，避免变焦时沿用旧视场。重拍排除 Waterfall 动态网格，按记录的推力和喷口生成带遮挡的三维近似尾焰。粒子、蒙皮与地景细节未逐帧保存。旧轨迹如已录入错误网格，建议重新录制 |
-| 其他 FOV、后处理、录屏或相机替换插件 | 若出现抖动、重复锐化或取景跳变，先让一套程序控制焦距和后处理。替换 KSP 世界相机名称或投影矩阵的插件需单独测试 |
+| [TUFX profiles](docs/profiles.md) | Keep referenced textures and any required ModuleManager patches. ReCam reads profiles directly and suspends TUFX processing on affected cameras until both ReCam effects are off. |
+| [ReAtmo](docs/weather.md) | Required for ReCam. Automatic lens droplets require accessible cloud data. |
+| Camera Tools | ReCam yields live framing while Camera Tools is active. Stop its camera motion before reshooting. |
+| KSP Replay and other replay mods | Use one pause or replay controller at a time. ReCam reads its own recordings only. |
 
-## 飞完后换机位
+[Reshoots](docs/flight-data.md) reconstruct motion from sampled poses and use the currently loaded scenery. Keep the original parts and celestial bodies installed. Plumes are approximate, and particles and weather can change.
 
-1. 在飞行外部视角用 **Alt + F8 → 回放 → 轨迹重拍** 开始录制。起飞后点「停止并保存」。历史片段可从「飞行记录」载入。
-2. 点「重拍预览 / 暂停实飞，自由重拍」。ReCam 确认实飞已暂停后才开始重拍。拖动时间轴或逐帧定位，右键拖动画面旋转，滚轮改距离，Shift + 滚轮改焦距。无人机与前视模式下滚轮直接调焦距。选「无人机」后，在面板外按住鼠标右键，用 WASD 飞行，Q 降低、E 升高。
-3. 先选入点和出点，再点「录制运镜」。轨迹从入点开始播放。点「暂停构图」调整取景，再点「继续录制」。到出点自动保存，也可用「结束运镜」或 Esc 提前收尾。「放弃本次运镜」还原录制前的机位。在「运镜记录」中可重载已保存的镜头或恢复之前的机位。
-4. 也可以在不同时间点点「新增或更新」，勾选「跟随关键帧」自动运镜。在目标帧勾选「硬切」可直接换机位。手动移动会退出自动跟随。点「保存机位」才会把剪辑和取景写入本段的 `camera.csv`。单次运镜另存到 `CameraTakes/`，原始轨迹保持不变。
-5. 普通预览最高 720p。「满规格回放」按输出分辨率和目标帧率逐帧取样，硬件跟不上时会放慢播放。1 秒动作选 0.25×、120 fps 会生成 480 帧，成片 4 秒。要导出杜比视界，先点「渲染杜比视界」切到 4K120 预设，确认设置与空间后再点「导出 MP4 / Dolby Vision 8.1」。录制运镜结束后，按 Esc 可退出重拍。导出期间请留在飞行场景，若要中止请点「取消导出」。
+## Optional AI direction
 
-![同一时刻的两种重拍机位。图为独立 Unity 合成场景](docs/StudioViews.png)
+[Manual camera paths](docs/director.md), interpolation and upscaling run locally. For AI suggestions, set `RECAM_AI_KEY` and optionally `RECAM_AI_URL` and `RECAM_AI_MODEL`. Only the default OpenAI endpoint can fall back to `OPENAI_API_KEY`.
 
-这张对照图来自独立 Unity 测试场景。轨迹、机位、录音和视频均保存在 `ReCam/Flights/flight-…` 下。完整操作和重建范围见[飞行数据](docs/flight-data.md)。
+Sending a request shares your text, reference keyframes and up to six prior exchanges with the selected provider. Previews stay local unless attached for that message. API charges may apply. ReCam validates numeric keyframes and never runs generated code.
 
-## 录音与性能
+## License
 
-「回放 → 录制游戏声音」默认开启。画面录像和轨迹录制都将游戏混音保存到各自目录的 `audio.wav`，不采集麦克风。旧片没有录音时仍可无声播放和导出。预览时音高会随速度改变，导出时按剪辑入点截取，并在变速时保持音高。换机位沿用录制时的声音。MP4 音轨使用 48 kHz 立体声 AAC，独立导出可指定录音或静音。详见[视频导出](docs/movies.md)。
+ReCam's original code, shaders and documentation are available under [GNU AGPL version 3 only](LICENSE) (`AGPL-3.0-only`). KSP, Unity, third-party mods, texture packs and external encoders retain their own licenses. [Source and build scripts](https://github.com/MangoTechKSP/ReCam) are available on GitHub.
 
-「回放」页可将 CPU 压缩线程设为自动或 1–4。实际并行数受逻辑处理器和帧缓冲槽位限制，帧文件及索引由单个写入线程处理。实飞掉帧时可先降低录制尺寸或目标帧率。此选项不改变 FFmpeg 编码线程数。
+## Build and verification
 
-## F1 高清截图
+Use a .NET SDK, .NET Framework 4.7.2 reference assemblies, KSP 1.12.5 and Unity 2019.4.18f1. Full integration checks use ReAtmo and local TUFX samples.
 
-按 **Alt + F8 → A / 文** 或打开顶栏齿轮，勾选 **原生高清截图（默认 F1）**。新装和升级时默认关闭。开启后可在开关下看到预计输出尺寸和倍率。按游戏的截图键保存 PNG，使用改键时按你绑定的按键。想隐藏界面可先按 F2。图片保存在游戏根目录的 `Screenshots` 文件夹，沿用游戏编号。
+```powershell
+$KspRoot = Read-Host 'KSP installation folder'
+$UnityExe = Read-Host 'Path to Unity.exe'
+.\Tools\Release.ps1 -PackageOnly -Ksp $KspRoot -Unity $UnityExe
+```
 
-ReCam 根据最近的帧耗时、显存和纹理尺寸估算倍率，目标是约 0.5 秒的渲染时间。PNG 编码和写盘另需时间，复杂场景可能更慢。8 GB 显存和帧耗时允许时，1920×1080 可用 4 倍，2560×1440 可用 3 倍，两者均输出 7680×4320。性能不足时自动降低倍率，最低保留原生截图。已设置的更高倍率仍优先。
-
-仅截图时由 Unity 重新采样。普通帧和视频输出规格不变，已经录好的平面视频不会产生新的场景细节。关闭选项会恢复游戏截图倍率，不写入 KSP 的 `settings.cfg`。
-
-## 顶部快捷栏
-
-编辑器重复加载时只保留一条顶栏，移动后原位置不会留下副本。点顶栏图标打开对应窗口，再点同一图标隐藏窗口。打开 **齿轮** 或 **Alt + F8 → A / 文**，顶部的「横线距顶部 px」滑块向左调高、向右调低。设置页打开时，也可以直接上下拖动横条中央的三角形。按住 Shift 拖滑块可精调，点 ↺ 恢复默认的 **216 像素**。横条从距顶 32 像素开始，最下方为快捷相机留出空间。感应位置和展开按钮随横条移动。「提示区高度」只控制鼠标靠近时的提示范围。
-
-![独立 Unity 中的横线和展开按钮](docs/Toolbar.png)
-
-ReCam 1.0.0 内置 **EasyPause**。在飞行场景和飞行地图按 **Pause / Break** 暂停物理模拟，再按一次恢复。飞行顶栏最左端的 **Ⅱ** 和金色 **▷** 也能切换暂停与恢复。暂停后仍可操作相机和界面。Esc 保留给游戏暂停菜单。
-
-点击 KSP 原生应用栏的圆形暂停图标打开设置，可改按键和语言。已装独立版时由它管理快捷键与设置。**轨迹重拍期间，顶栏播放键控制轨迹进度，实飞保持暂停。** 使用内置版时也可按 EasyPause 快捷键切换轨迹播放。具体范围和配置见[回放说明](docs/replay.md)。
-
-![独立 Unity 预览中的透明顶栏和暂停设置](docs/EasyPause.png)
-
-鼠标靠近屏幕上方时，会出现一条横线，中央连着一个倒三角。指针一碰到横线或倒三角，整排按钮就同时从上向下滑出，无需停留或点击。横线保持原位，三角形翻转朝上。平时只显示图标，悬停时当前图标下出现浅色圆角高亮。常用项目包括滤镜、镜头、运镜、AI 试拍、回放和界面设置。鼠标移开约 **0.38 秒** 后，按钮整排向上收回，中途移回可继续操作。按住鼠标拖动、隐藏界面、回放普通画面录像或离线渲染帧序列时不会触发展开。
-
-在飞行外部视角或航天中心点 **相机图标**，可以开关仿真相机、切换镜头、拖动 8–2000 mm 变焦条或点选八档常用焦距。改变实时焦距会自动打开仿真相机。点「更多设置」打开完整镜头页。Camera Tools 运镜期间由其控制视场。
-
-点 **齿轮** 或主面板上的 **A / 文** 可增减快捷项目、调节提示区高度、动画用时和图标大小，也可关闭顶部快捷栏。提示区高度以 1080p 为基准，默认 96 像素，可调范围为 48–200 像素，在更高分辨率下随屏幕高度放大。齿轮始终保留在开启的快捷栏中。KSP 原生应用栏图标和快捷键独立保留。
-
-### 回弹与液态玻璃
-
-**回弹强度** 默认 0.32。在默认尺寸与 0.36 秒的时间设置下，整排向下滑出，约 0.20 秒后越过目标位置 5 像素，随后回稳。收起途中移回鼠标会保留原有速度。强度调到 0 可去掉回弹。**液态玻璃** 默认开启，玻璃强度默认 0.8。圆角高光随指针移动到下一个图标。关掉玻璃后，图标和高亮仍可使用，回弹设置不变。
-
-玻璃效果只处理一个悬停按钮。在 1080p 默认尺寸下使用 39 × 39 像素的渲染纹理，无高亮时跳过背景采样。优先使用已有图像效果的输入或相机提供的可采样画面，颜色可能与最终调色略有不同。只有多重采样缓冲或没有可用背景时，保留半透明材质与高光，略过真实背景折射。收起完成后释放该纹理。预览图来自独立 Unity 测试场景。
-
-动效参考苹果官方演示 [Animate with springs 中的小幅回弹](https://developer.apple.com/videos/play/wwdc2023/10158/?time=1267)、[Meet Liquid Glass 中的动态折射](https://developer.apple.com/videos/play/wwdc2025/219/?time=89) 和 [明暗背景适配](https://developer.apple.com/videos/play/wwdc2025/219/?time=360)。ReCam 使用独立的阻尼弹簧与 Unity 着色器实现。
-
-## 第一次使用
-
-1. 在航天中心或飞行场景，点击 **KSP 原生应用栏里的蓝色光圈图标**。图标由游戏排布，跟随游戏应用栏收起和展开。快捷键为 **Alt + F8**。按 F2 隐藏游戏界面时面板也会隐藏。
-2. 已装 TUFX 时，ReCam 首次启动会保留 TUFX 的画面。按窗口上方的 **滤镜** 或 **仿真相机** 开始接管。两个开关都关掉时恢复 TUFX。关闭设置窗口会保留当前效果。
-3. 打开滤镜页的预设下拉框，先试 **ReCam Daylight**，再切换自己的 TUFX 预设。不同游戏场景可以记住不同预设。调整饱和度、畸变、画面缩放、曝光、辉光和抗锯齿后，可导出 TUFX 预设。
-4. 进入飞行外部视角，开启仿真相机。在镜头页输入 **85 mm**，依次试 **f/2.8、f/5.6、f/11**，自动模式下太阳分别没有星芒、显示六芒、显示八芒。换到 **200 mm** 可看牛顿反射镜四芒和抑制鬼影的效果。高级光学可修改切换点。
-5. **云层凝结水珠默认开启**。晴天可点击「水珠预览」，观察气流吹散和蒸发。自动凝结需要 ReAtmo 提供可用的体积云天气图。
-6. 在「运镜」页选「低角度发射」或「定点追踪」，再点播放。若要录下原始画面，在「回放 → 画面录像」按 **开始录制**。播放平面录像时**飞行仍在继续**，按 Esc 返回实时画面。
-
-点 **A / 文** 跟随 KSP 或手动选择简体中文、英语、繁体中文、日语、俄语、德语、西班牙语、法语、意大利语、葡萄牙语、韩语或波兰语。支持加载[社区语言包](docs/languages.md)，点击「重新加载语言包」即可应用。独立导出器可用 `--lang` 指定语言，例如 `--lang ko`。
-
-## 各项功能
-
-| 需要 | 使用方式 |
-| --- | --- |
-| [滤镜与预设](docs/profiles.md) | 读取游戏数据库中的 TUFX 和 ReCam 节点，支持主副相机、曲线及纹理引用。使用独立的解析与渲染实现，预设依赖的纹理仍需保留。 |
-| [抗锯齿与景深](docs/spatial.md) | 可选 FXAA、SMAA、TAA 和自适应锐化。性能优先可先试 FXAA，再按需开启反射、环境光遮蔽和景深。 |
-| [镜头与太阳](docs/optics.md) | 8–2000 mm，f/1–32，曝光补偿、对焦、远距离空气扰动和尾焰热流。ReAtmo 管理太阳时沿用它的遮挡。 |
-| [高亮物体星芒](docs/glints.md) | GPU 固定网格采样，再在候选亮点周围绘制。极小、密集的高亮点可能漏检。 |
-| [穿云水珠](docs/weather.md) | 可调水珠量、气流和蒸发时间。按云层高度、光学厚度和相对风估算，云洞附近可能误判。 |
-| [运镜与路径](docs/director.md) | 11 种预设，支持手工关键帧、速度前视和构图偏移。Camera Tools 接管时让出机位与视场角。 |
-| [回放](docs/replay.md) 和 [导出](docs/movies.md) | 录主相机画面和游戏声音，画面不含游戏 UI。支持离线运动补偿插帧并导出 3840 × 2160、120 fps MP4。 |
-
-## AI 试拍
-
-不接入 API 也能编辑路径和试拍。在外部视角开启仿真相机，先到「运镜」选一个预设，再到「AI 试拍」点「试拍当前路径」。预览取自实际运镜的开场、中段和收尾，试拍会移动游戏相机，飞行持续进行。
-
-要生成新方案，请在启动游戏前配置本机用户环境变量。启动游戏的 Steam 客户端也需要继承这些变量。密钥无需写进模组或存档。
-
-| 变量 | 用途 |
-| --- | --- |
-| `RECAM_AI_KEY` | 选定服务的 API 密钥。仅在默认 OpenAI 接口下，未设置时才会查找 `OPENAI_API_KEY`。 |
-| `RECAM_AI_MODEL` | 默认 `gpt-4.1-mini`。附图时需要支持图片输入的模型。 |
-| `RECAM_AI_URL` | 默认 `https://api.openai.com/v1/chat/completions`。支持兼容 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) 的完整 HTTPS 地址，回环地址也允许 HTTP。 |
-
-只有点击发送才发出请求，可能产生 API 费用。请求包括当前文字、参考路径、最多六轮历史问答。预览图留在本机，只有勾选「仅下一次附上预览图」后才会随该次请求发送最多三张 448 像素宽的图片。请在发送前核对面板上的服务地址。
-
-AI 输出经校验的数值关键帧。点击「试拍 AI 方案」预览，再输入修改意见，或载入运镜编辑器逐帧调整。插件不会执行模型返回的程序。还原路径可恢复上次载入前的关键帧。对话仅保留在当前场景内。
-
-## 安装与文件
-
-- CKAN 元数据见 [ReCam.netkan](Distribution/ReCam.netkan)。自动安装需要 ReAtmo 和 ReCam 都已收录。等待收录期间，可先从 [ReAtmo 发布页](https://github.com/MangoTechKSP/ReAtmo/releases/latest)获取并安装依赖，再安装 [ReCam 正式版](https://github.com/MangoTechKSP/ReCam/releases/latest)。安装前检查 [ReAtmo 兼容性](https://github.com/MangoTechKSP/ReAtmo#compatibility)，尤其是 Scatterer 和 EVE。
-- 解压安装包后，将其中的 `GameData/ReCam` 放到游戏的 `GameData` 下。避免套两层 GameData。独立视频导出工具位于安装包的 `Video` 目录。安装包没有内置 FFmpeg，另行安装可参考[导出说明](docs/movies.md)。本机部署脚本会同时配置编码器。
-- 界面、镜头与预设编辑保存在 `GameData/ReCam/PluginData/ReCam.cfg`。导出的 TUFX 文件和内置暂停设置 `EasyPause.cfg` 在同一目录。更新时保留 PluginData。内置版可读取独立版的旧配置 `GameData/EasyPause/PluginData/Settings.cfg`。
-- 录像统一存放在 **KSP 根目录下的 `ReCam/`**，与模组安装目录 `GameData/ReCam/` 分开。升级时自动迁移旧 `Screenshots/ReCam/` 中可识别且没有同名冲突的录像与轨迹。未迁移的目录留在原处。备份请保留整段目录，包含源帧、索引或轨迹、机位及录音。详见[迁移规则](docs/replay.md)。
-- 停用效果可关闭两个开关。若需卸载，退出游戏后移走 `GameData/ReCam` 即可。排错可在 `KSP.log` 中搜索 `[ReCam]`。
-- Windows 构建需要 PowerShell 7、.NET 10 SDK、.NET Framework 4.7.2 引用程序集、KSP 1.12.5 和带桌面三平台支持的 Unity 2019.4.18f1。运行 `Tools/Release.ps1 -PackageOnly -Unity '路径\Unity.exe'` 测试和打包，省去 `-PackageOnly` 会部署到指定的 `-Ksp` 目录。独立测试不启动 KSP。
-
-## 许可
-
-ReCam 的原创代码、着色器和文档按 [GNU Affero General Public License v3.0 only](LICENSE) 发布，SPDX 标识为 `AGPL-3.0-only`。[对应源码](https://github.com/MangoTechKSP/ReCam)包含构建与测试脚本。KSP、Unity、第三方模组、纹理与外部编码器各自保留原许可。
-
-## 验证范围
-
-ReCam 独立读取 [TUFX 1.1.x 的配置](https://github.com/KSPModStewards/TUFX#profile-config-syntax)，覆盖其 11 个内置效果名、89 个属性、8 条曲线以及主副相机抗锯齿选项。[预设说明](docs/profiles.md)列出了资源要求和扩展边界。
-
-1.0.0 在本机两套安装的 53 条缓存配置、53 条源文件配置和 2 条构造用例上运行了离线检查。部分配置重复。独立 Unity 对每条渲染同一个 960 × 540 场景，108 次均通过，55,987,200 个像素的 RGB 都是有限值。包含原图在内共有 29 种不同的静态结果。构建在本机生成 `build/FilterReport.html`，发布包不含本机预设与测试报告。测试未做 TUFX 逐像素比对，第三方纹理、模组叠加顺序、原生应用栏位置和实际飞行帧率需在游戏中确认。
-
-独立 Unity 播放器使用合成双声道信号验证录音和暂停回放。独立暂停测试覆盖 0.5×、1×、2× 物理冻结与恢复。KSP 事件、飞行状态和应用栏由测试替身提供。命令见 [验证说明](Distribution/README.md)。
-
-已验证独立 Unity 的投影矩阵、主副相机视场恢复、双机位重拍、原生 4K 浮点目标、PNG 和 EXR 异步落盘，以及视频文件的 4K120、HDR 和 RPU 数据。尚未在 KSP 内验证实飞、暂停恢复和多模组联动。HDR 与 Dolby Vision 都默认关闭，自动亮度元数据属于实验功能，未经 Dolby 认证。
-
-只有录下飞行轨迹才能事后换机位。旧 JPG/MP4 仅保留原视角。轨迹重拍按物理样本插值，在目标时刻重新绘制场景，不回滚存档。低帧率画面录像可使用运动补偿插帧。此版本没有实时 DLSS 或神经网络帧生成。AI 请求只验证了离线协议和关键帧解析。
+The script downloads FFmpeg if needed, runs tests and packages the mod. Omitting `-PackageOnly` also deploys to the specified KSP installation. Rendering and export tests use standalone Unity scenes and KSP assemblies without launching the game. Live performance, mod interactions and pixel-level TUFX parity remain unverified.

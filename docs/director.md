@@ -1,24 +1,24 @@
-# 运镜
+# Camera moves
 
-本页的预设和关键帧控制实飞相机。若已录好飞行轨迹，想在实飞暂停时手动拍摄多条镜头，请转到[回放 → 轨迹重拍 → 录制运镜](flight-data.md)。每次重拍可保存独立的运镜记录。
+Use this page for live flight. To film multiple takes from a saved flight while physics is paused, see [reshoots](flight-data.md).
 
-进入飞行外部视角，开启 **仿真相机**，打开 **运镜** 页。输入时长和环绕角，点击预设生成路径，再按 **播放**。重新生成预设会替换当前路径，可以先从关键帧编辑框复制备份。
+In external flight view, enable **Camera simulation**, open **Motion**, enter a duration and orbit angle, choose a preset and press **Play**. Generating a preset replaces the path. Copy the keyframes first to keep a backup.
 
-| 预设 | 镜头运动 |
+| Preset | Movement |
 | --- | --- |
-| 环绕、推进、拉远、跟拍 | 从当前相机距离与高度角开始。环绕角支持负值和多圈。 |
-| 等比推拉变焦 | 机位与焦距同步变化，保持主体的投影大小，改变背景透视。 |
-| 低角度发射 | 从近水平机位转为仰拍，同时拉远变焦。 |
-| 回收塔俯冲 | 从高位下降并绕向飞船另一侧，持续追踪活动飞船。塔架未单独识别。 |
-| 定点追踪 | 把首帧机位固定在当前天体的经纬度和高度上，随后只改变朝向与焦距。适合远距离看发射或返回。 |
-| 左过顶、右过顶 | 分别从两侧经过接近正上方的位置，最高 89°，避免与正上方向完全重合。 |
-| 盘旋追焦 | 多圈环绕并靠近目标，逐段变化焦距。要同时模拟景深，请打开物理景深并设置对焦距离为 0。 |
+| Orbit, push in, pull back, follow | Start at the current distance and elevation. Negative angles and multiple turns are supported. |
+| Dolly zoom | Change distance and focal length together to preserve subject size while perspective changes. |
+| Low launch | Start near level, tilt up and pull back with a zoom. |
+| Tower dive | Descend and swing around the vessel. Tracking follows the vessel without detecting towers. |
+| Fixed tracking | Lock the first position to latitude, longitude and altitude on the current body. Pan and zoom for distant launches or returns. |
+| Left and right overhead | Pass near the zenith from either side, stopping at 89° to avoid a singularity. |
+| Spiral focus | Orbit repeatedly while closing in and varying focal length. Enable physical depth of field and set focus distance to zero to track focus. |
 
-水平和垂直取景以画面宽高为单位移动瞄准点。速度前视依据飞船相对地表的速度预判最多 2 秒，偏移上限为画幅宽度的 28%。暂停运镜会冻结时间，机位仍然跟随活动飞船。滑块可定位进度。按停止、Esc，或在面板外手动控制游戏镜头可退出。切船、切地图、换到 IVA 和 CameraTools 接管都会中断运镜。
+Horizontal and vertical framing offsets use image width and height. Velocity lead looks up to two seconds ahead using surface velocity, capped at 28% of frame width. Pausing freezes path time while tracking continues. Scrub with the progress slider. Stop, Esc or manual camera input outside the panel exits. Vessel switches, map view, IVA and Camera Tools interrupt playback.
 
-## 编辑路径
+## Editing paths
 
-每行依次填写 **累计秒数、环绕角度、机位俯仰角度、到目标的距离（米）、焦距（毫米）**。环绕角 0 是开始播放时相机相对飞船的水平方向，正俯仰角让相机从上方拍摄。下例在 12 秒内绕半圈，中途同步拉远变焦。
+Enter cumulative seconds, orbit degrees, elevation degrees, range in metres and focal length in millimetres. Zero orbit is the initial horizontal direction from vessel to camera. Positive elevation looks down. This 12-second half orbit zooms while pulling back.
 
 ```csv
 0,0,12,125,50
@@ -26,15 +26,15 @@
 12,180,12,125,50
 ```
 
-路径支持 2–32 帧，首帧时间为零，后续严格递增，总长 0.5–300 秒。环绕角范围 ±3600°，俯仰角范围 ±89°，距离 2–60000 米，焦距 8–2000 mm。CSV 使用英文小数点，可用中英文逗号。导入前会校验数值、范围和顺序。无效路径保留原轨迹，导入有效路径也不会自行播放。
+Use 2–32 keys starting at zero with strictly increasing times. Duration must be 0.5–300 seconds, orbit ±3600°, elevation ±89°, range 2–60000 m and focal length 8–2000 mm. Use decimal points and ordinary or full-width commas. Invalid imports preserve the old path. Valid imports wait for playback.
 
-时长和环绕角输入框用于生成预设。任意编辑路径时直接修改 CSV 的时间与角度。地表定点状态和构图偏移属于运镜控制项，CSV 只保存五列数字。重新导入 CSV 后使用随船运动，若需要重新锁定地面机位，选择定点追踪预设。
+Duration and angle fields generate presets. Edit CSV values directly for custom timing. CSV stores only the five columns. Reimporting restores vessel-relative motion. Select fixed tracking again for a ground lock and set framing offsets separately.
 
-## 实现和限制
+## Implementation and limits
 
-- 路径按未取模的角度做单调分段三次 Hermite 插值。首尾速度为零，各段一阶连续。距离和焦距在对数空间插值，等比推拉时二者比例保持稳定。
-- 渲染前写入临时机位，同步本地、缩放空间与星空视角。最后一个世界相机渲染后按原父物体和写入值核对，再恢复本地位姿。播放时不禁用或重新挂接 FlightCamera，不暂停游戏控制器。停止时也恢复播放前的焦距。
-- CameraTools 使用其公开的 `CamTools.fetch.cameraToolActive` 标志检测。CameraTools 活跃时让出运镜与视场角，保留[光学效果](optics.md)。未识别的相机模组如果同时写入位姿，仍可能发生冲突。
-- 低空机位按天体地形高度预留约两米间隙。建筑、船体和塔架没有完整碰撞检测，地形修正也可能改变实际距离。定点追踪从高空启用时会固定在首帧高度。
+- Monotone cubic Hermite interpolation uses unwrapped angles, zero endpoint speed and continuous first derivatives. Logarithmic distance and focal length preserve dolly zoom ratios.
+- ReCam temporarily synchronizes local, scaled-space and sky views before rendering. After the last world camera, it checks the parent and written pose before restoring local transforms. FlightCamera stays attached and game controls stay live. Stopping restores the original focal length.
+- When `CamTools.fetch.cameraToolActive` is true, ReCam yields movement and field of view while keeping [optics](optics.md). Other mods writing poses may conflict.
+- Low passes allow about two metres above terrain. Buildings, vessels and towers lack full collision checks. Terrain corrections can change range. Fixed tracking preserves the starting altitude even at high elevations.
 
-运行 `dotnet build Tests/Director/DirectorTests.csproj -c Release` 后执行 `Tests/Director/bin/Release/net472/DirectorTests.exe`。测试覆盖输入校验、多圈角度、插值连续性、十一种预设和等比推拉。相机接管、姿态恢复、建筑遮挡及 CameraTools 交接需要游戏内验证。
+Build with `dotnet build Tests/Director/DirectorTests.csproj -c Release` and run `Tests/Director/bin/Release/net472/DirectorTests.exe`. Checks cover validation, multi-turn paths, interpolation, eleven presets and dolly zoom. Verify handoffs, restoration and obstructions in flight.

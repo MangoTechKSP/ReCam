@@ -56,7 +56,8 @@ namespace ReCam
         private static void SetLocale(string locale)
         {
             locale = (locale ?? "").Trim();
-            if (locale.Length == 0 || locale.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            if (locale.Length == 0) locale = "en";
+            if (locale.Equals("auto", StringComparison.OrdinalIgnoreCase))
                 locale = CultureInfo.CurrentUICulture.Name;
             L.Set(0, locale);
         }

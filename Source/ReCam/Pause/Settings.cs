@@ -9,7 +9,7 @@ namespace ReCam.PauseSupport
         internal const KeyCode Default = KeyCode.Pause;
         internal KeyCode Key = Default;
         internal EventModifiers Modifiers;
-        internal int Language;
+        internal int Language = 2; // English, unless a saved preference overrides it.
         const EventModifiers Allowed = EventModifiers.Shift | EventModifiers.Control | EventModifiers.Alt;
 
         internal string Shortcut =>

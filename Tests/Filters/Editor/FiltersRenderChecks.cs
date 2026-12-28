@@ -22,9 +22,9 @@ namespace ReCam.EditorTools
             return value.Replace("&","&amp;").Replace("<","&lt;").Replace(">","&gt;")
                 .Replace("\"","&quot;").Replace("'","&#39;");
         }
-        static string Kind(string key) => key=="test"?"覆盖用例":key=="source"?"源文件":"游戏缓存";
+        static string Kind(string key) => key=="test"?"Test case":key=="source"?"Source file":"Game cache";
         static string Mode(string aa) => aa=="TemporalAntialiasing"?"TAA":aa=="FastApproximateAntialiasing"?"FXAA":
-            aa=="SubpixelMorphologicalAntialiasing"?"SMAA":aa=="None"?"无抗锯齿":aa;
+            aa=="SubpixelMorphologicalAntialiasing"?"SMAA":aa=="None"?"AA off":aa;
         static Color[] Input(string root)
         {
             var pair=new Texture2D(2,2,TextureFormat.RGBA32,false,true);
@@ -138,8 +138,8 @@ namespace ReCam.EditorTools
             }
         }
         const string Start=@"<!doctype html>
-<html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>ReCam • 滤镜对照</title>
+<html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>ReCam • Filter comparison</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0c121b;color:#eaf1f6;font:14px/1.55 'Microsoft YaHei UI',system-ui,sans-serif}
 button,input{font:inherit;color:inherit;border:1px solid #33404f;background:#172230;border-radius:8px;padding:9px 13px}button{cursor:pointer}button:hover{border-color:#77e1d6}button:focus-visible,input:focus-visible{outline:2px solid #77e1d6}
@@ -154,16 +154,16 @@ figure{position:relative;margin:0 auto 16px;background:#05080d;overflow:hidden;b
 #hold{background:#78e6cf;color:#09221c;font-weight:bold;touch-action:none;user-select:none}nav{gap:7px}nav button{padding:8px 12px}button:disabled{opacity:.42;cursor:default}.facts{margin:16px 0 7px;color:#abc0d3;gap:24px}.facts b{color:white;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}#diagnostic{overflow-wrap:anywhere;color:#7ae5c8;font-size:13px}#diagnostic.bad{color:#ffd496}#fx{font:12px/1.8 system-ui;color:#b3c8da;overflow-wrap:anywhere}footer{border-top:1px solid #24303f;margin-top:13px;padding-top:12px}
 [hidden]{display:none!important}@media(max-width:790px){main{display:flex;flex-direction:column-reverse}aside{padding:12px 4vw}article{padding:14px 4vw 4px}#choices{height:370px}header{padding:12px 4vw}.facts{gap:12px}.row{gap:8px}small{font-size:11px}nav{margin-left:auto}}
 </style></head><body>
-<header><strong>ReCam</strong><span>滤镜对照</span><div><b>@count</b> 条配置　<b>@alerts</b> 条有诊断提示　·　Unity 离线验证</div></header>
-<main><aside><input id='search' type='search' placeholder='搜索预设、效果或来源' aria-label='搜索预设'><button id='warn'>只看诊断提示　@alerts</button><div id='choices'>";
+<header><strong>ReCam</strong><span>Filter comparison</span><div><b>@count</b> profiles <b>@alerts</b> with warnings · Standalone Unity checks</div></header>
+<main><aside><input id='search' type='search' placeholder='Search presets, effects or sources' aria-label='Search presets'><button id='warn'>Warnings only @alerts</button><div id='choices'>";
         const string End=@"</div></aside>
-<article><div class='row'><small id='meta'></small><small>960 × 540　/　独立渲染</small></div>
-<h1 id='name'></h1><figure id='view'><img id='scene' alt='测试场景与色卡' draggable='false'><figcaption id='tag'>应用滤镜</figcaption></figure>
-<div class='row'><button id='hold'>按住看原图</button><small>也可按住空格键对照</small><nav><button id='prev'>← 上一条</button><button id='next'>下一条 →</button></nav></div>
-<div class='facts'><div>画面变化　<b id='delta'></b></div><div>RGB 均值　<b id='avg'></b></div><div>像素检查　<b>通过</b></div></div>
+<article><div class='row'><small id='meta'></small><small>960 × 540 / Standalone render</small></div>
+<h1 id='name'></h1><figure id='view'><img id='scene' alt='Test scene and color chart' draggable='false'><figcaption id='tag'>Filtered</figcaption></figure>
+<div class='row'><button id='hold'>Hold for original</button><small>Or hold Space to compare</small><nav><button id='prev'>← Previous</button><button id='next'>Next →</button></nav></div>
+<div class='facts'><div>Mean change <b id='delta'></b></div><div>Mean RGB <b id='avg'></b></div><div>Pixel check <b>Passed</b></div></div>
 <div id='diagnostic'></div><p id='fx'></p>
-<footer>变化量取所有 RGB 通道相对原图的平均绝对差，按显示范围归一化。数值越大代表变化越明显。报告图片为压缩预览，检查使用压缩前的浮点像素。<br>
-每个来源分别计数，同名配置可能重复。测试使用同一静态场景和色卡，关闭额外锐化、镜头模拟和 ReAtmo。真实深度、运动向量、连续帧抗锯齿和不同模组联动仍需在游戏中核实。</footer>
+<footer>Mean change is the mean absolute RGB difference from the original, normalized to the display range. Higher values mean a larger change. Checks use floating-point pixels before preview compression.<br>
+Sources count separately and may share names. Every render uses the same static scene and chart with extra sharpening, optics and ReAtmo off. Verify depth, motion vectors, temporal AA and mod interactions in flight.</footer>
 </article></main><div hidden>";
         const string Script=@"</div><script>
 const $=s=>document.getElementById(s), items=Array.from(document.querySelectorAll('.pick'));
@@ -172,7 +172,7 @@ function showRaw(flag){
  original=flag;
  if(!current)return;
  $('scene').src=$('p'+(flag?'0':current.dataset.src)).src;
- $('tag').textContent=flag?'原图':'应用滤镜';
+ $('tag').textContent=flag?'Original':'Filtered';
 }
 function select(el,scroll){
  if(!el)return;
@@ -181,10 +181,10 @@ function select(el,scroll){
  if(scroll)el.scrollIntoView({block:'nearest'});
  const d=el.dataset;
  $('name').textContent=el.querySelector('b').textContent;
- $('meta').textContent=d.group+'　/　'+el.querySelector('i').textContent+'　/　'+d.mode;
+ $('meta').textContent=d.group+' / '+el.querySelector('i').textContent+' / '+d.mode;
  $('delta').textContent=d.delta+'%';$('avg').textContent=d.mean;
- $('fx').textContent=d.fx||'未启用独立效果';
- $('diagnostic').textContent=d.issue?'检查提示　'+d.issue:'配置检查通过　·　未发现缺失资源或未知字段';
+ $('fx').textContent=d.fx||'No individual effects enabled';
+ $('diagnostic').textContent=d.issue?'Warnings '+d.issue:'Profile passed · No missing assets or unknown fields';
  $('diagnostic').classList.toggle('bad',!!d.issue);
  $('prev').disabled=shown.indexOf(el)<=0;$('next').disabled=shown.indexOf(el)>=shown.length-1;
  showRaw(original);
@@ -200,7 +200,7 @@ function filter(){
  if(shown.length)select(shown.includes(current)?current:shown[0],false);
  else $('prev').disabled=$('next').disabled=true;
 }
-const nothing=document.createElement('p');nothing.id='none';nothing.textContent='无匹配结果';$('choices').appendChild(nothing);
+const nothing=document.createElement('p');nothing.id='none';nothing.textContent='No matches';$('choices').appendChild(nothing);
 items.forEach(e=>e.onclick=()=>select(e,false));
 $('warn').disabled=!items.some(e=>e.dataset.issue);
 $('warn').onclick=()=>{$('warn').classList.toggle('active');filter()};

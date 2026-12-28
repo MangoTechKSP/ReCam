@@ -1,22 +1,18 @@
-# 穿云水珠
+# Cloud droplets
 
-开启「仿真相机」后，「镜头」页的「云层凝结水珠」默认打开。进入有可用天气数据的云层时，镜片上开始积聚水珠。穿出云层后停止增加新水珠，已有水珠随重力和相对气流移动，并逐渐蒸发。「水珠数量」「气流吹散强度」「蒸发时间 s」分别控制生成量、吹散速度和残留时间。蒸发时间默认 12 秒，可调范围为 1–60 秒。
+**Camera simulation → Lens** enables cloud condensation by default. Droplets collect inside wet clouds, drift under gravity and airflow, then evaporate. Adjust amount, wind strength and evaporation time (1–60 seconds, default 12). Preview simulates about three seconds of cloud even in clear skies or without weather data. Wiping clears existing drops. New ones can form immediately inside a cloud.
 
-「水珠预览」可在晴空或未装 ReAtmo 时临时模拟约 3 秒的穿云效果。「擦净镜头」会清空 ReCam 的水珠。在云内继续飞行时仍会有新的水珠生成。
+## Sampling and compatibility
 
-## 采样与兼容
+- About every 0.12 seconds, ReCam reads the local camera's latest completed ReAtmo frame, accepting the current or previous frame. Spawning stops during scene setup, camera changes with stale data, map updates and out-of-bounds views.
+- A connected weather map can still show clear skies. Sampling uses camera altitude, which may differ from vessel altitude.
+- Only rendered liquid volumetric layers with maps contribute. Flat substitutes, cirrus, disabled volumes and optically empty regions are excluded. Column optical depth, cloud base, thickness and minimum top fraction estimate local moisture. Map resolution and refresh rate limit accuracy at holes, edges and brief crossings.
+- Relative wind subtracts camera velocity in the body-fixed frame from local wind after transforming both to common world coordinates. The result in camera space uses m/s and keeps moving residual drops after exit.
+- Existing ReAtmo lens water, snow or heavy rain suppresses new drops. ReCam reads cached maps without additional device requests or changes to ReAtmo files, settings or resources. Manual preview remains available when automatic sampling stops.
 
-- 每隔约 0.12 秒查询当前本地相机已完成渲染的 ReAtmo 数据，接受当前帧或上一帧。场景未准备好、相机切换后旧记录失效、天气图仍在更新或视点超出图幅时，停止生成新水珠。
-- 「已连接云层数据」表示有可用的天气图。晴空、云层下方和云顶上方也可处于连接状态。判定使用相机高度，切换远景镜头时，飞船与镜头可能处于不同天气中。
-- 仅采样 ReAtmo 实际渲染、且有天气图的液态体积云层。忽略平面替代层、卷云、已关闭的体积云和没有光学信号的区域。ReAtmo 的天气图记录云柱光学厚度，ReCam 结合云底高度、云层厚度及最低云顶比例估算相机所在位置的含水量。局部空洞、薄云边缘和瞬间穿越的细节受天气图的空间分辨率与刷新间隔限制。
-- 相对风取 ReAtmo 的局地风速，减去镜头在星体固连坐标系内的移动速度。计算时先将这两项转到同一世界坐标系，再转换到相机坐标，单位为 m/s。飞船速度和镜头速度可以不同。离开云层后仍计算相对风，供残留水珠使用。
-- ReAtmo 已有镜片积水、积雪或强降水时会抑制新水珠，降低叠加效果。采样只读取现有字段和缓存天气图，不更改 ReAtmo 的设置、资源或源文件，也不额外向 GPU 请求天气图。没有可用 ReAtmo 数据时，自动穿云效果保持关闭，手动预览仍可用。
+## Read-only verification
 
-## 只读验证
-
-本机验证了 ReAtmo 1.4.2 和 1.4.3 的程序集元数据，包括相机索引、天气层、天气图范围、风场字段和取样方法签名。测试通过反射只读载入 ReAtmo 程序集，并对不同高度与云柱厚度进行数值检查。它不启动游戏，不能验证真实飞行中的画面或判定时机。
-
-在项目根目录运行下列命令。第一个参数为 KSP 目录，后续参数可追加其他需要核对的 ReAtmo 程序集路径。
+Schema tests inspect camera indexes, weather layers, map bounds, wind fields and sampling signatures by reflection. Earlier checks covered ReAtmo 1.4.2 and 1.4.3. Numerical tests vary altitude and column thickness. These checks cannot validate in-flight appearance or timing. Supply the KSP directory and optionally additional assemblies.
 
 ```powershell
 dotnet build Tests/Weather/WeatherTests.csproj -c Release

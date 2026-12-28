@@ -161,7 +161,28 @@ namespace ReCam.EditorTools
                 direct.SetVector("_Shutter", new Vector4(0, 12, 0, 0));
                 Graphics.Blit(scene, target, direct, 5);
                 Check(Delta(original, Sample(target, readback)) < 1e-5, "zero shutter");
-                Debug.Log("[ReCamTest] Spatial TUFX defaults, primary/secondary TAA, CoC, bias, reactive mask and zero shutter passed");
+                direct.SetVector("_Shutter", new Vector4(1, 9, 0, 0));
+                Graphics.Blit(scene, target, direct, 5);
+                Compare(target, readback, original, "odd shutter taps", true);
+                // Invalid vectors must discard history, even when a stationary
+                // pixel at the same UV could have accepted the old colour.
+                direct.SetTexture("_History", scene);
+                direct.SetVector("_Temporal", new Vector4(.5f, .5f, 1, 1));
+                foreach (float vx in new[] { 2f, -.75f / W })
+                {
+                    for (int y = 0; y < H; ++y)
+                    for (int x = 0; x < W; ++x)
+                        motion.SetPixel(x, y, new Color(vx, 0, 0, 1));
+                    motion.Apply();
+                    Graphics.Blit(scene, target, direct, 5);
+                    Check(Delta(original, Sample(target, readback)) < 1e-5, "invalid or subpixel shutter");
+                    if (vx > 1)
+                    {
+                        Graphics.Blit(scene, target, direct, 10);
+                        Check(Delta(original, Sample(target, readback)) < 1e-5, "invalid TAA vector");
+                    }
+                }
+                Debug.Log("[ReCamTest] Spatial TUFX defaults, primary/secondary TAA, CoC, bias, reactive mask, invalid vectors and shutter taps passed");
                 pipeline.Dispose();
                 Check(camera.depthTextureMode == DepthTextureMode.DepthNormals, "restore after disposal");
             }

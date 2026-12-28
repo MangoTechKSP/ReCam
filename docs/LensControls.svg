@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="352" viewBox="0 0 900 352" font-family="Arial" font-size="16" fill="#e8f2fa" role="img" aria-labelledby="title description">
+  <title id="title">Framing a shot in ReCam</title>
+  <desc id="description">An illustrated guide to the focal slider, sensor gate and focus controls. An 85 mm lens and a full-frame sensor are selected.</desc>
+  <rect width="900" height="352" rx="16" fill="#0e1d2b"/>
+  <path d="M530 24v304M28 163h844M28 249h844" stroke="#304759"/>
+  <g transform="translate(30 0)">
+    <text font-size="19" font-weight="600" fill="#83eaff" y="42">Focal length</text>
+    <rect fill="#203749" stroke="#476278" x="366" y="18" width="100" height="34" rx="7"/>
+    <text x="416" y="41" text-anchor="middle">85 mm</text>
+    <rect y="74" width="466" height="7" rx="3.5" fill="#365265"/>
+    <rect y="74" width="187" height="7" rx="3.5" fill="#53cde8"/>
+    <circle cx="187" cy="77.5" r="11" fill="#cef8ff" stroke="#0e1d2b" stroke-width="3"/>
+    <path d="M1 102h464" stroke="#608096" stroke-width="8" stroke-dasharray="1 9"/>
+    <path d="M1 91v15m91-15v15m95-15v15m80-15v15m84-15v15m114-15v15" stroke="#d4e9f6"/>
+    <text fill="#bdd0de" font-size="15" y="132">24</text>
+    <text text-anchor="middle" fill="#bdd0de" font-size="15" x="92" y="132">50</text>
+    <text text-anchor="middle" fill="#8eeeff" font-weight="600" x="187" y="132">85</text>
+    <text text-anchor="middle" fill="#bdd0de" font-size="15" x="267" y="132">135</text>
+    <text text-anchor="middle" fill="#bdd0de" font-size="15" x="351" y="132">200</text>
+    <text text-anchor="middle" fill="#bdd0de" font-size="15" x="457" y="132">400</text>
+    <text font-size="19" font-weight="600" fill="#83eaff" y="211">Sensor</text>
+    <rect fill="#11596e" stroke="#65e9ff" x="107" y="185" width="135" height="40" rx="8"/>
+    <rect fill="#203749" stroke="#476278" x="250" y="185" width="105" height="40" rx="8"/>
+    <rect fill="#203749" stroke="#476278" x="363" y="185" width="103" height="40" rx="8"/>
+    <text text-anchor="middle" x="174" y="211">Full frame</text>
+    <text text-anchor="middle" x="302" y="211">APS-C</text>
+    <text text-anchor="middle" x="415" y="211">MFT</text>
+    <text font-size="19" font-weight="600" fill="#83eaff" y="305">Focus</text>
+    <rect fill="#203749" stroke="#476278" x="107" y="279" width="111" height="40" rx="8"/>
+    <rect fill="#203749" stroke="#476278" x="226" y="279" width="127" height="40" rx="8"/>
+    <rect fill="#203749" stroke="#476278" x="361" y="279" width="105" height="40" rx="8"/>
+    <text text-anchor="middle" x="162" y="305">Autofocus</text>
+    <text text-anchor="middle" x="289" y="305">Lock distance</text>
+    <text text-anchor="middle" x="413" y="305">Soft focus</text>
+  </g>
+  <g transform="translate(558 0)">
+    <text font-size="19" font-weight="600" fill="#83eaff" y="42">Frame the vessel</text>
+    <text y="74">Drag the slider or enter millimetres.</text>
+    <text fill="#bdd0de" font-size="15" y="105">Hold Shift for fine adjustments.</text>
+    <text fill="#bdd0de" font-size="15" y="130">Reset returns the lens to 50 mm.</text>
+    <text y="199">A smaller sensor narrows the view</text>
+    <text y="222">at the same focal length.</text>
+    <text y="291">Track the vessel, lock its distance</text>
+    <text y="314">or add a small amount of blur.</text>
+  </g>
+</svg>

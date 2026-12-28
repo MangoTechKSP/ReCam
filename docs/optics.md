@@ -1,61 +1,61 @@
-# 仿真相机
+# Camera simulation
 
-在 **飞行外部视角** 或 **航天中心** 打开仿真相机。点「镜头」拖动焦距条，也可点刻度附近跳转或输入毫米数。拖动数值滑块时按住 Shift 可用十分之一灵敏度精调，点旁边的 **↺** 只复位当前项。焦距条复位到 50 mm。地图、跟踪站和舱内保留自己的视场角。默认采用 36 mm 水平画幅，可切换[八种传感器](sensors.md)，纵向视场角随窗口宽高比变化。焦距 50 mm、3∶2 画面时，纵向视场角约 26.99°。
+Enable the camera in external flight view or at the Space Center. In **Lens**, drag the focal scale, click near a tick or enter millimetres. Shift gives one-tenth sensitivity. The adjacent reset affects only that control and restores focal length to 50 mm. Map, tracking and IVA views keep their own field of view. Choose from [eight sensors](sensors.md). The default 36 mm gate at 50 mm and 3∶2 gives a vertical field of about 26.99°.
 
-| 参数 | 取值和效果 |
+| Setting | Range and behaviour |
 | --- | --- |
-| 焦距 | 8–2000 mm。自动镜头在超过 100 mm 后使用牛顿反射镜。可强制选择任一镜头。 |
-| 光圈 | f/1–f/32。新建或重置镜头默认手动曝光。快门、ISO 和 EV 不变时，f/5.6 为曝光基准，f/2.8 的线性亮度约为基准的 4 倍。 |
-| ISO | 25–12800，默认 100。可输入、拖动滑块、减半、复位或翻倍。补偿开启时同样生效。作用于实时镜头和整段重拍，和快门、光圈一样不随关键帧变化。 |
-| 快门 | 1/15–1/8000 秒，输入分母。关闭补偿后，1/500 秒为曝光基准。快门还会改变热扰动的冻结程度。 |
-| 曝光 | −5 到 +5 EV，每增加一档，线性亮度翻倍。滤镜中的自动曝光仍可进一步调节亮度。 |
-| 物理景深 | 默认关闭。按薄透镜弥散圆估算，离焦半径上限 13 像素。焦平面保留原采样，轻度失焦用四点双线性采样，较大弥散圆用 12 点螺旋采样。牛反将采样点向外环移动，模拟副镜遮挡。 |
-| 对焦距离 | 0 表示对焦活动飞船质心所在的平面。无有效目标时以 1500 米为参考。「锁定距离」记住当前目标的轴向距离。∞ 以 100000 米近似。 |
-| 焦点微调 | −300 至 +300 μm，模拟传感器前后位移。可以在自动跟焦时保持少量失焦，重新点击自动跟焦会将微调归零。 |
-| 空气扰动 | 0–4，默认 1。近景和高空自动减弱，0 关闭大气与发动机热流。 |
-| 太阳星芒 | 自动折射镜在 f/3.5 以下关闭，在 f/3.5 至小于 f/8 时显示六条，在 f/8 及以上显示八条。自动牛反显示四条。可手选关闭、4、6、8、10、12 条。 |
-| 耀斑强度 | 0–3，默认 1。保留太阳本体，调整炫光、鬼影与星芒。其他亮点见[高亮物体星芒](glints.md)。 |
+| Focal length | 8–2000 mm. Auto switches to a Newtonian reflector above 100 mm. Either lens can be forced. |
+| Aperture | f/1–f/32. Fresh and reset lenses use manual exposure. At fixed shutter, ISO and EV, f/2.8 gives four times the linear brightness of f/5.6. |
+| ISO | 25–12800, default 100. Type, drag, halve, reset or double it. Gain also applies with compensation. ISO, aperture and shutter apply globally during reshoots. |
+| Shutter | Enter the denominator for 1/15–1/8000 s. Manual reference is 1/500 s. Faster shutters freeze more shimmer. |
+| Exposure | −5 to +5 EV. Each stop doubles linear brightness. Filter auto exposure can adjust it further. |
+| Physical depth of field | Off by default. Thin-lens blur caps radius at 13 pixels. Focus keeps the original sample. Mild blur uses four bilinear taps and larger blur uses a 12-point spiral. Reflector taps move outward to simulate central obstruction. |
+| Focus distance | Zero tracks the plane through vessel centre of mass. Fallback is 1500 m. Lock stores axial distance. Infinity uses 100000 m. |
+| Focus trim | −300 to +300 µm of sensor travel. Selecting autofocus again clears trim. |
+| Air turbulence | 0–4, default 1. Near and high-altitude views weaken the effect. Zero disables air and exhaust heat. |
+| Solar rays | Auto refractors use none below f/3.5, six up to f/8 and eight from f/8. Reflectors use four. Override with off, 4, 6, 8, 10 or 12. |
+| Flare | 0–3, default 1. Adjusts glare, ghosts and rays while retaining the disk. See [highlight glints](glints.md). |
 
-以上切换点是默认预设。「高级光学」可调牛反切换焦距、六芒和八芒起始光圈、星芒长度、扰动速度和尾焰热流。真实镜头的光阑叶片和反射镜支架几何形状也会影响衍射，可参考 [Scientific Reports 的星芒成像研究](https://www.nature.com/articles/s41598-018-34400-z)。
+Advanced optics adjusts reflector crossover, ray thresholds and length, shimmer speed and exhaust heat. Real diffraction also depends on blades and supports. See [starburst imaging research](https://www.nature.com/articles/s41598-018-34400-z).
 
-## 光圈与进光量
+## Light and exposure
 
-同一场景下，面板的「进光量」以 f/5.6 和 1/500 秒为 1 倍，按 (5.6 ÷ 光圈值)² × (500 ÷ 快门分母) 计算。手动模式下，「线性亮度」为进光量 × (ISO ÷ 100) × 2 的 EV 次方。开启自动补偿时，增益抵消光圈和快门的亮度变化，无法补回少收集的光子。
+Relative light equals (5.6 / f-number)² × (500 / shutter denominator). Manual linear brightness multiplies this by ISO / 100 and 2 raised to EV. Compensation offsets aperture and shutter brightness changes while photon counts still vary.
 
-「中灰噪点」是 18% 中灰块的预估噪声标准差占信号的百分比。数值越低，中灰越干净。读数按当前镜头和传感器参数计算，无需扫描画面。实际阴影相对噪点更高，高光可能被输出格式截白。滤镜的自动曝光、胶片颗粒和色调映射会进一步改变观感。
+The 18% gray noise estimate is standard deviation as a percentage of signal, calculated from lens and sensor settings without scanning the image. Shadows have higher relative noise. Clipping, filter exposure, grain and tone mapping affect the result.
 
-## 试拍建议
+## Test shots
 
-1. 想保留飞船轮廓，又希望远距离细节稍微软一点，可先用自动跟焦，再点「轻微失焦」。此按钮根据当前画面像素宽度与光圈估算焦平面上约 1.2 像素的弥散直径。全画幅、3840 像素宽、f/5.6 下相当于 +63 μm。手动改变画幅、光圈或输出尺寸后可再点一次重新计算。
-2. 想比较 ISO，先关闭滤镜中的自动曝光和色调映射。从 ISO 100 改到 200，未裁剪的线性 RGB 翻倍。手动曝光时同时把快门从 1/500 调到 1/1000，通光量减半，亮度回到原值。需要同时模拟增益和噪点时请打开「传感器噪点」。高光在 SDR 输出中可能截白。
-3. 「高级光学」可设横风（−40 到 +40 m/s）及光圈衍射柔化。以 550 nm 和 [艾里斑第一暗环](https://www.edmundoptics.com/knowledge-center/application-notes/imaging/limitations-on-resolution-and-contrast-the-airy-disk/)估算衍射，小于处理阈值时省略。慢快门用较平滑的空气扰动近似曝光积分。飞船运动拖影另由滤镜里的运动模糊控制。
+1. Use **Autofocus** and **Soft focus** for about a 1.2-pixel blur diameter. Full frame at 3840 pixels and f/5.6 gives about +63 µm. Recalculate after format, aperture or resolution changes.
+2. Disable automatic filter exposure and tone mapping. ISO 100 to 200 doubles unclipped linear RGB. Changing 1/500 to 1/1000 s in manual mode restores brightness. Enable sensor noise to see the signal change.
+3. Set crosswind from −40 to +40 m/s and try diffraction softness. The model uses 550 nm and the [first Airy minimum](https://www.edmundoptics.com/knowledge-center/application-notes/imaging/limitations-on-resolution-and-contrast-the-airy-disk/), skipping negligible effects. Slow shutters smooth turbulence. Filter motion blur handles vessel trails.
 
-为减少采样和显存消耗，只在估计有大幅失焦时生成宽高各四分之一的辅助图。清晰与微调区域仍读取原分辨率。ISO 增益合并在同一次镜头处理里。若关闭所有镜头画面效果且亮度增益等于 1，跳过这一遍处理。
+Large defocus alone needs an auxiliary image at one quarter of each dimension. Focused and trimmed regions retain source resolution. ISO gain shares the optics pass, which is skipped with all image effects off and gain at unity.
 
-![独立 Unity 调焦与空气扰动测试](FocusViews.png)
+![Focus and turbulence checks in Unity](FocusViews.png)
 
-图中上排为焦平面、微调 +90 μm、被摄物距相机 350 m 且焦点仍锁在 1 km。下排为 1/8000 秒、1/15 秒和前景遮挡测试。使用同一张合成场景与人为构造的深度，便于观察单个参数对画面的影响。
+The top row compares focus, +90 µm trim and a 350 m subject with focus locked at 1 km. The lower row compares 1/8000 s, 1/15 s and foreground occlusion using synthetic depth.
 
-## 远距离拍摄
+## Long lenses
 
-建议从 600–1000 mm、f/5.6、空气扰动 1 开始，再按距离微调。拍返回段可用[定点追踪](director.md)固定机位。视觉参考为 Everyday Astronaut 与 Cosmic Perspective 的星舰第五次试飞合集，含[长焦跟踪](https://www.youtube.com/watch?v=dpxB1S-ohEU&t=399s)和[返回段](https://www.youtube.com/watch?v=dpxB1S-ohEU&t=1610s)。模组没有内置这些视频。
+Start at 600–1000 mm, f/5.6 and turbulence 1. For returns try [fixed tracking](director.md). Visual references include [long-lens tracking](https://www.youtube.com/watch?v=dpxB1S-ohEU&t=399s) and [return footage](https://www.youtube.com/watch?v=dpxB1S-ohEU&t=1610s) from Everyday Astronaut and Cosmic Perspective. Videos are external.
 
-空气模型沿相机至飞船的路径积分指数衰减的折射率结构常数。它用 [Fried 参数](https://academic.oup.com/mnras/article/436/3/1968/2907738)和[视宁度角宽](https://academic.oup.com/mnras/article/529/3/2208/7617711)估算 550 nm 处的像素模糊，再用三层不同方向、速度的噪声驱动局部形变和软化。海平面参考值取 2×10⁻¹⁴ m⁻²ᐟ³，层高取大气高度的 1/32，最高 2400 米。标准压力下水平拍摄 1 km 外的目标，1000 mm、1920 像素宽时参考角宽约合 1.92 像素。噪声纹理仅首次需要时分配。
+The model integrates an exponential refractive-index structure constant along the camera path. It estimates 550 nm blur from the [Fried parameter](https://academic.oup.com/mnras/article/436/3/1968/2907738) and [seeing angle](https://academic.oup.com/mnras/article/529/3/2208/7617711). Three noise layers at different velocities drive local distortion and softening. Sea-level strength is 2 × 10⁻¹⁴ m⁻²ᐟ³ with scale height 1/32 of atmospheric height, capped at 2400 m. A horizontal 1 km shot at standard pressure, 1000 mm and 1920 pixels gives about 1.92 pixels. Noise textures allocate on demand.
 
-结合 [Cosmic Perspective 的星舰起飞与回收慢镜头](https://www.youtube.com/watch?v=yxv_kP5ci2k)，ReCam 将远景空气抖动与喷口附近的热流分开处理。活动喷口依据推力合成一条扩张热流，局部扰动随压力和画面中的喷流尺寸变化。深度可用时削弱近景扰动，并排除位于热流前方的物体。镜头没有复原实拍当天的天气、曝光或设备。离散喷口、分离后的其他飞船及每层真实风速没有独立求解。屏幕空间景深受主相机可用深度限制，半透明云、火焰、分离远相机中的几何体可能缺少正确深度。
+Following [launch and recovery footage](https://www.youtube.com/watch?v=yxv_kP5ci2k), ReCam treats distant air and nozzle heat separately. Active thrust forms a combined expanding plume scaled by pressure and projected size. Depth protects foreground objects. Individual nozzles, separated vessels and layer winds are approximations. Transparent clouds, flames and distant camera geometry may lack usable depth.
 
-## 兼容与恢复
+## Compatibility and restoration
 
-- ReAtmo 开启太阳渲染时，ReCam 借用内存中的恒星和灯光光学样式。光球、云层及远近遮挡仍由 ReAtmo 计算。牛反抑制镜片鬼影、彩色光环、横向拉丝和滤镜色差。若 ReAtmo 关闭了衍射开关，需要在它的面板中重新启用才能看见星芒。
-- 关闭相机或离开场景会按字段恢复仍属于 ReCam 的修改。运行时联动通过反射匹配已知版本的 API，检测到不兼容结构时保留 ReAtmo 控制权，并在日志说明。没有写入 ReAtmo 的配置、源码或 DLL。
-- 没有活动 ReAtmo 耀斑时，独立路径接管原版主恒星，结合天体遮挡与中心深度渲染。该路径仅处理主恒星，部分日食使用遮挡近似。
-- 检测到 CameraTools 控制机位后，ReCam 释放视场角，根据实际纵向视场角反推焦距，在独立副本上计算镜头效果。手动焦距保持不变。停止拍摄时释放场景相机的投影修改。
+- ReAtmo retains the photosphere, clouds and occlusion. ReCam adjusts in-memory flare styles. Reflectors suppress ghosts, colored halos, streaks and filter chromatic aberration. Enable diffraction in ReAtmo to see rays.
+- On shutdown or scene exit, ReCam restores fields it still owns. Reflection detects incompatible layouts and logs a fallback without changing ReAtmo files.
+- Without active ReAtmo flares, the stock path handles the primary star using celestial occlusion and centre depth. Partial eclipses are approximate.
+- Camera Tools retains projection control. ReCam infers focal length from the current view on a copy, preserving the manual setting. Stopping releases projection changes.
 
-## 验证
+## Verification
 
 ```powershell
 dotnet build Tests/Optics/OpticsTests.csproj -c Release
 & .\Tests\Optics\bin\Release\net472\OpticsTests.exe 'E:\SteamLibrary\steamapps\common\Kerbal Space Program'
 ```
 
-省略游戏路径可只测光学数学。带游戏路径时会在隔离进程读取 ReAtmo 程序集，创建临时镜头样式并验证切换和恢复。第二参数可以指定另一个本地 ReAtmo.dll。独立 Unity 测试对合成画面实际渲染、统计星芒并生成 `build/Optics.png`。这些检查未覆盖游戏内的遮挡、分级、真实飞行和其他模组的逐帧交互。
+Omit the game path for optics math alone. Supply it for optional assembly checks with temporary flare styles, or specify another ReAtmo.dll as the second argument. Standalone Unity renders synthetic scenes and writes `build/Optics.png`. Verify occlusion, staging and mod interactions in flight.
