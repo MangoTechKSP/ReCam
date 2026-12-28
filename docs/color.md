@@ -10,6 +10,8 @@ ReCam retains all three sets of grading parameters when switching modes. Its own
 
 Use horizontal N² × N strips, transposed N × N² strips or Unity N³ Texture3D assets with N ≥ 2. Horizontal strips stack blue slices along X with red across each slice and green up it. Preserve raw values, avoid lossy compression, resizing and duplicate color conversions, and match the LUT input gamut.
 
+ReCam samples its baked color lookup table at level zero and interpolates between two adjacent blue slices. This prevents forced anisotropic filtering from pulling red values from neighboring slices at sharp edges, such as a planet against dark sky. You can leave anisotropic filtering enabled for terrain. ReCam keeps the game's texture settings and imported LUTs unchanged.
+
 Bloom reads gamma threshold and clamp values and extracts highlights in linear space. Lens dirt uses a centered crop at its original aspect ratio. A masked vignette with zero opacity has no effect. Unrelated edits reuse the baked LUT while grading values and curves stay unchanged.
 
 Bloom blends each smaller image back into the next larger one. A five-level pyramid such as the Daylight preset uses five temporary render targets instead of nine. Profiles containing only neutral lens distortion, zero-strength effects or an invisible vignette skip the finish pass. Glints and wet-lens effects still work with the filters off.

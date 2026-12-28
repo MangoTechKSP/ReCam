@@ -209,6 +209,51 @@ namespace ReCam.EditorTools
                         measured*Linear(.7f)/Linear(.35f));
                     Check("variable exposure follows next frame",Linear(Read(profile).r),.25f);
                 }
+                // A jump in blue moves the lookup across many adjacent tiles of
+                // the packed LUT. The same input must grade identically even if
+                // the player forces anisotropy on all eligible textures.
+                var filtering=QualitySettings.anisotropicFiltering;
+                try
+                {
+                    input.anisoLevel=0;
+                    for(int y=0;y<H;y++) for(int x=0;x<W;x++)
+                    {
+                        float b=x/(W-1f);
+                        chart.SetPixel(x,y,(y&1)==0 ? new Color(.012f,.11f,b,.75f) : new Color(.8f,.83f,.9f,.75f));
+                    }
+                    chart.Apply();
+                    Graphics.Blit(chart,input);
+                    Color[] GradeEdges(CamProfile profile,AnisotropicFiltering mode)
+                    {
+                        QualitySettings.anisotropicFiltering=mode;
+                        using(var stage=new FinishPipeline(name=>Array.Find(shaders,s=>s.name==name),Find))
+                        {
+                            stage.Configure(profile,++revision,false,false,0);
+                            stage.Render(input,output);
+                            RenderTexture.active=output;
+                            chart.ReadPixels(new Rect(0,0,W,H),0,0,false);
+                            return chart.GetPixels();
+                        }
+                    }
+                    foreach(string mode in new[]{"HighDefinitionRange","LowDefinitionRange","External"})
+                    {
+                        var profile=new CamProfile();
+                        var grade=profile.Ensure("ColorGrading");
+                        grade.Set("GradingMode",mode);
+                        grade.Set("Tonemapper","Neutral");
+                        grade.Set("Saturation",6);
+                        grade.Set("Temperature",3);
+                        grade.Set("Contrast",5);
+                        grade.Set("ExternalLut","cube");
+                        var reference=GradeEdges(profile,AnisotropicFiltering.Disable);
+                        var forced=GradeEdges(profile,AnisotropicFiltering.ForceEnable);
+                        float error=0;
+                        for(int i=0;i<forced.Length;i++) for(int channel=0;channel<4;channel++)
+                            error=Mathf.Max(error,Mathf.Abs(forced[i][channel]-reference[i][channel]));
+                        Check("forced anisotropy at color edges "+mode,error,0,.002f);
+                    }
+                }
+                finally { QualitySettings.anisotropicFiltering=filtering; }
                 Debug.Log("[ReCamTest] TUFX color modes, LUT strips and 3D volume, curves, cache, mask and bloom passed ("+(report.Count-1)+" probes)");
             }
             finally
