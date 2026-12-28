@@ -121,6 +121,26 @@ namespace ReCam.EditorTools
                 radius = 0;
                 Capture(6);
                 Check(Sum(Capture(6)) > steady * 1.8f, "second steady lamp after shutdown");
+                var hdr = src;
+                src = RenderTexture.GetTemporary(Width, Height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+                try
+                {
+                    Patch(3,3,1);
+                    Check(Sum(Capture(6)) < .005f, "LDR cannot inherit an HDR confirmation");
+                    Check(Sum(Capture(6)) > .1f, "sustained white lamp in LDR");
+                    Patch(3,3,.5f);
+                    Check(Sum(Capture(6)) < .005f, "LDR threshold and immediate removal");
+                    Patch(3,3,1);
+                    Check(Sum(Capture(6)) < .005f, "LDR single-frame flash");
+                }
+                finally
+                {
+                    RenderTexture.active = before;
+                    RenderTexture.ReleaseTemporary(src);
+                    src = hdr;
+                }
+                Patch(3,3,7);
+                Check(Sum(Capture(6)) < .005f && Sum(Capture(6)) > .1f, "resume HDR after LDR");
                 Patch(3,3,0);
                 Check(Sum(Capture(6)) < .005f, "no stale light after shutdown");
                 Debug.Log("[ReCamTest] Glint stability passed, flash=" + transient + " streak=" + streak + " lamp=" + steady);

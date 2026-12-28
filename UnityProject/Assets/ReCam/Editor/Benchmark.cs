@@ -77,13 +77,17 @@ namespace ReCam.EditorTools
                     finish.Configure(p,0,false,false,0);
                     var watch=new Stopwatch();
                     const int batch=32;
+                    // The editor runs the entire benchmark in one Unity frame.
+                    // Advance each simulated exposure so the timed loop measures
+                    // detection and scattering instead of same-frame reuse.
+                    int exposure=0;
                     var baseline=new double[5]; var extra=new double[5];
                     for(int i=-2;i<10;i++)
                     {
                         bool on=i%2!=0;
                         watch.Restart();
                         for(int j=0;j<batch;j++)
-                            finish.Render(source,output,on?glints.Render(source,8,1.5f,1):null);
+                            finish.Render(source,output,on?glints.Render(source,8,1.5f,1,++exposure):null);
                         RenderTexture.active=output;
                         pixel.ReadPixels(new Rect(0,0,1,1),0,0,false);
                         watch.Stop();
