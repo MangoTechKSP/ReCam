@@ -193,6 +193,10 @@ internal static partial class Program
         a.RecordSound=false; a.CpuWorkers=3;
         a.HighQualityScreenshots=true;
         a.TopLineY=190;
+        a.Switch("IVAProfile");
+        a.Select(0);
+        a.Switch("FlightSceneProfile");
+        Check(a.Profile.Name=="B" && a.Lens.FocalLength==300,"Cockpit selection preserves the exterior lens and preset");
         a.Clean=true; a.MistUntil=10;
         var text=a.Snapshot().GetNode("RECAM_STATE").ToString();
         var snapshot=ConfigNode.Parse(text).GetNode("RECAM_STATE");
@@ -202,6 +206,8 @@ internal static partial class Program
             "High quality screenshot opt-in round trip");
         Check(!b.Compare && b.Applying, "Compare is a transient preview control");
         Check(!b.Clean && b.MistUntil==0,"Temporary preview excluded from settings");
+        b.Switch("IVAProfile");
+        Check(b.Profile.Name=="A" && b.Scenes["IVAProfile"]=="A","Keep a separate cockpit preset on reload");
         b.Switch("FlightSceneProfile");
         Check(b.Profile.Name=="B" && b.Profile.Get("ColorGrading").Float("Saturation")==19,"Round trip edits");
         Check(b.TopItems==9 && !b.TopBar && b.TopScale==1.15f && b.TopHintHeight==125.5f && b.TopDuration==.53f,"Toolbar round trip");

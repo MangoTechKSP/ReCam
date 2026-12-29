@@ -1,4 +1,4 @@
-# ReCam 1.0.11
+# ReCam 1.0.12
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -26,6 +26,12 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 ![Lens controls for focal length, sensor size and focus](docs/LensControls.svg)
 
 For detailed settings, see [optics](docs/optics.md), [glints](docs/glints.md), [color grading](docs/color.md), [depth and antialiasing](docs/spatial.md) and the [camera API](docs/camera-api.md).
+
+## Cockpit view
+
+Enter IVA or the internal view and choose a preset under **Filters**. ReCam remembers the selection separately from external flight. KSP keeps control of cockpit zoom and head movement. The filter runs once on the cockpit and the scenery visible through its windows. TAA switches to SMAA in this view. [Depth and motion effects](docs/spatial.md) resume when you return to external flight.
+
+You can switch between the cockpit and external flight during a video or flight recording. Start a flight recording in external view. You can stop and save it from either view. Video captures the view you saw, while a flight recording stores the vessel trajectory for external shots.
 
 ## Camera move shortcuts
 

@@ -19,7 +19,7 @@ namespace ReCam
         {
             bool enabled=GUI.enabled;
             if(replay.Busy || state.Scene!=Flight) replayMode=1;
-            if(studio.Busy && state.Scene==Flight) replayMode=0;
+            if(studio.Busy && (state.Scene==Flight || state.Scene==Internal)) replayMode=0;
             GUI.enabled=enabled && !studio.Busy && !replay.Busy && state.Scene==Flight;
             replayMode=GUILayout.Toolbar(replayMode,L.List(ReplayModes));
             GUI.enabled=enabled;

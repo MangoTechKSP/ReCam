@@ -2,6 +2,8 @@
 
 Video capture saves the processed main camera image without KSP's interface. Game audio is enabled by default. **Live flight continues while you watch, pause or scrub a video.** Physics, controls and live sound can continue. For new camera angles or focal lengths, start [flight recording](flight-data.md) before the maneuver.
 
+Video capture continues in the same take when switching between external flight and the cockpit. Frames resume as soon as the new camera is ready. Switching to map view ends the take. A video being played back stops when you change views.
+
 ## Capture and playback
 
 1. Open **Replay → Video capture**. Choose game audio, CPU compression workers, size, sample rate and quality. Start with 720p, 30 fps and JPEG 88. Use original size and JPEG 98 for finer detail.

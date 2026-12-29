@@ -58,6 +58,7 @@ namespace ReCam.EditorTools
                 Shader.SetGlobalTexture(Velocity, motion);
                 Graphics.Blit(input, scene);
                 var original = Sample(scene, readback);
+                CheckCockpit(camera, pipeline, scene, target, readback, original);
                 pipeline.Configure(camera, null, false, true);
                 Check(!pipeline.Active && HasDepth(camera), "optical depth only");
                 pipeline.Configure(camera, null, false);
@@ -200,6 +201,86 @@ namespace ReCam.EditorTools
                 Object.DestroyImmediate(motion);
                 Object.DestroyImmediate(readback);
                 Object.DestroyImmediate(direct);
+            }
+        }
+
+        private static void CheckCockpit(Camera cabin, SpatialPipeline pipeline, RenderTexture scene,
+            RenderTexture target, Texture2D readback, Color[] original)
+        {
+            var exterior = new GameObject("Camera 00") { hideFlags = HideFlags.HideAndDontSave };
+            var clone = new GameObject("InternalCamera") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var world = exterior.AddComponent<Camera>();
+                var feed = clone.AddComponent<Camera>();
+                cabin.enabled = true;
+                Check(CockpitView.Rank(cabin, cabin, world) == 12, "renamed internal camera");
+                Check(CockpitView.Rank(feed, cabin, world) == 0, "duplicate cabin name");
+                Check(CockpitView.Rank(feed, null, world) == 12, "stock fallback");
+                feed.targetTexture = target;
+                Check(CockpitView.Rank(feed, null, world) == 0, "instrument feed");
+                feed.targetTexture = null;
+                feed.rect = new Rect(.5f, .5f, .5f, .5f);
+                Check(CockpitView.Rank(feed, null, world) == 0, "portrait viewport");
+                // A stand-in Behaviour exercises the same pause/restore path without loading TUFX.
+                var layer = exterior.AddComponent<Light>();
+                var settings = new CameraOverrides(world);
+                world.allowHDR = world.allowMSAA = true;
+                settings.PauseLayer(typeof(Light));
+                settings.Configure(false, true);
+                Check(!layer.enabled && !world.allowHDR && !world.allowMSAA, "camera override");
+                layer.enabled = true;
+                settings.Configure(false, true);
+                Check(!layer.enabled, "layer reactivated while filtering");
+                settings.Restore();
+                Check(layer.enabled && world.allowHDR && world.allowMSAA, "restore departing world layer");
+                layer.enabled = false;
+                settings.PauseLayer(typeof(Light));
+                settings.Configure(true, false);
+                world.allowHDR = false;
+                settings.Restore();
+                Check(!layer.enabled && !world.allowHDR, "respect disabled layer and later HDR changes");
+                cabin.enabled = false;
+                Check(CockpitView.Rank(cabin, cabin, world) == 0 && CockpitView.Rank(world, cabin, world) < 12,
+                    "no exterior takeover between seats");
+                Check(CockpitView.ChangesSeat("FlightSceneProfile", "IVAProfile") &&
+                    CockpitView.ChangesSeat("IVAProfile", "FlightSceneProfile") &&
+                    !CockpitView.ChangesSeat("IVAProfile", "MapSceneProfile") &&
+                    !CockpitView.ChangesSeat("EditorSceneProfile", "IVAProfile"), "recording transitions");
+
+                var profile = new CamProfile { Antialiasing = "SMAA" };
+                pipeline.Configure(cabin, profile, false);
+                pipeline.Render(scene, target);
+                var reference = Sample(target, readback);
+                Check(Delta(reference, original) > 1e-5, "reference SMAA");
+                profile.Antialiasing = "TAA";
+                profile.Ensure("DepthOfField");
+                profile.Ensure("AmbientOcclusion");
+                profile.Ensure("ScreenSpaceReflections");
+                profile.Ensure("MotionBlur");
+                var projection = cabin.projectionMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    pipeline.Configure(cabin, profile, false);
+                    Check(HasDepth(cabin), "exterior depth returns");
+                    pipeline.ConfigureCockpit(cabin, profile);
+                    Check(pipeline.Active && cabin.depthTextureMode == DepthTextureMode.DepthNormals &&
+                        cabin.commandBufferCount == 0, "preserve only foreign depth flags");
+                }
+                pipeline.Render(scene, target);
+                Check(Delta(Sample(target, readback), reference) < 1e-5, "cockpit TAA fallback differs from SMAA");
+                Check(cabin.projectionMatrix == projection && profile.Antialiasing == "TAA" &&
+                    profile.Get("MotionBlur") != null, "preserve zoom and profile");
+                profile.Antialiasing = "None";
+                pipeline.ConfigureCockpit(cabin, profile);
+                Check(!pipeline.Active, "no idle depth pass");
+                Debug.Log("[ReCamTest] IVA camera selection, recording transitions, SMAA fallback and depth ownership passed");
+            }
+            finally
+            {
+                cabin.enabled = false;
+                Object.DestroyImmediate(clone);
+                Object.DestroyImmediate(exterior);
             }
         }
 
