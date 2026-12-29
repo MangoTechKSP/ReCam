@@ -8,6 +8,8 @@
   <ItemGroup>
     <Compile Remove="Editor/**/*.cs" />
     <Compile Include="../../Source/ReCam/Toolbar/ToolbarMotion.cs" />
+    <Compile Include="../../Source/ReCam/Toolbar/ToolbarApi.cs" />
+    <Compile Include="../../Source/ReCam/Toolbar/ToolbarVehicles.cs" />
     <Compile Include="../../Source/ReCam/Toolbar/FocalSlider.cs" />
   </ItemGroup>
 </Project>

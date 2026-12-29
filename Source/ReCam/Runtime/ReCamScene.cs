@@ -45,7 +45,7 @@ namespace ReCam
         float effectiveFocal;
         bool mirror,weather;
         float nextScan;
-        bool LensAllowed => state.Scene==Flight || state.Scene==SpaceCenter;
+        bool LensAllowed => !vehicleCabin && (state.Scene==Flight || state.Scene==SpaceCenter);
         bool LensActive => LensAllowed && state.Camera;
         bool Linked;
         bool Replacing => state.Filter || LensActive;
@@ -80,6 +80,8 @@ namespace ReCam
                 if (name=="ReAtmo") reAtmo=true;
                 if (name=="Waterfall") WaterfallSupport.Installed=true;
                 if (name=="TUFX") tufxType=assembly.GetType("UnityEngine.Rendering.PostProcessing.PostProcessLayer");
+                if(HighLogic.LoadedSceneIsFlight && detectedVehicles==null)
+                    detectedVehicles=ToolbarVehicles.Discover(assembly,vehicleError);
             }
             state=new Library(tufxType!=null);
             RecordingPaths.PrepareOnce(KSPUtil.ApplicationRootPath,
@@ -111,7 +113,7 @@ namespace ReCam
 
         void MotionShortcuts()
         {
-            if(failed || state.Scene!=Flight || !HighLogic.LoadedSceneIsFlight || replay.Playing ||
+            if(failed || vehicleCabin || state.Scene!=Flight || !HighLogic.LoadedSceneIsFlight || replay.Playing ||
                studio.Exposing || studio.Encoding || (!studio.Viewing && FlightDriver.Pause)) return;
             var key=PauseSupport.Flight.MotionKey(LockName,FlightStudio.Lock);
             if(key==KeyCode.None || (!hidden && visible && (options || selecting || editing!=""))) return;
@@ -127,6 +129,7 @@ namespace ReCam
 
         void BindApi()
         {
+            if(HighLogic.LoadedSceneIsFlight) ToolbarApi.VehicleInputGuard=BlocksVehicleInput;
             CameraApi.Attach(this,()=>state.Lens.FocalLength,SetFocalLength);
             Camera.onPreRender+=PublishView;
         }
@@ -166,6 +169,7 @@ namespace ReCam
         {
             if(!running) return;
             SyncView();
+            UpdateVehicles();
             if(state.HighQualityScreenshots) screenshots.Tick();
             replay.Tick();
             // Handle finish before Tick can auto-save at the out point.
@@ -276,7 +280,7 @@ namespace ReCam
             catch(Exception e) { Fail(e); Detach(); }
         }
 
-        bool CockpitChanged()
+        bool ResolveCabin()
         {
             var owner=InternalCamera.Instance;
             bool changed=owner!=cabinOwner;
@@ -285,7 +289,12 @@ namespace ReCam
                 cabinOwner=owner;
                 cabin=owner ? owner.GetComponent<Camera>() : null;
             }
-            if(changed || (cabin && cabin!=primary && CockpitView.OnScreen(cabin))) return true;
+            return changed;
+        }
+
+        bool CockpitChanged()
+        {
+            if(ResolveCabin() || (cabin && cabin!=primary && CockpitView.OnScreen(cabin))) return true;
             if(!primary) return slots.Count!=0;
             int display=primary.targetDisplay;
             for(int i=0;i<slots.Count;i++)
@@ -294,7 +303,7 @@ namespace ReCam
             return false;
         }
 
-        void Scan(bool cockpit)
+        int CollectCameras()
         {
             int count=Camera.allCamerasCount;
             if (count>buffer.Length)
@@ -302,7 +311,12 @@ namespace ReCam
                 buffer=new Camera[Mathf.NextPowerOfTwo(count)];
                 ranks=new int[buffer.Length];
             }
-            count=Camera.GetAllCameras(buffer);
+            return Camera.GetAllCameras(buffer);
+        }
+
+        void Scan(bool cockpit)
+        {
+            int count=CollectCameras();
             Camera best=null;
             Camera world=cockpit && FlightCamera.fetch ? FlightCamera.fetch.mainCamera : null;
             int score=cockpit ? CockpitView.PrimaryRank-1 : 1;
@@ -370,6 +384,7 @@ namespace ReCam
         void OnDisable()
         {
             if (!running) return;
+            if(ToolbarApi.VehicleInputGuard==BlocksVehicleInput) ToolbarApi.VehicleInputGuard=null;
             screenshots.Restore();
             FocalSlider.Release();
             Camera.onPreRender-=PublishView;
@@ -381,6 +396,7 @@ namespace ReCam
         {
             if (!running) return;
             running=false;
+            if(ToolbarApi.VehicleInputGuard==BlocksVehicleInput) ToolbarApi.VehicleInputGuard=null;
             if(PauseSupport.Flight.HandlePlaybackKey==HandlePlaybackKey) PauseSupport.Flight.HandlePlaybackKey=null;
             Camera.onPreRender-=PublishView;
             studio.Dispose(); CameraApi.Clear(this,true);

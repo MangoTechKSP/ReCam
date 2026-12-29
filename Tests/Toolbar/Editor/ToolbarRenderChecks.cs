@@ -160,6 +160,7 @@ namespace ReCam.EditorTools
                     }
                     if(demo) File.WriteAllBytes(Path.Combine(folder,f.ToString("D4")+".jpg"),screen.EncodeToJPG(96));
                 }
+                CheckAircraftButtons(layout);
                 Debug.Log("[ReCamTest] Toolbar connected guide, glass, simultaneous descent and spring passed, peak="+peak);
             }
             finally
@@ -170,6 +171,46 @@ namespace ReCam.EditorTools
                 RenderTexture.ReleaseTemporary(frame);
                 Object.DestroyImmediate(sky); Object.DestroyImmediate(screen); Object.DestroyImmediate(sprites);
             }
+        }
+
+        static void CheckAircraftButtons(ToolbarLayout layout)
+        {
+            var detach=ToolbarApi.AttachPause(()=>{},()=>true,()=>"Resume");
+            try
+            {
+                layout.Reset();
+                layout.ShowVehicles=true;
+                layout.Arrange(640,360,31,1.5f);
+                Check(layout.Count==9 && layout.Item(0)==ToolbarApi.PauseId && layout.Item(8)==5,"aircraft row bounds");
+                layout.Motion.Tick(0,true,false,.36f);
+                layout.Motion.Tick(.9f,false,true,.36f);
+                for(int i=6;i<=7;i++)
+                {
+                    int id=i==6?ToolbarApi.AircraftId:ToolbarApi.TutorialId;
+                    Check(layout.Item(i)==id,"aircraft control order");
+                    var pointer=layout.Bounds(i).center;
+                    layout.Focus(pointer,.1f);
+                    layout.Press(pointer);
+                    Check(layout.Hovered==id && layout.Pressed && layout.Pointed(pointer,false),"aircraft hit target");
+                    layout.ReleasePress();
+                }
+                bool plane=false,book=false,resume=false;
+                layout.Paint((rect,image,color)=>
+                {
+                    plane|=image.name=="ReCam toolbar "+ToolbarApi.AircraftId;
+                    book|=image.name=="ReCam toolbar "+ToolbarApi.TutorialId;
+                    resume|=image.name=="ReCam toolbar "+ToolbarIcons.Resume;
+                },-1,0);
+                Check(plane && book && resume,"independent plane, book and resume icons");
+                layout.Reset();
+                layout.Arrange(W,H,0,1);
+                Check(layout.Count==4 && layout.Item(3)==5,"aircraft buttons independent of saved tab mask");
+                layout.ShowVehicles=false;
+                layout.Arrange(W,H,0,1);
+                Check(layout.Count==2 && layout.Item(1)==5,"restore normal toolbar");
+                Debug.Log("[ReCamTest] Aircraft panel, tutorial, pause and settings coexist");
+            }
+            finally { detach(); }
         }
 
         static void CheckGlass(ToolbarGlass glass,ToolbarLayout layout)

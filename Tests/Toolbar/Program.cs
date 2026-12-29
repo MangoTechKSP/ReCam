@@ -12,6 +12,7 @@ internal static class Program
 
     static void Main()
     {
+        CheckVehicles();
         for(int i=0;i<=5;i++)
         {
             Check(ToolbarNavigation.Click(i,false,false,i,false,false)==ToolbarAction.Open,"open hidden page "+i);
@@ -224,6 +225,41 @@ internal static class Program
         Console.WriteLine("100000 pointer and motion ticks allocated "+bytes+" bytes");
         Check(bytes==0,"Per-frame allocations");
     }
+    static void CheckVehicles()
+    {
+        int errors=0;
+        Action<Exception> report=error=>errors++;
+        Check(ToolbarVehicles.Discover(typeof(string).Assembly,report)==null && errors==0,"optional bridge absent");
+        var bridge=ToolbarVehicles.Discover(typeof(ReVehiclesBridge).Assembly,report);
+        Check(bridge!=null && !bridge.Read(out _,report),"inactive aircraft");
+        ReVehiclesBridge.Available=true;
+        Check(bridge.Read(out bool cabin,report) && !cabin,"aircraft available");
+        ReVehiclesBridge.CabinActive=true;
+        Check(bridge.Read(out cabin,report) && cabin,"walkthrough active");
+        bridge.Invoke(ToolbarApi.AircraftId,report);
+        bridge.Invoke(ToolbarApi.TutorialId,report);
+        bridge.Invoke(ToolbarApi.PauseId,report);
+        ReVehiclesBridge.Available=false;
+        bridge.Invoke(ToolbarApi.AircraftId,report);
+        Check(ReVehiclesBridge.Panel==1 && ReVehiclesBridge.Tutorial==1 && errors==0,"exactly one valid callback");
+        Check(!bridge.Read(out cabin,report) && !cabin,"ignore stale cabin");
+        var first=ToolbarApi.AttachVehicles(()=>true,()=>false,()=>{},()=>{});
+        var last=ToolbarApi.AttachVehicles(()=>true,()=>true,()=>{throw new InvalidOperationException();},()=>{});
+        first();
+        Check(ToolbarApi.Vehicles.Read(out cabin,report) && cabin,"old detach cannot remove new owner");
+        ToolbarApi.Vehicles.Invoke(ToolbarApi.AircraftId,report);
+        ToolbarApi.Vehicles.Invoke(ToolbarApi.AircraftId,report);
+        Check(!ToolbarApi.Vehicles.Read(out cabin,report) && !cabin && errors==1,"isolate failing command");
+        last(); last();
+        Check(ToolbarApi.Vehicles==null,"idempotent detach");
+        var broken=new ToolbarVehicles(()=>throw new InvalidOperationException(),()=>true,()=>{},()=>{});
+        Check(!broken.Read(out cabin,report) && !broken.Read(out cabin,report) && errors==2,"isolate failing getter");
+        ToolbarApi.VehicleInputGuard=()=>true;
+        Check(ToolbarApi.BlocksVehicleInput,"input capture");
+        ToolbarApi.VehicleInputGuard=null;
+        Check(!ToolbarApi.BlocksVehicleInput,"release input");
+    }
+
     static void Step(ToolbarMotion bar,ToolbarGuide guide,int frames)
     {
         for(int i=0;i<frames;i++)
@@ -234,4 +270,14 @@ internal static class Program
             if(bar.Amount<0 || bar.Amount>1.11f) throw new InvalidOperationException("Amount");
         }
     }
+}
+
+// Same public surface as the optional plugin, in a separate test executable.
+public static class ReVehiclesBridge
+{
+    public static bool Available { get; set; }
+    public static bool CabinActive { get; set; }
+    public static int Panel,Tutorial;
+    public static void TogglePanel() => Panel++;
+    public static void OpenTutorial() => Tutorial++;
 }

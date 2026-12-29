@@ -66,6 +66,25 @@ namespace ReCam
                     ink.Line(21.5f, 16, 13, 21.5f);
                     ink.Line(13, 21.5f, 13, 10.5f);
                     break;
+                case ToolbarApi.AircraftId:
+                    ink.Line(16, 29, 16, 4);
+                    ink.Line(3, 12, 16, 20);
+                    ink.Line(16, 20, 29, 12);
+                    ink.Line(3, 12, 16, 15);
+                    ink.Line(16, 15, 29, 12);
+                    ink.Line(10, 4, 16, 8);
+                    ink.Line(16, 8, 22, 4);
+                    break;
+                case ToolbarApi.TutorialId:
+                    ink.Line(3, 7, 3, 26);
+                    ink.Line(29, 7, 29, 26);
+                    ink.Line(16, 4, 16, 23);
+                    foreach(float y in new[]{7f,26f})
+                    {
+                        ink.Curve(new Vector2(3,y),new Vector2(8,y+1),new Vector2(12,y),new Vector2(16,y-3));
+                        ink.Curve(new Vector2(16,y-3),new Vector2(20,y),new Vector2(24,y+1),new Vector2(29,y));
+                    }
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));
             }

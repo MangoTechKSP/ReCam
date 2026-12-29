@@ -76,14 +76,15 @@ namespace ReCam
                 if(primary) { glassCamera=primary; return; }
                 if(Time.unscaledTime<nextGlassScan && (!glassCamera || glassCamera.isActiveAndEnabled)) return;
                 nextGlassScan=Time.unscaledTime+.5f;
-                int count=Camera.allCamerasCount,best=1;
-                if(count>buffer.Length) buffer=new Camera[Mathf.NextPowerOfTwo(count)];
-                count=Camera.GetAllCameras(buffer);
+                bool cockpit=state.Scene==Internal;
+                if(cockpit) ResolveCabin();
+                Camera world=cockpit && FlightCamera.fetch ? FlightCamera.fetch.mainCamera : null;
+                int count=CollectCameras(),best=cockpit ? CockpitView.PrimaryRank-1 : 1;
                 glassCamera=null;
                 for(int i=0;i<count;i++)
                 {
                     var camera=buffer[i]; buffer[i]=null;
-                    int rank=Rank(camera);
+                    int rank=cockpit ? CockpitView.Rank(camera,cabin,world) : Rank(camera);
                     if(rank>best) { glassCamera=camera; best=rank; }
                 }
             }
@@ -113,6 +114,14 @@ namespace ReCam
         bool UpdateTop(Vector2 pointer)
         {
             // Defer page changes until Update so the layout and repaint passes agree.
+            if(requestedTab==ToolbarApi.AircraftId || requestedTab==ToolbarApi.TutorialId)
+            {
+                int item=requestedTab;
+                requestedTab=-1;
+                quickLens=moreLens=false;
+                if(top.ShowVehicles && state.TopBar && Application.isFocused && !replay.Playing && !studio.Viewing)
+                    vehicles?.Invoke(item,vehicleError);
+            }
             if(requestedTab>=0)
             {
                 int item=requestedTab;
@@ -298,7 +307,9 @@ namespace ReCam
             if(quickLens) QuickCamera(Local(top.Quick));
             else if(top.Hovered>=0 && top.HoverTime>.55f)
             {
-                string label=top.Hovered==ToolbarApi.PauseId ?
+                string label=top.Hovered==ToolbarApi.AircraftId ? L.T("飞机控制面板") :
+                    top.Hovered==ToolbarApi.TutorialId ? L.T("飞机教程") :
+                    top.Hovered==ToolbarApi.PauseId ?
                     (studio.Viewing?L.T(studio.Play?"暂停轨迹":"继续轨迹"):ToolbarApi.PauseHint?.Invoke()) :
                     top.Hovered==5?L.T("界面"):L.T(Tabs[top.Hovered]);
                 if(string.IsNullOrEmpty(label)) return;
