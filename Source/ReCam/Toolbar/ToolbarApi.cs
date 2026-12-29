@@ -7,7 +7,7 @@ namespace ReCam
     public static class ToolbarApi
     {
         internal const int PauseId=6;
-        internal const int AircraftId=8, TutorialId=9;
+        internal const int AircraftId=8, TutorialId=9, ViewId=10;
         internal static ToolbarVehicles Vehicles { get; private set; }
         internal static Func<bool> VehicleInputGuard;
 

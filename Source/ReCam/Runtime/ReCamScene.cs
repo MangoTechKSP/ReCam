@@ -113,7 +113,7 @@ namespace ReCam
 
         void MotionShortcuts()
         {
-            if(failed || vehicleCabin || state.Scene!=Flight || !HighLogic.LoadedSceneIsFlight || replay.Playing ||
+            if(failed || director.DroneActive || vehicleCabin || state.Scene!=Flight || !HighLogic.LoadedSceneIsFlight || replay.Playing ||
                studio.Exposing || studio.Encoding || (!studio.Viewing && FlightDriver.Pause)) return;
             var key=PauseSupport.Flight.MotionKey(LockName,FlightStudio.Lock);
             if(key==KeyCode.None || (!hidden && visible && (options || selecting || editing!=""))) return;
@@ -207,7 +207,11 @@ namespace ReCam
             if(!running) return;
             // Other camera controllers can switch seats after our Update.
             SyncView();
-            if (failed || !LensActive || state.Scene!=Flight || replay.Playing || studio.Viewing) director.Stop();
+            if(failed || vehicleCabin || state.Scene!=Flight || replay.Playing || studio.Viewing) director.Stop();
+            else if(director.DroneActive)
+                director.FlyDrone(state.DroneFollow,state.DroneSpeed,!locked && (!visible || editing=="") &&
+                    !PauseSupport.Flight.Typing());
+            else if(!LensActive) director.Stop();
             else director.Update(state.Lens);
             assistant.Tick(director);
             if(studio.Viewing)

@@ -126,7 +126,7 @@ namespace ReCam.PauseSupport
             InputLockManager.RemoveControlLock(FlightLock);
         }
 
-        static bool Typing()
+        internal static bool Typing()
         {
             var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
             return selected && (selected.GetComponent<UnityEngine.UI.InputField>() || selected.GetComponent<TMPro.TMP_InputField>());

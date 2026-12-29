@@ -106,6 +106,9 @@ internal static partial class Program
 }").GetNode("RECAM_STATE");
         Check(new Library(false,Entries(),null).Language==2,"English on a fresh install");
         var a=new Library(true,Entries(),old);
+        Check(a.DroneSpeed==10 && a.DroneFollow,"Drone defaults on upgrade");
+        a.DroneSpeed=42.5f;
+        a.DroneFollow=false;
         a.Switch("FlightSceneProfile");
         Check(a.TopBar && a.TopItems==31 && a.TopHintHeight==96 && a.TopDuration==.36f && a.TopScale==1,"New toolbar defaults");
         Check(a.RecordSound && a.CpuWorkers==0,"Legacy settings default to game sound and automatic CPU compression");
@@ -202,6 +205,8 @@ internal static partial class Program
         var snapshot=ConfigNode.Parse(text).GetNode("RECAM_STATE");
         Check(snapshot!=null,"Settings root: "+text);
         var b=new Library(true,Entries(),snapshot);
+        Check(!b.DroneFollow && b.DroneSpeed==42.5f && !snapshot.HasValue("droneActive"),
+            "Persist drone preferences without resuming control on load");
         Check(b.HighQualityScreenshots && snapshot.GetValues("highQualityScreenshots").Length==1,
             "High quality screenshot opt-in round trip");
         Check(!b.Compare && b.Applying, "Compare is a transient preview control");
