@@ -8,42 +8,32 @@ namespace ReCam
     [DefaultExecutionOrder(30000)]
     public sealed partial class ReCamScene : MonoBehaviour
     {
-        const string Flight="FlightSceneProfile", SpaceCenter="SpaceCenterSceneProfile", Menu="MainMenuProfile",
-            Editor="EditorSceneProfile", Map="MapSceneProfile", Internal="IVAProfile", Tracking="TrackingStationProfile";
-        sealed class Slot
+        const string Flight=CockpitView.Flight, SpaceCenter="SpaceCenterSceneProfile", Menu="MainMenuProfile",
+            Editor="EditorSceneProfile", Map="MapSceneProfile", Internal=CockpitView.Internal, Tracking="TrackingStationProfile";
+        sealed class Slot : CameraOverrides
         {
-            public Camera Camera;
             public FrameHook Hook;
-            public bool HdrBefore,MsaaBefore,Configured,HdrWritten,MsaaWritten;
-            public bool Galaxy;
-            public bool Local;
-            public void Configure(bool? hdr,bool msaaOff)
+            public readonly bool Galaxy, Local;
+            public bool Seen;
+            public Slot(Camera camera) : base(camera)
             {
-                if (!Configured || Camera.allowHDR!=HdrWritten) HdrBefore=Camera.allowHDR;
-                if (!Configured || Camera.allowMSAA!=MsaaWritten) MsaaBefore=Camera.allowMSAA;
-                // An explicit LDR profile also overrides HDR left on the camera by TUFX.
-                HdrWritten=hdr ?? HdrBefore;
-                MsaaWritten=MsaaBefore && !msaaOff;
-                if (Camera.allowHDR!=HdrWritten) Camera.allowHDR=HdrWritten;
-                if (Camera.allowMSAA!=MsaaWritten) Camera.allowMSAA=MsaaWritten;
-                Configured=true;
+                string name=camera.name;
+                Galaxy=name=="GalaxyCamera";
+                Local=name=="Camera 00" || name=="Camera 01";
             }
             public void Clear()
             {
                 if (Hook) { Hook.Release(); UnityEngine.Object.Destroy(Hook); Hook=null; }
-                if (Camera && Configured)
-                {
-                    if (Camera.allowHDR==HdrWritten) Camera.allowHDR=HdrBefore;
-                    if (Camera.allowMSAA==MsaaWritten) Camera.allowMSAA=MsaaBefore;
-                }
-                Configured=false;
+                Restore();
             }
         }
 
         readonly List<Slot> slots=new List<Slot>(5);
-        readonly List<Behaviour> paused=new List<Behaviour>();
         Camera[] buffer=new Camera[12];
+        int[] ranks=new int[12];
         Camera primary;
+        InternalCamera cabinOwner;
+        Camera cabin;
         Type tufxType;
         bool reAtmo,failed,running;
         Library state;
@@ -175,6 +165,7 @@ namespace ReCam
         void Update()
         {
             if(!running) return;
+            SyncView();
             if(state.HighQualityScreenshots) screenshots.Tick();
             replay.Tick();
             // Handle finish before Tick can auto-save at the out point.
@@ -183,14 +174,23 @@ namespace ReCam
             if (replay.Playing && Input.GetKeyDown(KeyCode.Escape)) replay.Stop();
             UpdateUI();
             FilterTick();
+        }
+
+        void SyncView()
+        {
             string scene=CurrentScene();
             if(scene!=null && scene!=state.Scene)
             {
+                bool seatChange=CockpitView.ChangesSeat(state.Scene,scene);
                 screenshots.Restore();
-                studio.Stop();
+                if(!seatChange || studio.Viewing) studio.Stop();
                 director.Stop();
-                replay.Stop();
+                if(!seatChange || replay.Playing) replay.Stop();
+                CameraApi.Clear(this);
                 Detach();
+                cabinOwner=null;
+                cabin=null;
+                state.Compare=false;
                 state.Switch(scene);
                 nextScan=0;
                 ResetTop();
@@ -201,13 +201,15 @@ namespace ReCam
         void LateUpdate()
         {
             if(!running) return;
+            // Other camera controllers can switch seats after our Update.
+            SyncView();
             if (failed || !LensActive || state.Scene!=Flight || replay.Playing || studio.Viewing) director.Stop();
             else director.Update(state.Lens);
             assistant.Tick(director);
             if(studio.Viewing)
             {
                 // Avoid running a second ReCam post-processing chain under the full-screen preview.
-                if(slots.Count!=0 || paused.Count!=0) { Detach(); nextScan=0; }
+                if(slots.Count!=0) { Detach(); nextScan=0; }
                 studio.Render(state,reAtmo);
                 return;
             }
@@ -219,27 +221,29 @@ namespace ReCam
             }
             if(!Engaged)
             {
-                if(slots.Count!=0 || paused.Count!=0) Detach();
+                if(slots.Count!=0) Detach();
                 return;
             }
             try
             {
-                if(!primary || !primary.isActiveAndEnabled || Time.unscaledTime>=nextScan)
+                bool cockpit=state.Scene==Internal;
+                bool refresh=cockpit ? CockpitChanged() : !primary || !primary.isActiveAndEnabled;
+                if(refresh || Time.unscaledTime>=nextScan)
                 {
-                    Scan();
-                    nextScan=Time.unscaledTime+.45f;
+                    Scan(cockpit);
+                    nextScan=Time.unscaledTime+(cockpit && !primary ? .1f : .45f);
                 }
                 if(!primary) { if(!studio.Viewing) CameraApi.Clear(this); return; }
-                foreach(var layer in paused) if(layer && layer.enabled) layer.enabled=false;
                 var p=state.Profile;
                 bool? hdr=state.Applying ? p.Hdr : (bool?)null;
+                bool msaaOff=hdr==true && p.Get("Bloom")!=null;
                 for(int i=0;i<slots.Count;i++)
                 {
                     var slot=slots[i];
                     if (!slot.Camera || !slot.Camera.isActiveAndEnabled) continue;
                     bool second=slot.Camera!=primary;
-                    slot.Configure(hdr,hdr==true && p.Get("Bloom")!=null);
-                    if (second && (slot.Galaxy || !state.Applying || p.SecondaryAntialiasing=="None"))
+                    slot.Configure(hdr,msaaOff);
+                    if (second && (cockpit || slot.Galaxy || !state.Applying || p.SecondaryAntialiasing=="None"))
                     {
                         if (slot.Hook) { slot.Hook.Release(); Destroy(slot.Hook); slot.Hook=null; }
                         continue;
@@ -272,47 +276,70 @@ namespace ReCam
             catch(Exception e) { Fail(e); Detach(); }
         }
 
-        void Scan()
+        bool CockpitChanged()
+        {
+            var owner=InternalCamera.Instance;
+            bool changed=owner!=cabinOwner;
+            if(changed || (owner && !cabin))
+            {
+                cabinOwner=owner;
+                cabin=owner ? owner.GetComponent<Camera>() : null;
+            }
+            if(changed || (cabin && cabin!=primary && CockpitView.OnScreen(cabin))) return true;
+            if(!primary) return slots.Count!=0;
+            int display=primary.targetDisplay;
+            for(int i=0;i<slots.Count;i++)
+                if(!CockpitView.OnScreen(slots[i].Camera) || slots[i].Camera.targetDisplay!=display)
+                    return true;
+            return false;
+        }
+
+        void Scan(bool cockpit)
         {
             int count=Camera.allCamerasCount;
-            if (count>buffer.Length) buffer=new Camera[Mathf.NextPowerOfTwo(count)];
+            if (count>buffer.Length)
+            {
+                buffer=new Camera[Mathf.NextPowerOfTwo(count)];
+                ranks=new int[buffer.Length];
+            }
             count=Camera.GetAllCameras(buffer);
             Camera best=null;
-            int score=1;
+            Camera world=cockpit && FlightCamera.fetch ? FlightCamera.fetch.mainCamera : null;
+            int score=cockpit ? CockpitView.PrimaryRank-1 : 1;
             for(int i=0;i<count;i++)
             {
                 Camera c=buffer[i];
-                int rank=Rank(c);
+                int rank=ranks[i]=cockpit ? CockpitView.Rank(c,cabin,world) : Rank(c);
                 if (rank>score) { score=rank; best=c; }
             }
             if (best!=primary || !best)
             {
                 Detach();
-                if(!best) return;
+                if(!best) { Array.Clear(buffer,0,count); return; }
                 primary=best;
                 Debug.Log("[ReCam] "+state.Scene+" on "+best.name);
             }
-            for(int i=slots.Count-1;i>=0;i--)
-            {
-                var c=slots[i].Camera;
-                if(c && c.isActiveAndEnabled && Rank(c)!=0) continue;
-                slots[i].Clear();
-                slots.RemoveAt(i);
-            }
+            foreach(var slot in slots) slot.Seen=false;
             for(int i=0;i<count;i++)
             {
                 var c=buffer[i]; buffer[i]=null;
-                if (Rank(c)==0) continue;
-                bool known=false;
-                for(int j=0;j<slots.Count;j++) if(slots[j].Camera==c) { known=true; break; }
-                if (!known) slots.Add(new Slot { Camera=c, Galaxy=c.name=="GalaxyCamera",
-                    Local=c.name=="Camera 00" || c.name=="Camera 01" });
-                // Scope the pause to post-process layers defined by TUFX.dll on these world cameras.
-                if(Replacing && tufxType!=null && c.GetComponent(tufxType) is Behaviour fx && fx.enabled && !paused.Contains(fx))
+                if (ranks[i]==0) continue;
+                Slot slot=null;
+                for(int j=0;j<slots.Count;j++) if(slots[j].Camera==c) { slot=slots[j]; break; }
+                if (slot==null)
                 {
-                    paused.Add(fx);
-                    fx.enabled=false;
+                    slot=new Slot(c);
+                    slots.Add(slot);
                 }
+                slot.Seen=true;
+                // Scope the pause to post-process layers defined by TUFX.dll on these world cameras.
+                if(Replacing) slot.PauseLayer(tufxType);
+            }
+            for(int i=slots.Count-1;i>=0;i--)
+            {
+                if(slots[i].Seen) continue;
+                slots[i].Clear();
+                slots.RemoveAt(i);
             }
         }
 
@@ -327,7 +354,6 @@ namespace ReCam
                 return n=="Camera 00" || n=="Editor Camera"?7:n=="Camera 01"?2:0;
             }
             if (state.Scene==Map || state.Scene==Tracking) return n=="Camera ScaledSpace"?10:n=="GalaxyCamera"?1:0;
-            if (state.Scene==Internal && n=="InternalCamera") return 12;
             if(n=="Camera 00") return 10;
             if(n=="Camera 01") return 6;
             if(n=="Camera ScaledSpace") return 3;
@@ -338,8 +364,6 @@ namespace ReCam
         {
             foreach(var slot in slots) slot.Clear();
             slots.Clear();
-            foreach(var layer in paused) if (layer) layer.enabled=true;
-            paused.Clear();
             primary=null; Linked=false;
         }
 

@@ -1,6 +1,12 @@
 # Depth, motion and antialiasing
 
-`SpatialPipeline` runs before lens distortion, grading and final sharpening. Each camera owns its history and depth requests. Secondary cameras use only `SecondaryCameraAntialiasing`.
+`SpatialPipeline` runs before lens distortion, grading and final sharpening. Each camera owns its history and depth requests. Secondary cameras use only `SecondaryCameraAntialiasing` outside IVA.
+
+## Cockpit and internal views
+
+KSP draws the outside world and the cabin with different cameras. The cabin depth and motion buffers cannot describe the scenery through the windows. ReCam skips ambient occlusion, depth of field, screen-space reflections and motion blur in both internal views. It uses primary antialiasing once on the combined frame, with SMAA in place of TAA. This avoids a second AA pass, temporal history and additional depth or motion requests. Color grading, bloom and sharpening still follow the active filter settings. The saved preset stays unchanged.
+
+ReCam follows the camera on KSP's `InternalCamera` component. When that reference is unavailable, a full-screen game camera named `InternalCamera` can serve as a fallback. Texture feeds and partial-screen portraits are excluded. During a camera change, ReCam waits for a valid cockpit view before filtering or capturing another frame. External lens controls and camera moves stay inactive inside the cabin.
 
 ## Settings and cost
 

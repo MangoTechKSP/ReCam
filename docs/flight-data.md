@@ -2,6 +2,8 @@
 
 In external flight view, open **Replay → Reshoot flight**, check **Record game audio** and select **Record flight path**. Wait at least two physics updates before **Stop and save**. This records positions and poses for new shots. A flat video retains only the original view.
 
+Once a flight recording is running, you can enter the cockpit and use **Stop and save** there or return to external flight. Switching views keeps the same trajectory and audio timeline. Use [video capture](replay.md) to keep the actual cockpit image. Reshooting and camera moves require external view.
+
 Return to the same celestial body, preferably near the original location with the same parts installed. Vessel, trajectory and telemetry overlays appear in the output when enabled. From left to right the strip shows replay time, altitude in metres, surface speed in m/s and focal length in mm.
 
 ![Telemetry strip in the output](FlightHud.png)

@@ -113,7 +113,7 @@ namespace ReCam
         ReplayController replay;
         ShotAssistant assistant;
         HighlightGlints glints;
-        readonly DropletField drops=new DropletField();
+        DropletField drops;
         DropletMap moisture;
         CloudProbe probe;
         Vector3 breeze;
@@ -123,11 +123,12 @@ namespace ReCam
         {
             if (!lens || !Assets.DropsAvailable || !state.Droplets || state.Clean)
             {
-                drops.Reset(); state.Clean=false;
+                drops?.Reset(); state.Clean=false;
                 WeatherLive=false;
             }
             else
             {
+                if (drops==null) drops=new DropletField();
                 if (Time.unscaledTime>=nextWeather)
                 {
                     if (probe==null) probe=new CloudProbe();
@@ -138,6 +139,7 @@ namespace ReCam
                 float dt=Time.timeScale>0?Mathf.Min(.1f,Time.unscaledDeltaTime):0;
                 drops.Step(dt,demo?1:cloud,breeze*state.Wind,state.Water,state.Evaporate,cam.aspect);
             }
+            if(drops==null) return;
             if(drops.Count==0 && moisture!=null) { moisture.Dispose(); moisture=null; }
             if(drops.Count>0 && moisture==null) moisture=new DropletMap(Assets.Find("Hidden/ReCam/Drops"));
         }
@@ -169,7 +171,8 @@ namespace ReCam
             else if (optics!=null) { optics.Dispose(); optics=null; }
             if(!secondary) Weather(state,lens);
             if (spatial==null) spatial=new SpatialPipeline(Assets.Find);
-            spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && state.Lens.DepthOfField,
+            if(state.Scene==CockpitView.Internal) spatial.ConfigureCockpit(cam,profile);
+            else spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && state.Lens.DepthOfField,
                 lens?state.Lens.SensorWidth:36f);
             spikes=0;
             if (highlights)

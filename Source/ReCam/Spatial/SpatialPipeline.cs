@@ -69,6 +69,19 @@ namespace ReCam
         public void Configure(Camera camera, CamProfile profile, bool secondary, bool opticsDepth = false,
             bool opticalDefocus = false, float gateWidth = 36)
         {
+            Configure(camera, profile, secondary, opticsDepth, opticalDefocus, gateWidth, false);
+        }
+
+        // The cabin and the world behind its windows have different depth and motion spaces.
+        // Filter the combined color image once without requesting either camera's buffers.
+        internal void ConfigureCockpit(Camera camera, CamProfile profile)
+        {
+            Configure(camera, profile, false, false, false, 36, true);
+        }
+
+        private void Configure(Camera camera, CamProfile profile, bool secondary, bool opticsDepth,
+            bool opticalDefocus, float gateWidth, bool cockpit)
+        {
             gateScale=gateWidth/36f;
             if (camera != this.camera || camera == null)
             {
@@ -84,13 +97,13 @@ namespace ReCam
                 wasSecondary = secondary;
             }
 
-            CamProfile main = secondary ? null : profile;
+            CamProfile main = secondary || cockpit ? null : profile;
             ao = main?.Get("AmbientOcclusion");
             if (ao != null && ao.Float("Intensity", .5f) <= 0) ao = null;
             // Camera mode has its own focus tracking, aperture and reflector bokeh.
             lens = opticalDefocus ? null : main?.Get("DepthOfField");
             reflection = main?.Get("ScreenSpaceReflections");
-            bool vectors = SystemInfo.supportsMotionVectors;
+            bool vectors = !cockpit && SystemInfo.supportsMotionVectors;
             shutter = vectors ? main?.Get("MotionBlur") : null;
             if (shutter != null && shutter.Float("ShutterAngle", DefaultShutter) <= 0) shutter = null;
             aaSettings = secondary ? profile?.SecondaryAA : profile?.PrimaryAA;

@@ -12,5 +12,7 @@
     <Compile Include="../../Source/ReCam/Profiles/CamProfile.cs"/>
     <Compile Include="../../Source/ReCam/Profiles/CamCurve.cs"/>
     <Compile Include="../../Source/ReCam/Spatial/*.cs"/>
+    <Compile Include="../../Source/ReCam/Runtime/CockpitView.cs"/>
+    <Compile Include="../../Source/ReCam/Runtime/CameraOverrides.cs"/>
   </ItemGroup>
 </Project>
