@@ -72,6 +72,7 @@ foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','Cam
     'Sensor gates at fixed 16 mm lens','Sensor GPU 8 formats, seed, alpha, HDR, sRGB and cooling passed','Sensor gate 144 projections',
     'Aperture manual and compensated light, noise and gamma passed',
     'IVA camera selection, recording transitions, SMAA fallback and depth ownership passed',
+    'Aircraft panel, tutorial, pause and settings coexist',
     'UHD HDR focus batch ms/frame','TextureSource RGB domain readback','TUFX color modes','Spatial TUFX defaults',"Filter report $($rows.Count) frames,") {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] $mark" -SimpleMatch -Quiet)) {throw "Missing render check $mark"}
 }

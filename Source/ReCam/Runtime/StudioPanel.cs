@@ -102,6 +102,7 @@ namespace ReCam
                 if(GUILayout.Button("CSV",GUILayout.Width(62))) Guard(s.Csv);
                 GUILayout.EndHorizontal();
                 if(track.Count<2 || track.Duration<=0) { GUILayout.Label(L.T("至少需要两帧。"),dim); return; }
+                if(vehicleCabin) { GUILayout.Label(L.T("在飞行外部视角使用"),dim); return; }
                 GUILayout.Label(L.T("进入重拍时暂停实飞，退出时恢复。")+"    ·    Esc",dim);
                 if(GUILayout.Button(L.T("重拍预览")+"    /    "+L.T("暂停实飞，自由重拍")))
                 {
@@ -278,7 +279,7 @@ namespace ReCam
         {
             var delta=Input.mousePosition-previousPointer;
             previousPointer=Input.mousePosition;
-            if(!studio.Viewing || studio.Exposing || studio.Encoding || over || !Application.isFocused) return;
+            if(vehicleCabin || !studio.Viewing || studio.Exposing || studio.Encoding || over || !Application.isFocused) return;
             float wheel=Input.mouseScrollDelta.y;
             bool right=Input.GetMouseButton(1);
             bool turn=right && !Input.GetMouseButtonDown(1) && delta.sqrMagnitude>0;
