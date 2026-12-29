@@ -224,7 +224,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.13",title);
+            GUILayout.Label("  ReCam    /    1.0.14",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("Settings",GUILayout.Width(80))) { options=!options; ResetPage(); }
@@ -262,7 +262,7 @@ namespace ReCam
                 if(replay.Playing || studio.Viewing) GUILayout.Label(L.T("试拍前请先结束回放"),caption);
                 else
                 {
-                    bool canPlay=!failed && LensActive && state.Scene==Flight && !ShotDirector.CameraBusy;
+                    bool canPlay=!failed && LensActive && !director.DroneActive && state.Scene==Flight && !ShotDirector.CameraBusy;
                     if(page==2) director.Draw(state.Lens,canPlay);
                     else assistant.Draw(director,state.Lens,canPlay);
                 }

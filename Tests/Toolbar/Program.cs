@@ -234,6 +234,10 @@ internal static class Program
         Check(bridge!=null && !bridge.Read(out _,report),"inactive aircraft");
         ReVehiclesBridge.Available=true;
         Check(bridge.Read(out bool cabin,report) && !cabin,"aircraft available");
+        Check(bridge.SetCabin(true,report) && ReVehiclesBridge.CabinActive && RVJet.ActiveAircraft.Seat==0,
+            "ReVehicles 0.0.1 captain seat");
+        Check(bridge.SetCabin(false,report) && !ReVehiclesBridge.CabinActive && RVJet.ActiveAircraft.Released,
+            "release walkthrough controls");
         ReVehiclesBridge.CabinActive=true;
         Check(bridge.Read(out cabin,report) && cabin,"walkthrough active");
         bridge.Invoke(ToolbarApi.AircraftId,report);
@@ -280,4 +284,29 @@ public static class ReVehiclesBridge
     public static int Panel,Tutorial;
     public static void TogglePanel() => Panel++;
     public static void OpenTutorial() => Tutorial++;
+}
+
+internal sealed class RVJet
+{
+    internal static RVJet ActiveAircraft { get; }=new RVJet();
+    internal object ModelRoot { get; }=new object();
+    readonly CabinView walk=new CabinView();
+    internal int Seat=>walk.Seat;
+    internal bool Released=>walk.Released;
+    sealed class CabinView
+    {
+        internal int Seat=-1;
+        internal bool Released;
+        internal void Show(object model,int seat)
+        {
+            if(model==null) throw new ArgumentNullException();
+            Seat=seat;
+            ReVehiclesBridge.CabinActive=true;
+        }
+        internal void Close(bool release)
+        {
+            Released=release;
+            ReVehiclesBridge.CabinActive=false;
+        }
+    }
 }

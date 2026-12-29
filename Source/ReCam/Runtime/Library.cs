@@ -23,6 +23,8 @@ namespace ReCam
         readonly Dictionary<string,CamProfile> edits=new Dictionary<string,CamProfile>();
         readonly Dictionary<string,CamProfile> originals=new Dictionary<string,CamProfile>();
         internal bool Filter,Camera;
+        internal bool DroneFollow=true;
+        internal float DroneSpeed=10;
         internal bool Compare=false;
         internal bool Applying => Filter && !Compare;
         internal bool Glints=true;
@@ -77,6 +79,8 @@ namespace ReCam
             foreach(ConfigNode.Value item in root.values) v.Set(item.name,item.value);
             Filter=v.Bool("filter",Filter);
             Camera=v.Bool("camera");
+            DroneFollow=v.Bool("droneFollow",true);
+            DroneSpeed=Mathf.Clamp(v.Float("droneSpeed",10),1,500);
             Glints=v.Bool("glints",true);
             Language=L.Resolve((int)v.Float("language", Language),v.Text("languageCode"));
             TopBar=v.Bool("topBar",true);
@@ -181,6 +185,7 @@ namespace ReCam
             var root=new ConfigNode();
             var n=root.AddNode("RECAM_STATE");
             n.AddValue("filter",Filter); n.AddValue("camera",Camera);
+            n.AddValue("droneFollow",DroneFollow); n.AddValue("droneSpeed",Format(DroneSpeed));
             n.AddValue("glints",Glints); n.AddValue("threshold",Format(Threshold)); n.AddValue("glintGain",Format(GlintGain));
             n.AddValue("language",Language);
             if(Language!=0) n.AddValue("languageCode",L.CodeFor(Language));

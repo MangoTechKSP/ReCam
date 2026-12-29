@@ -117,7 +117,14 @@ namespace ReCam
         public bool Play(CameraSettings settings)
         {
             Stop();
-            if (!ExternalView || FlightGlobals.ActiveVessel == null || settings == null)
+            if (settings == null) return Unavailable("请切到飞行外部视角并打开相机模式。");
+            if (!PrepareRig()) return false;
+            return StartPath(settings);
+        }
+
+        private bool PrepareRig()
+        {
+            if (!ExternalView || FlightGlobals.ActiveVessel == null)
                 return Unavailable("请切到飞行外部视角并打开相机模式。");
             if (CameraToolsActive) return Unavailable("CameraTools 正在运镜，请先停止它的镜头。");
             if (CameraBusy) return Unavailable("当前相机由其他控制器接管。");
@@ -133,6 +140,11 @@ namespace ReCam
             body = subject.mainBody;
             if (finalCamera == null || body == null || !subject.loaded)
                 return Unavailable("飞船或相机还在加载。");
+            return true;
+        }
+
+        private bool StartPath(CameraSettings settings)
+        {
             lens = settings;
             originalFocal = lastFocal = lens.FocalLength;
             up = LocalUp(subject);
@@ -226,6 +238,12 @@ namespace ReCam
             Quaternion rotation = Quaternion.LookRotation(target, guide);
             target += rotation * new Vector3(offsetX * gate, offsetY * gate / Mathf.Max(.1f, finalCamera.aspect), 0);
             rotation = Quaternion.LookRotation(target, rotation * Vector3.up);
+            ApplyPose(eye,rotation);
+            lens.FocalLength = lastFocal = (float)key.Focal;
+        }
+
+        private void ApplyPose(Vector3 eye,Quaternion rotation)
+        {
             local.Apply(rig.transform, eye, rotation);
             var space = ScaledCamera.Instance;
             if (space != null && ScaledSpace.Instance != null)
@@ -241,7 +259,6 @@ namespace ReCam
                     stars.Apply(galaxy, galaxy.position, orientation);
                 }
             }
-            lens.FocalLength = lastFocal = (float)key.Focal;
         }
 
         private void CameraFinished(Camera camera)
@@ -258,8 +275,13 @@ namespace ReCam
 
         public void Stop()
         {
-            if (Playing)
+            if (Playing || DroneActive)
             {
+                if (DroneActive)
+                {
+                    DroneActive=false;
+                    InputLockManager.RemoveControlLock(DroneLock);
+                }
                 Camera.onPostRender -= CameraFinished;
                 RestorePose();
                 if (lens != null && Mathf.Approximately(lens.FocalLength, lastFocal)) lens.FocalLength = originalFocal;

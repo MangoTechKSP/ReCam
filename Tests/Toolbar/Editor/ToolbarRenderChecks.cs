@@ -161,6 +161,7 @@ namespace ReCam.EditorTools
                     if(demo) File.WriteAllBytes(Path.Combine(folder,f.ToString("D4")+".jpg"),screen.EncodeToJPG(96));
                 }
                 CheckAircraftButtons(layout);
+                CheckFlightViews(layout);
                 Debug.Log("[ReCamTest] Toolbar connected guide, glass, simultaneous descent and spring passed, peak="+peak);
             }
             finally
@@ -211,6 +212,80 @@ namespace ReCam.EditorTools
                 Debug.Log("[ReCamTest] Aircraft panel, tutorial, pause and settings coexist");
             }
             finally { detach(); }
+        }
+
+        static void CheckFlightViews(ToolbarLayout bar)
+        {
+            bar.ShowViews=true;
+            try
+            {
+                for(int options=0;options<4;options++)
+                {
+                    bar.ShowVehicles=(options&1)!=0;
+                    var detach=(options&2)!=0?ToolbarApi.AttachPause(()=>{},()=>false,()=>"Pause"):null;
+                    try
+                    {
+                        foreach(int width in new[]{640,800,960,1280,1920,2560,3840})
+                        foreach(float scale in new[]{.75f,1,1.5f})
+                        for(int mask=0;mask<32;mask++)
+                        {
+                            bar.Reset();
+                            bar.Arrange(width,width*9/16,mask,scale);
+                            bar.Motion.Tick(0,true,false,0);
+                            int wanted=mask|(1<<ToolbarApi.ViewId)|(1<<ToolbarNavigation.Options);
+                            if(bar.ShowVehicles) wanted|=(1<<ToolbarApi.AircraftId)|(1<<ToolbarApi.TutorialId);
+                            if(detach!=null) wanted|=1<<ToolbarApi.PauseId;
+                            int seen=0;
+                            for(int i=0;i<bar.Count;i++)
+                            {
+                                int id=bar.Item(i);
+                                var rect=bar.Bounds(i);
+                                Check((seen&(1<<id))==0 && rect.xMin>=0 && rect.xMax<=width,"duplicate or clipped button");
+                                Check(i==0 || bar.Bounds(i-1).xMax<=rect.xMin,"overlapping flight controls");
+                                seen|=1<<id;
+                                bar.Focus(rect.center,.1f);
+                                bar.Press(rect.center);
+                                Check(bar.Hovered==id && bar.Pressed,"flight control hit");
+                                bar.ReleasePress();
+                            }
+                            Check(seen==wanted && bar.Quick.yMax<=width*9/16,"missing flight controls");
+                        }
+                        bool icon=false;
+                        bar.Paint((rect,image,tint)=>icon|=image.name=="ReCam toolbar "+ToolbarApi.ViewId,-1,0);
+                        Check(icon,"missing view selector icon");
+                    }
+                    finally { detach?.Invoke(); }
+                }
+            }
+            finally { bar.ShowViews=bar.ShowVehicles=false; bar.Reset(); }
+
+            var drone=new DroneMotion();
+            var up=Vector3.up;
+            var centre=Vector3.zero;
+            var start=new Vector3(0,0,-20);
+            var moved=new Vector3(100,0,50);
+            drone.Begin(start,Quaternion.identity,centre,true);
+            var approach=drone.Step(start,centre,up,true,Vector3.forward,Vector2.zero,500,.1f);
+            Check(approach.z<=-1,"high-speed approach crossed the vessel");
+            drone.Begin(start,Quaternion.identity,centre,true);
+            var eye=drone.Step(start,moved,up,true,Vector3.zero,Vector2.zero,10,.1f);
+            Check(eye==start+moved,"follow offset");
+            drone.Commit(eye,moved,up);
+            eye=drone.Step(eye,moved,up,true,Vector3.zero,new Vector2(90,0),10,.1f);
+            drone.Commit(eye,moved,up);
+            Check(Mathf.Abs(Vector3.Distance(eye,moved)-20)<.001f &&
+                Vector3.Dot((moved-eye).normalized,drone.Rotation*Vector3.forward)>.999f,"orbit and aim");
+            var frozen=drone.Step(eye,moved,up,false,Vector3.zero,Vector2.zero,10,.1f);
+            Check(frozen==eye,"no jump leaving tracking");
+            drone.Commit(frozen,moved,up);
+            Check(drone.Step(frozen,centre,up,false,Vector3.zero,Vector2.zero,10,.1f)==frozen,"body-fixed camera");
+            foreach(var keys in new[]{Vector3.forward,Vector3.back,Vector3.left,Vector3.right,Vector3.down,Vector3.up,Vector3.one})
+            {
+                drone.Begin(start,Quaternion.identity,centre,false);
+                var step=drone.Step(start,centre,up,false,keys,Vector2.zero,20,.05f);
+                Check((step-start-keys.normalized).magnitude<.001f,"drone axes and normalized speed");
+            }
+            Debug.Log("[ReCamTest] Flight views, optional controls, drone tracking, orbit and free movement passed");
         }
 
         static void CheckGlass(ToolbarGlass glass,ToolbarLayout layout)

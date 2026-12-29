@@ -8,10 +8,10 @@ namespace ReCam
     {
         public readonly ToolbarMotion Motion=new ToolbarMotion();
         public readonly ToolbarGuide Guide=new ToolbarGuide();
-        readonly int[] items=new int[9];
-        readonly Texture2D[] icons=new Texture2D[10];
-        readonly float[] focus=new float[10];
-        internal bool ShowVehicles;
+        readonly int[] items=new int[10];
+        readonly Texture2D[] icons=new Texture2D[11];
+        readonly float[] focus=new float[11];
+        internal bool ShowVehicles,ShowViews;
         float highlightVelocity;
         public float HighlightX {get; private set;}
         public float Highlight {get; private set;}
@@ -37,6 +37,7 @@ namespace ReCam
             Viewport=new Vector2(width,height);
             Count=0;
             if(ToolbarApi.TogglePause!=null) items[Count++]=ToolbarApi.PauseId;
+            if(ShowViews) items[Count++]=ToolbarApi.ViewId;
             for(int i=0;i<5;i++) if((mask & (1<<i))!=0) items[Count++]=i;
             if(ShowVehicles)
             {

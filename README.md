@@ -1,4 +1,4 @@
-# ReCam 1.0.13
+# ReCam 1.0.14
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -26,6 +26,20 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 ![Lens controls for focal length, sensor size and focus](docs/LensControls.svg)
 
 For detailed settings, see [optics](docs/optics.md), [glints](docs/glints.md), [color grading](docs/color.md), [depth and antialiasing](docs/spatial.md) and the [camera API](docs/camera-api.md).
+
+## Flight camera
+
+Open the **camera icon** on the flight toolbar to switch between **External**, **Cockpit** and **Drone**. The circular lens icon still opens the lens controls. The camera button works without ReCivil or ReVehicles, even with all optional tabs hidden. A new flight starts in external view. ReCam respects later camera changes made by KSP.
+
+| View | Controls |
+| --- | --- |
+| External | Use KSP's standard flight camera and vehicle controls. |
+| Cockpit | Enter the ReVehicles captain's seat when supported, or use stock IVA on a crewed craft with an available interior. |
+| Drone | Move with WASD, descend with Q and climb with E. Drag with the right mouse button to look around. Move the pointer off the controls before flying. |
+
+Set **Speed** from 1 to 500 m/s. **Follow craft** keeps the vessel centered and moves with it. Right-drag to orbit. Turn tracking off to hold a position relative to the surface. Changes to speed and tracking are saved. Drone mode itself is temporary.
+
+**Flight continues in drone mode.** Manual vehicle inputs, action groups and staging are locked. ReCam does not fly the vessel for you. Press **Esc** or select **External** to release control. Changing vessels, switching to the map or IVA, losing focus or leaving flight also releases the drone. This live camera is independent of [reshoot cameras](docs/flight-data.md).
 
 ## Cockpit view
 

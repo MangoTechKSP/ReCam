@@ -34,7 +34,8 @@ namespace ReCam
         {
             ReleaseGlass();
             top.Reset();
-            quickLens=topPointed=moreLens=false;
+            quickView=quickLens=topPointed=moreLens=false;
+            requestedView=-1;
             requestedTab=-1;
         }
 
@@ -114,6 +115,21 @@ namespace ReCam
         bool UpdateTop(Vector2 pointer)
         {
             // Defer page changes until Update so the layout and repaint passes agree.
+            bool views=(state.Scene==Flight || state.Scene==Internal) && !studio.Viewing && !replay.Playing;
+            if(top.ShowViews!=views) { ResetTop(); top.ShowViews=views; }
+            if(requestedView>=0)
+            {
+                int mode=requestedView;
+                requestedView=-1;
+                if(views && state.TopBar && Application.isFocused) SwitchView(mode);
+            }
+            if(requestedTab==ToolbarApi.ViewId)
+            {
+                requestedTab=-1;
+                quickLens=moreLens=false;
+                quickView=views && !quickView;
+            }
+            else if(requestedTab>=0) quickView=false;
             if(requestedTab==ToolbarApi.AircraftId || requestedTab==ToolbarApi.TutorialId)
             {
                 int item=requestedTab;
@@ -144,7 +160,7 @@ namespace ReCam
             }
             if(!state.TopBar || replay.Playing || studio.Exposing || !Application.isFocused)
             {
-                if(top.Motion.Visible || quickLens) ResetTop();
+                if(top.Motion.Visible || quickLens || quickView) ResetTop();
                 else top.Guide.Reset();
                 return false;
             }
@@ -156,7 +172,7 @@ namespace ReCam
             {
                 top.Reset();
                 top.Guide.StartDrag(pointer.y);
-                quickLens=false;
+                quickView=quickLens=false;
                 ReleaseGlass();
             }
             if(top.Guide.Dragging)
@@ -174,15 +190,15 @@ namespace ReCam
                 if(!held || !GuidePreview) top.Guide.EndDrag();
                 return topPointed=true;
             }
-            bool inBar=top.Strip.Contains(pointer) || (quickLens && top.Quick.Contains(pointer));
+            bool inBar=top.Strip.Contains(pointer) || ((quickLens || quickView) && top.Quick.Contains(pointer));
             if(!held && !Input.GetMouseButtonUp(0)) top.ReleasePress();
             bool free=!held && !Input.GetMouseButton(1) && !Input.GetMouseButton(2) &&
                 !(visible && window.Contains(pointer));
             bool trigger=top.Guide.Sample(pointer.x,pointer.y,free,Time.unscaledDeltaTime);
             top.Motion.Tick(Time.unscaledTime,trigger,inBar || top.Pressed || (quickLens && FocalSlider.Dragging),state.TopDuration,state.TopBounce);
             if(Input.GetMouseButtonDown(0)) top.Press(pointer);
-            if(!top.Motion.Open || (!inBar && Input.GetMouseButtonDown(0))) quickLens=false;
-            topPointed=handle || top.Pointed(pointer,quickLens);
+            if(!top.Motion.Open || (!inBar && Input.GetMouseButtonDown(0))) quickView=quickLens=false;
+            topPointed=handle || top.Pointed(pointer,quickLens || quickView);
             if(top.Motion.Visible) top.Focus(pointer,Time.unscaledDeltaTime);
             ConfigureGlass();
             return topPointed;
@@ -250,7 +266,7 @@ namespace ReCam
                 topLabel.normal.textColor=Color.white;
             }
             topWindow=top.Strip;
-            if(quickLens)
+            if(quickLens || quickView)
             {
                 topWindow.xMin=Mathf.Min(topWindow.xMin,top.Quick.xMin);
                 topWindow.xMax=Mathf.Max(topWindow.xMax,top.Quick.xMax);
@@ -284,8 +300,9 @@ namespace ReCam
         {
             if(Event.current.type==EventType.Repaint)
             {
-                int current=quickLens?1:visible?(options?5:page):-1;
+                int current=quickView?ToolbarApi.ViewId:quickLens?1:visible?(options?5:page):-1;
                 int flags=(state.Filter?1:0) | (LensActive?2:0) | (director.Playing?4:0) | (replay.NeedsFrame || studio.Busy?16:0);
+                if(ViewMode!=0) flags|=1<<ToolbarApi.ViewId;
                 Color old=GUI.color;
                 try { top.Paint(paintTop,current,flags,glassFrame==Time.frameCount?glass:null,studio.Viewing?(bool?)!studio.Play:null); }
                 finally { GUI.color=old; }
@@ -304,10 +321,12 @@ namespace ReCam
                 }
             }
             if(Event.current.rawType==EventType.MouseUp) top.ReleasePress();
-            if(quickLens) QuickCamera(Local(top.Quick));
+            if(quickView) DrawViewModes(Local(top.Quick));
+            else if(quickLens) QuickCamera(Local(top.Quick));
             else if(top.Hovered>=0 && top.HoverTime>.55f)
             {
-                string label=top.Hovered==ToolbarApi.AircraftId ? L.T("飞机控制面板") :
+                string label=top.Hovered==ToolbarApi.ViewId ? L.T("飞行视角")+" · "+L.T(ViewModes[ViewMode]) :
+                    top.Hovered==ToolbarApi.AircraftId ? L.T("飞机控制面板") :
                     top.Hovered==ToolbarApi.TutorialId ? L.T("飞机教程") :
                     top.Hovered==ToolbarApi.PauseId ?
                     (studio.Viewing?L.T(studio.Play?"暂停轨迹":"继续轨迹"):ToolbarApi.PauseHint?.Invoke()) :

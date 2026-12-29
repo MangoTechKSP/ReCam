@@ -18,6 +18,11 @@ namespace ReCam
                     ink.Slider(14, 8);
                     break;
                 case 1:
+                    ink.Arc(16,16,12);
+                    ink.Arc(16,16,7);
+                    ink.Arc(16,16,3,55,160);
+                    break;
+                case ToolbarApi.ViewId:
                     ink.Line(6, 6, 26, 6);
                     ink.Arc(26, 9, 3, -90, 0);
                     ink.Line(29, 9, 29, 19);
