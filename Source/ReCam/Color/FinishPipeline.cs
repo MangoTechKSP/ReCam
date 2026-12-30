@@ -12,6 +12,8 @@ namespace ReCam
         readonly RenderTexture[] ev=new RenderTexture[2];
         GradeLut grade;
         bool metering, fixedEV, fresh, fast, constantLight, reuseExposure;
+        bool sceneMeter;
+        float brightTime=-1, darkTime=-1;
         float dirtAspect, lastSharpness, lastLight, lastKey;
         int current, steps;
         CamProfile last;
@@ -33,10 +35,15 @@ namespace ReCam
             return string.IsNullOrEmpty(url)?null:texture(url);
         }
 
-        public void Configure(CamProfile profile,int revision,bool mirror,bool atmosphere,float sharpness)
+        public void Configure(CamProfile profile,int revision,bool mirror,bool atmosphere,float sharpness,
+            CameraSettings lensSettings=null)
         {
+            float bright=lensSettings?.BrightTime ?? -1, dark=lensSettings?.DarkTime ?? -1;
             if (profile==last && revision==lastRevision && lastMirror==mirror && lastAtmosphere==atmosphere &&
-                lastSharpness==sharpness && (grade==null || grade.Ready)) return;
+                lastSharpness==sharpness && brightTime==bright && darkTime==dark && (grade==null || grade.Ready)) return;
+            bool lensChanged=(brightTime<0)!=(bright<0);
+            brightTime=bright;
+            darkTime=dark;
             bool changed=last!=profile;
             last=profile; lastRevision=revision; lastMirror=mirror; lastAtmosphere=atmosphere;
             var b=profile?.Get("Bloom");
@@ -110,10 +117,18 @@ namespace ReCam
             draw.SetVector("_Bloom",bloom);
 
             // Keep a pending reset through multiple edits before the next render.
-            fresh |= changed || !metering;
-            metering=meter!=null;
+            bool useScene=meter==null && (bright>0 || dark>0);
+            fresh |= changed || lensChanged || !metering || sceneMeter!=useScene;
+            sceneMeter=useScene;
+            metering=meter!=null || sceneMeter;
             draw.SetFloat("_UseExposure",metering?1:0);
-            if (metering)
+            if (sceneMeter)
+            {
+                // This pass returns to unity gain once the scene settles.
+                constantLight=reuseExposure=fixedEV=false;
+                draw.SetVector("_Meter",new Vector4(0,0,0,1));
+            }
+            else if (meter!=null)
             {
                 Vector4 bounds=meter.Vector("Filtering",new Vector4(50,95,0,0))*.01f;
                 float a=meter.Float("MinLuminance"),z=meter.Float("MaxLuminance");
@@ -135,11 +150,12 @@ namespace ReCam
                 metering || grade!=null || airlight>0 || sharpness>0;
         }
 
-        void Measure(RenderTexture src)
+        void Measure(RenderTexture src,float elapsed)
         {
             if (!ev[0])
             {
-                for(int i=0;i<2;i++) ev[i]=new RenderTexture(1,1,0,RenderTextureFormat.RFloat,RenderTextureReadWrite.Linear)
+                // Red carries linear gain. Green stores the scene meter in stops.
+                for(int i=0;i<2;i++) ev[i]=new RenderTexture(1,1,0,RenderTextureFormat.ARGBFloat,RenderTextureReadWrite.Linear)
                     { hideFlags=HideFlags.HideAndDontSave };
                 fresh=true;
             }
@@ -147,11 +163,11 @@ namespace ReCam
             if (!fresh && reuseExposure) return;
             // Equal bounds make the target independent of the image. A change
             // in progressive mode still needs the previous 1x1 exposure.
-            var bins=constantLight?null:RenderTexture.GetTemporary(48,1,0,RenderTextureFormat.RFloat,RenderTextureReadWrite.Linear);
+            var bins=constantLight || sceneMeter?null:RenderTexture.GetTemporary(48,1,0,RenderTextureFormat.RFloat,RenderTextureReadWrite.Linear);
             try
             {
                 draw.SetTexture("_EV",fresh?(Texture)Texture2D.whiteTexture:ev[current]);
-                draw.SetVector("_TimeStep",new Vector4(Mathf.Min(Time.unscaledDeltaTime,.25f),fresh||fixedEV?1:0,0,0));
+                draw.SetVector("_TimeStep",new Vector4(Mathf.Max(0,elapsed),fresh||fixedEV?1:0,brightTime,darkTime));
                 if (bins) Graphics.Blit(src,bins,draw,4);
                 Graphics.Blit(bins?bins:src,ev[1-current],draw,5);
                 current=1-current;
@@ -170,14 +186,16 @@ namespace ReCam
             return rt;
         }
 
-        public void Render(RenderTexture source,RenderTexture destination,Texture glints=null,Texture water=null,bool stillSample=false)
+        public void Render(RenderTexture source,RenderTexture destination,Texture glints=null,Texture water=null,bool stillSample=false,
+            RenderTexture scene=null,float elapsed=-1)
         {
             if (!Active && !glints && !water) { Graphics.Blit(source,destination); return; }
             draw.SetFloat("_WetLens",water?1:0);
             if(water) draw.SetTexture("_DropsMap",water);
             draw.SetTexture("_Glints",glints?glints:Texture2D.blackTexture);
             draw.SetFloat("_GlintOn",glints?1:0);
-            if (metering && (!stillSample || fresh || !ev[current] || !ev[current].IsCreated())) Measure(source);
+            if (metering && (!stillSample || fresh || !ev[current] || !ev[current].IsCreated()))
+                Measure(sceneMeter && scene ? scene : source,elapsed<0 ? Time.unscaledDeltaTime : elapsed);
             draw.SetFloat("_Seed",Time.frameCount%4096);
             try
             {

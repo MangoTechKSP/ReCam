@@ -208,6 +208,51 @@ namespace ReCam.EditorTools
                     Check("variable exposure holds across samples",Linear(Read(profile,stillSample:true).r),
                         measured*Linear(.7f)/Linear(.35f));
                     Check("variable exposure follows next frame",Linear(Read(profile).r),.25f);
+
+                    var response=new CameraSettings { BrightTime=.25f, DarkTime=.75f };
+                    float Frame(float gray,float dt,bool sample=false,CamProfile preset=null)
+                    {
+                        Fill(gray,gray,gray);
+                        stage.Configure(preset,revision,false,false,0,response);
+                        stage.Render(input,output,stillSample:sample,elapsed:dt);
+                        RenderTexture.active=output;
+                        pixel.ReadPixels(new Rect(W/2,H/2,1,1),0,0,false);
+                        float value=pixel.GetPixel(0,0).r;
+                        return (Gamma?Linear(value):value)/Linear(gray);
+                    }
+                    float jump=Mathf.Log(Linear(.6f)/Linear(.3f),2);
+                    float brightGain=Mathf.Pow(2,.03f*jump);
+                    Check("meter starts neutral",Frame(.3f,0),1);
+                    Check("bright response",Frame(.6f,.25f),brightGain);
+                    Check("still holds exposure",Frame(.6f,.5f,true),brightGain);
+                    Check("steady manual light",Frame(.6f,5),1);
+                    Check("dark response",Frame(.3f,.75f),1/brightGain);
+                    Check("steady low light",Frame(.3f,5),1);
+                    foreach(int fps in new[]{24,60,120})
+                    {
+                        float value=0;
+                        for(int i=0;i<fps/4;i++) value=Frame(.6f,1f/fps);
+                        Check("meter at "+fps+" fps",value,brightGain);
+                        Frame(.3f,5);
+                    }
+                    response.BrightTime=0;
+                    Check("instant light",Frame(.6f,.01f),1);
+                    Check("independent darkness",Frame(.3f,.75f),1/brightGain);
+                    response.DarkTime=0;
+                    Check("meter disabled",Frame(.6f,0),1);
+                    if(stage.Active) throw new Exception("Disabled scene meter kept a full-screen pass");
+                    response.BrightTime=.25f;
+                    response.DarkTime=.75f;
+                    Check("meter re-enabled without stale history",Frame(.3f,.01f),1);
+                    meter.Set("EyeAdaption","Progressive");
+                    float low=Frame(.3f,0,preset:profile);
+                    float high=Frame(.6f,.25f,preset:profile);
+                    float settled=Frame(.6f,4,preset:profile);
+                    Check("profile takes one exposure step",high,settled*Mathf.Pow(low/settled,.1f),.012f);
+                    Check("profile keeps target",settled*Linear(.6f),.25f);
+                    Check("profile steps into shade",Frame(.3f,.75f,preset:profile),
+                        low*Mathf.Pow(settled/low,.1f),.025f);
+                    Debug.Log("[ReCamTest] Camera response, light transitions, frame rate and profile metering passed");
                 }
                 // A jump in blue moves the lookup across many adjacent tiles of
                 // the packed LUT. The same input must grade identically even if

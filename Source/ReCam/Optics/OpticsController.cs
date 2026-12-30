@@ -105,6 +105,7 @@ namespace ReCam
                 borrowedLens.Exhaust=settings.Exhaust;
                 borrowedLens.Turbulence = settings.Turbulence;
                 borrowedLens.FocusDistance = settings.FocusDistance;
+                borrowedLens.FocusTime = settings.FocusTime;
                 borrowedLens.Exposure = settings.Exposure;
                 borrowedLens.Iso=settings.Iso;
                 borrowedLens.ShutterSpeed=settings.ShutterSpeed;

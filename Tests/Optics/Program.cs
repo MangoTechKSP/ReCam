@@ -18,6 +18,22 @@ internal static class Program
     private static void Main(string[] args)
     {
         var settings = new CameraSettings();
+        var pull = new FocusPull();
+        foreach(int fps in new[]{24,60,120})
+        {
+            Check(pull.Step(10,.5f,0,false)==10,"first frame");
+            float distance=10;
+            for(int frame=0;frame<fps/2;frame++) distance=pull.Step(100,.5f,1f/fps,true);
+            Check(Near(1.0/distance,.019,1e-6),"focus settling at "+fps);
+            Check(Near(pull.Step(1,.5f,0,true),distance),"duplicate sample");
+            Check(pull.Step(1,0,0,true)==1,"zero delay");
+            Check(pull.Step(500,.5f,.01f,false)==500,"camera cut");
+        }
+        var timing=new CameraSettings { FocusTime=float.NaN,BrightTime=15,DarkTime=-1 };
+        timing.Clamp();
+        Check(timing.FocusTime==.2f && timing.BrightTime==5 && timing.DarkTime==0,"response bounds");
+        timing.BrightTime=0;
+        Check(!timing.LightResponse,"skip disabled scene meter");
         Check(settings.Noisy && !settings.AutoExposure && Near(settings.LinearGain,1),"physical defaults");
         for(int i=0;i<SensorFormat.Count;i++)
         {

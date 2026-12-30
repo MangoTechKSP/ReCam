@@ -74,6 +74,7 @@ foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','Cam
     'IVA camera selection, recording transitions, SMAA fallback and depth ownership passed',
     'Aircraft panel, tutorial, pause and settings coexist',
     'Flight views, optional controls, drone tracking, orbit and free movement passed',
+    'Camera response, light transitions, frame rate and profile metering passed',
     'UHD HDR focus batch ms/frame','TextureSource RGB domain readback','TUFX color modes','Spatial TUFX defaults',"Filter report $($rows.Count) frames,") {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] $mark" -SimpleMatch -Quiet)) {throw "Missing render check $mark"}
 }
@@ -81,8 +82,7 @@ if (!(Test-Path -LiteralPath "$build\FilterReport.html")) {throw 'Filter report 
 if ($sample.messages[1].content[1].image_url.url -ne 'data:image/jpeg;base64,AQID') {throw 'Chat protocol failed'}
 $stage=Join-Path $build ('stage-'+[Guid]::NewGuid().ToString('N'))
 $mod=Join-Path $stage 'GameData\ReCam'
-$standalone=Join-Path $stage 'Video'
-foreach ($dir in "$mod\Plugins","$mod\Shaders","$mod\Profiles",$standalone) {
+foreach ($dir in "$mod\Plugins","$mod\Shaders","$mod\Profiles") {
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
 }
 Copy-Item -LiteralPath "$root\GameData\ReCam\Profiles\ReCam.cfg" -Destination "$mod\Profiles"
@@ -94,24 +94,16 @@ foreach ($os in 'windows','linux','macos') {
     }
     Copy-Item -LiteralPath "$build\shaders\$name" -Destination "$mod\Shaders"
 }
-Copy-Item -LiteralPath "$PSScriptRoot\Video\bin\Release\net472\ReCam.Export.exe","$PSScriptRoot\Video\bin\Release\net472\ReCam.Export.exe.config","$PSScriptRoot\Video\Install-FFmpeg.ps1" -Destination $standalone
-foreach($ext in 'dll','deps.json','runtimeconfig.json') {
-    Copy-Item -LiteralPath "$PSScriptRoot\Video\bin\Release\net10.0\ReCam.Export.$ext" -Destination $standalone
-}
-& dotnet "$standalone\ReCam.Export.dll" --lang en --help
+& dotnet "$PSScriptRoot\Video\bin\Release\net10.0\ReCam.Export.dll" --lang en --help
 if ($LASTEXITCODE -ne 0) { throw 'Portable exporter smoke check failed.' }
-Copy-Item -LiteralPath "$root\docs" -Destination $stage -Recurse
-Copy-Item -LiteralPath "$root\Distribution" -Destination $stage -Recurse
-Copy-Item -LiteralPath "$root\README.md","$root\README.en.md","$root\LICENSE" -Destination $stage
-Copy-Item -LiteralPath "$build\Optics.png","$build\Toolbar.png","$build\ToolbarHint.png" -Destination "$stage\docs"
-Copy-Item -LiteralPath "$build\StudioViews.png","$build\FlightHud.png","$build\FocusViews.png" -Destination "$stage\docs"
-Copy-Item -LiteralPath "$build\SensorGates.png","$build\SensorViews.png" -Destination "$stage\docs"
 $archive=Join-Path $root "ReCam-$version.zip"
 $packed=Join-Path $build ("package-"+[Guid]::NewGuid().ToString('N')+".zip")
-Compress-Archive -Path "$stage\*" -DestinationPath $packed
+[IO.Compression.ZipFile]::CreateFromDirectory($stage,$packed)
 $readback=[IO.Compression.ZipFile]::OpenRead($packed)
 try {
+    if ($readback.Entries.Count -ne 5) { throw 'Expected five mod files' }
     foreach($entry in $readback.Entries) {
+        if (!$entry.FullName.StartsWith('GameData/ReCam/')) { throw "Unexpected ZIP path $($entry.FullName)" }
         if (!$entry.Name) { continue }
         $stream=$entry.Open()
         try {

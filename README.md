@@ -1,4 +1,4 @@
-# ReCam 1.0.14
+# ReCam 1.0.15
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -22,6 +22,18 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 - In external flight view, enable **Camera simulation** and open **Lens**. Switch from 85 to 200 mm to change the game camera’s projection. Choose from eight [sensor formats](docs/sensors.md), adjust focus and aperture, and monitor light, linear gain and relative noise at 18% gray. New and reset lenses start with manual exposure and sensor noise enabled. Older configurations keep saved switches. At fixed ISO and shutter, opening from f/5.6 to f/2.8 quadruples light and linear brightness. Automatic compensation holds brightness while reduced light still increases relative noise. Cooling reduces dark current while preserving photon noise.
 
 ![Standalone Unity test crops comparing sensor formats and ISO above, cooling and dark current below](docs/SensorViews.png)
+
+### Live camera response
+
+Enable **Camera simulation** and open **Lens → Camera response (s)**. Each control sets the time to complete 90% of a change. Set any time to **0** for an immediate response. Use the reset button beside a slider to restore its default.
+
+| Control | Default | Range | Effect |
+| --- | --- | --- | --- |
+| Autofocus | 0.20 s | 0–3 s | Follow the active vessel in optical power. Enable depth of field and set focus distance to 0. Manual distances take effect immediately. |
+| Into bright light | 0.35 s | 0–5 s | Recover from a sudden increase in brightness, such as leaving a shadow. |
+| Into darkness | 0.90 s | 0–5 s | Recover more gradually when entering shadow. |
+
+The scene meter samples the image before lens gain and noise. A light change briefly shifts exposure by up to 1.25 stops, then returns to your chosen brightness. Progressive auto-exposure profiles use the same times with their own exposure target. Fixed profiles retain their fixed response. The first frame starts settled. The controls apply to live camera simulation, including drone view. Offline reshoots keep their own focus and exposure settings.
 
 ![Lens controls for focal length, sensor size and focus](docs/LensControls.svg)
 
@@ -97,14 +109,14 @@ Under **Replay → CPU compression threads**, choose automatic or 1–4 workers.
 
 MP4 export requires FFmpeg. Audio uses 48 kHz stereo AAC. [HDR10 and experimental Dolby Vision 8.1](docs/movies.md) are off by default. Dolby Vision also requires ffprobe, dovi_tool and MP4Box. On Linux and macOS, install native executables on PATH or in `GameData/ReCam/PluginData/Video`.
 
-The standalone exporter accepts a folder containing `frames.tsv` and looks for `audio.wav` there. Use `--no-audio` to mute it. For a reshoot sequence, supply the flight's WAV, source in point in seconds and playback speed (0.05–5). These options retime only the audio. The rendered frames already include the camera edit.
+The release ZIP contains only the mod under `GameData/ReCam`. To build the optional standalone exporter from this repository with .NET 10, run `dotnet build Tools/Video/ReCam.Export.csproj -c Release -p:Portable=true -o Video`. The standalone exporter accepts a folder containing `frames.tsv` and looks for `audio.wav` there. Use `--no-audio` to mute it. For a reshoot sequence, supply the flight's WAV, source in point in seconds and playback speed (0.05–5). These options retime only the audio. The rendered frames already include the camera edit.
 
 ```sh
 dotnet Video/ReCam.Export.dll "ReCam/take-example" --4k --fps 120
 dotnet Video/ReCam.Export.dll "ReCam/Flights/flight-example/Renders/take-example" --audio "ReCam/Flights/flight-example/audio.wav" --audio-start 2.5 --audio-speed 0.5
 ```
 
-These examples use .NET 10. Windows users can also run `Video/ReCam.Export.exe`. In-game export does not require .NET 10. The CLI encodes an existing sequence and cannot reconstruct a new camera angle from `flight.bin`.
+These examples use .NET 10. On Windows, build `Video/ReCam.Export.exe` with `dotnet build Tools/Video/ReCam.Export.csproj -c Release -o Video`. In-game export does not require .NET 10. The CLI encodes an existing sequence and cannot reconstruct a new camera angle from `flight.bin`.
 
 ## Toolbar and EasyPause
 
