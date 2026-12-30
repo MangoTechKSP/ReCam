@@ -107,6 +107,10 @@ internal static partial class Program
         Check(new Library(false,Entries(),null).Language==2,"English on a fresh install");
         var a=new Library(true,Entries(),old);
         Check(a.DroneSpeed==10 && a.DroneFollow,"Drone defaults on upgrade");
+        Check(a.Lens.FocusTime==.2f && a.Lens.BrightTime==.35f && a.Lens.DarkTime==.9f,"Response defaults on upgrade");
+        a.Lens.FocusTime=.12f;
+        a.Lens.BrightTime=0;
+        a.Lens.DarkTime=2.7f;
         a.DroneSpeed=42.5f;
         a.DroneFollow=false;
         a.Switch("FlightSceneProfile");
@@ -207,6 +211,7 @@ internal static partial class Program
         var b=new Library(true,Entries(),snapshot);
         Check(!b.DroneFollow && b.DroneSpeed==42.5f && !snapshot.HasValue("droneActive"),
             "Persist drone preferences without resuming control on load");
+        Check(b.Lens.FocusTime==.12f && b.Lens.BrightTime==0 && b.Lens.DarkTime==2.7f,"Persist response times");
         Check(b.HighQualityScreenshots && snapshot.GetValues("highQualityScreenshots").Length==1,
             "High quality screenshot opt-in round trip");
         Check(!b.Compare && b.Applying, "Compare is a transient preview control");

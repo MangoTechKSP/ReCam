@@ -204,8 +204,30 @@ Shader "Hidden/ReCam/Finish"
             }
             return count/256;
         }
+        // The specified time removes 90% of the error at any frame rate.
+        float settle(float now, float goal, float seconds)
+        {
+            if (seconds<=0 || _TimeStep.y>.5) return goal;
+            return lerp(goal,now,exp2(-3.321928095*_TimeStep.x/max(.00001,seconds)));
+        }
         float4 adapt(v2f_img i) : SV_Target
         {
+            UNITY_BRANCH if (_Meter.w>.5)
+            {
+                // Meter the clean scene, before ISO, grain, bloom and UI. Restrict
+                // the influence of sun pixels and black sky on the log average.
+                float reading=0;
+                [loop] for(int k=0;k<256;k++)
+                {
+                    float2 uv=(float2(k&15,k>>4)+.5)/16;
+                    float y=dot(linearRGB(tex2Dlod(_MainTex,float4(uv,0,0)).rgb),luminance);
+                    reading+=log2(clamp(y,.00390625,2));
+                }
+                reading/=256;
+                float previous=tex2Dlod(_EV,float4(.5,.5,0,0)).g;
+                float adapted=settle(previous,reading,reading>previous?_TimeStep.z:_TimeStep.w);
+                return float4(exp2(clamp(.3*(reading-adapted),-1.25,1.25)),adapted,0,1);
+            }
             float light=exp2(_Lum.z);
             UNITY_BRANCH if (_Lum.z<_Lum.w)
             {
@@ -222,9 +244,13 @@ Shader "Hidden/ReCam/Finish"
             }
             float target=clamp(_Meter.x/max(.00001,light),.0001,2048);
             if (_TimeStep.y>.5) return target;
-            float last=tex2D(_EV,float2(.5,.5)).r;
+            float last=tex2Dlod(_EV,float4(.5,.5,0,0)).r;
+            // A progressive profile already meters the scene. Use its target
+            // directly, with opposite gain and illumination directions.
+            if (_TimeStep.z>=0)
+                return exp2(settle(log2(max(last,.0001)),log2(target),target<last?_TimeStep.z:_TimeStep.w));
             float speed=target>last?_Meter.y:_Meter.z;
-            return lerp(target,last,exp2(-speed*_TimeStep.x));
+            return lerp(target,last,exp2(-speed*min(.25,_TimeStep.x)));
         }
         ENDCG
         Pass

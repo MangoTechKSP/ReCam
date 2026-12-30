@@ -19,6 +19,9 @@ namespace ReCam
         private int partCount;
         private float nextScan;
         private float seconds;
+        private FocusPull pull;
+        private Vessel focusSubject;
+        private int focusFrame = -1;
 
         internal void Update(Camera camera, CameraSettings settings,bool replay=false,Vector3 target=default,
             double at=0,Vector3 nozzle=default,Vector3 axis=default,float thrust=0,bool maskPlume=false)
@@ -33,8 +36,18 @@ namespace ReCam
             float z = Vector3.Dot(delta, forward);
             float autoFocus = z > 0.1f ? z : 1500f;
             TargetDepth=autoFocus;
-            Focus = Mathf.Max(settings.FocalLength * 0.0011f,
-                settings.FocusDistance > 0 ? settings.FocusDistance : autoFocus);
+            float minimum = settings.FocalLength * .0011f;
+            Focus = Mathf.Max(minimum, settings.FocusDistance > 0 ? settings.FocusDistance : autoFocus);
+            if (!replay && settings.DepthOfField && settings.FocusDistance <= 0 && craft != null)
+            {
+                int frame = Time.frameCount;
+                bool continuous = focusSubject == craft && (frame == focusFrame || frame == focusFrame + 1);
+                Focus = Mathf.Max(minimum, pull.Step(Focus, settings.FocusTime,
+                    frame == focusFrame ? 0 : Time.unscaledDeltaTime, continuous));
+                focusFrame = frame;
+                focusSubject = craft;
+            }
+            else focusSubject = null;
             // A luminous exhaust remains visible in vacuum and with heat haze off.
             // Share the cached nozzle scan with atmospheric distortion.
             bool track = maskPlume && !replay && craft != null && craft.loaded && !craft.packed && z > 0;

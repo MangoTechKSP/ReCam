@@ -24,7 +24,9 @@ def build(archive):
         if (len(set(names)) != len(names) or package.testzip() is not None or
                 any("\\" in path or ".." in path.split("/") or path.startswith("/") for path in names)):
             raise ValueError("Invalid ZIP entries")
-        files = [entry for entry in package.infolist() if entry.filename.startswith("GameData/ReCam/")]
+        if any(not name.startswith("GameData/ReCam/") and name != "GameData/" for name in names):
+            raise ValueError("Only GameData/ReCam may appear in the release ZIP")
+        files = package.infolist()
         expected = {"GameData/ReCam/" + name for name in (
             "Plugins/ReCam.dll", "Profiles/ReCam.cfg", "Shaders/recam-windows.bundle",
             "Shaders/recam-linux.bundle", "Shaders/recam-macos.bundle")}

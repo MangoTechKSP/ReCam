@@ -47,6 +47,11 @@ namespace ReCam
         public float Aperture = 5.6f;
         public float Turbulence = 1f;
         public float FocusDistance;
+        // Seconds to close 90% of a focus or light change. Zero is instantaneous.
+        public float FocusTime = .2f;
+        public float BrightTime = .35f;
+        public float DarkTime = .9f;
+        internal bool LightResponse => BrightTime > 0 || DarkTime > 0;
         public float FocusTrim;
         public float Exposure;
         public float ShutterSpeed=500, Iso=100, Crosswind=6;
@@ -78,6 +83,9 @@ namespace ReCam
             Aperture = Safe(Aperture, 1, 32, 5.6f);
             Turbulence = Safe(Turbulence, 0, 4, 1);
             FocusDistance = Safe(FocusDistance, 0, 100000, 0);
+            FocusTime = Safe(FocusTime, 0, 3, .2f);
+            BrightTime = Safe(BrightTime, 0, 5, .35f);
+            DarkTime = Safe(DarkTime, 0, 5, .9f);
             FocusTrim=Safe(FocusTrim,-300,300,0);
             Exposure = Safe(Exposure, -5, 5, 0);
             ShutterSpeed=Safe(ShutterSpeed,15,8000,500);

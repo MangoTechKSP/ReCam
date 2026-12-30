@@ -6,7 +6,7 @@ Under the KSP installation, videos live in `ReCam/take-…/`. Reshoots use `ReCa
 
 For slow motion, finish or discard any active camera move. Set preview speed to 0.25× and choose **Render in Dolby Vision** or the offline 4K120 Dolby Vision preset. Review disk use and export. Use the SDR full-resolution preset for ordinary 4K120.
 
-On Windows, Linux or macOS with .NET 10, run `dotnet Video/ReCam.Export.dll <take-folder> --fps 120 --4k`. Windows also supports the .NET Framework executable. In-game export works without .NET 10.
+The mod ZIP includes only `GameData/`. From the repository root, build the optional exporter with `dotnet build Tools/Video/ReCam.Export.csproj -c Release -p:Portable=true -o Video`. On Windows, Linux or macOS with .NET 10, run `dotnet Video/ReCam.Export.dll <take-folder> --fps 120 --4k`. Windows also supports the .NET Framework executable. In-game export works without .NET 10.
 
 ## Choosing an output
 
@@ -62,10 +62,10 @@ Cancel in game or press Ctrl+C in the tool. The exporter checks frame counts and
 
 ## Encoder tools
 
-Recording and playback work without FFmpeg. SDR uses libx264 and optionally minterpolate. Audio requires AAC and audio filters. HDR needs half-float OpenEXR, zscale and 10-bit libx265. On Windows run the installer from the Video folder.
+Recording and playback work without FFmpeg. SDR uses libx264 and optionally minterpolate. Audio requires AAC and audio filters. HDR needs half-float OpenEXR, zscale and 10-bit libx265. On Windows run the [installer](../Tools/Video/Install-FFmpeg.ps1) from the repository root.
 
 ```powershell
-& .\Install-FFmpeg.ps1
+& .\Tools\Video\Install-FFmpeg.ps1
 ```
 
 The script downloads from [FFmpeg-listed provider](https://ffmpeg.org/download.html) [Gyan](https://www.gyan.dev/ffmpeg/builds/) or its [GitHub release](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) and verifies [SHA-256](https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip.sha256) before extracting executables and license. The CLI checks `--ffmpeg` and its own folder first. Both paths then check `RECAM_FFMPEG`, `GameData/ReCam/PluginData/Video`, user directories and PATH. Development builds also check `build/VideoTools`.

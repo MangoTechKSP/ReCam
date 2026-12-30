@@ -224,7 +224,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.14",title);
+            GUILayout.Label("  ReCam    /    1.0.15",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("Settings",GUILayout.Width(80))) { options=!options; ResetPage(); }
@@ -302,6 +302,11 @@ namespace ReCam
             c.Turbulence=Number(L.T("空气扰动"),c.Turbulence,0,4,reset:DefaultLens.Turbulence);
             FocusControls(ref c.DepthOfField,ref c.FocusDistance,ref c.FocusTrim,c.Aperture,c.SensorWidth,
                 primary?primary.pixelWidth:Screen.width,AutoDistance());
+            GUILayout.Label(L.T("相机响应时间（秒）"),title);
+            c.FocusTime=Number(L.T("自动对焦"),c.FocusTime,0,3,reset:DefaultLens.FocusTime);
+            c.BrightTime=Number(L.T("进入强光"),c.BrightTime,0,5,reset:DefaultLens.BrightTime);
+            c.DarkTime=Number(L.T("进入暗处"),c.DarkTime,0,5,reset:DefaultLens.DarkTime);
+            GUILayout.Label(L.T("0 秒为即时响应。自动对焦需要开启景深并将对焦距离设为 0。"),dim);
             GUILayout.Label(L.T("光圈星芒"),caption);
             c.Spikes=Rays[GUILayout.Toolbar(Math.Max(0,Array.IndexOf(Rays,c.Spikes)),L.List(Points))];
             c.FlareStrength=Number(L.T("耀斑强度"),c.FlareStrength,0,3,reset:DefaultLens.FlareStrength);

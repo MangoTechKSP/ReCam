@@ -10,13 +10,13 @@ $Ksp = Read-Host 'KSP installation folder'
 .\Tests\Pause\RunUnity.ps1 -Unity $Unity
 .\Tests\AudioUnity\Run.ps1 -Unity $Unity
 .\Tools\Release.ps1 -PackageOnly -Unity $Unity -Ksp $Ksp
-python .\Distribution\build-ckan.py .\ReCam-1.0.14.zip
+python .\Distribution\build-ckan.py .\ReCam-1.0.15.zip
 ```
 
-The [metadata builder](build-ckan.py) needs Python 3 and PyYAML. It checks ZIP paths and contents, limits the CKAN install to `GameData/ReCam`, and records the package size and SHA-256 digest. Upload the ZIP and the resulting `.ckan` file under the matching `v1.0.14` GitHub release tag. The [NetKAN recipe](ReCam.netkan) selects the ZIP asset and declares the [ReAtmo](https://github.com/MangoTechKSP/ReAtmo) dependency. Keep the same dependency in the KSP assembly attributes.
+The [metadata builder](build-ckan.py) needs Python 3 and PyYAML. It checks ZIP paths and contents, limits the CKAN install to `GameData/ReCam`, and records the package size and SHA-256 digest. Upload the ZIP and the resulting `.ckan` file under the matching `v1.0.15` GitHub release tag. The [NetKAN recipe](ReCam.netkan) selects the ZIP asset and declares the [ReAtmo](https://github.com/MangoTechKSP/ReAtmo) dependency. Keep the same dependency in the KSP assembly attributes.
 
 The pause fixture runs Unity physics with simulated KSP events and checks shortcut routing, scene cleanup, UI rendering and standalone EasyPause detection. The audio fixture uses synthetic stereo samples and mutes its own player. Neither fixture measures in-game performance. The release checks also cover profile parsing, GPU rendering, camera moves, ordered frame compression, audio timing and video export.
 
 For a hidden player with no backbuffer updates, run `.\Tests\Pause\RunUnity.ps1 -Unity $Unity -Offscreen`. This mode renders a camera into a texture and checks the supersized PNG color, dimensions and return to native resolution. It also checks handler replacement and restoration of external multipliers. Use the standard run on a machine with a working backbuffer to test UI previews and Unity's own `ScreenCapture` sampling.
 
-The standalone exporter and documentation live outside GameData. To use those files with a CKAN installation, download the matching ZIP from [Releases](https://github.com/MangoTechKSP/ReCam/releases). See the [video guide](../docs/movies.md) for external encoder requirements.
+The release ZIP has one top-level directory, `GameData/`. It contains the plugin, default profiles and three platform shader bundles. Documentation and the optional standalone exporter source are available in this repository. See the [video guide](../docs/movies.md) for external encoder requirements.

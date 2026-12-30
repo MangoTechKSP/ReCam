@@ -114,6 +114,9 @@ namespace ReCam
             Lens.Aperture=v.Float("fStop",5.6f);
             Lens.Turbulence=v.Float("turbulence",1);
             Lens.FocusDistance=v.Float("focus");
+            Lens.FocusTime=v.Float("focusTime",Lens.FocusTime);
+            Lens.BrightTime=v.Float("brightTime",Lens.BrightTime);
+            Lens.DarkTime=v.Float("darkTime",Lens.DarkTime);
             Lens.FocusTrim=v.Float("focusTrim");
             Lens.Exposure=v.Float("ev");
             Lens.ShutterSpeed=v.Float("shutterSpeed",500);
@@ -206,6 +209,9 @@ namespace ReCam
             n.AddValue("sharpness",Format(Sharpen)); n.AddValue("mm",Format(Lens.FocalLength));
             n.AddValue("fStop",Format(Lens.Aperture)); n.AddValue("turbulence",Format(Lens.Turbulence));
             n.AddValue("focus",Format(Lens.FocusDistance)); n.AddValue("ev",Format(Lens.Exposure));
+            n.AddValue("focusTime",Format(Lens.FocusTime));
+            n.AddValue("brightTime",Format(Lens.BrightTime));
+            n.AddValue("darkTime",Format(Lens.DarkTime));
             n.AddValue("focusTrim",Format(Lens.FocusTrim));
             n.AddValue("shutterSpeed",Format(Lens.ShutterSpeed)); n.AddValue("iso",Format(Lens.Iso));
             n.AddValue("sensor",Lens.Sensor); n.AddValue("sensorNoise",Lens.SensorNoise);

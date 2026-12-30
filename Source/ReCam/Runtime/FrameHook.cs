@@ -183,10 +183,10 @@ namespace ReCam
             if (spikes!=0 && glints==null) glints=new HighlightGlints(Assets.Find);
             if (spikes==0 && glints!=null) { glints.Dispose(); glints=null; }
             if (glints!=null) glints.Target=cam;
-            if (!secondary && (profile!=null || spikes!=0 || moisture!=null))
+            if (!secondary && (profile!=null || spikes!=0 || moisture!=null || (lens && state.Lens.LightResponse)))
             {
                 if (finish==null) finish=new FinishPipeline(Assets.Find,Assets.Lookup);
-                finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0);
+                finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0,lens?state.Lens:null);
             }
             else if (finish!=null) { finish.Dispose(); finish=null; }
             enabled=spatial.Active || (optics!=null && optics.NeedsRender) || (finish!=null && finish.Active) ||
@@ -224,7 +224,7 @@ namespace ReCam
                 {
                     Texture stars=glints!=null && GlintScene ? glints.Render(frame,spikes,threshold,gain,
                         Time.frameCount,optics.GlintPlume,optics.GlintPlumeRadius,sample) : null;
-                    finish.Render(frame,output,stars,moisture?.Render(drops,cam.aspect),sample);
+                    finish.Render(frame,output,stars,moisture?.Render(drops,cam.aspect),sample,source);
                 }
                 if (preview) assistant.Capture(copy?copy:source);
                 if (save) replay.Render(copy?copy:source,destination);
