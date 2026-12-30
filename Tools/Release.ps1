@@ -98,7 +98,7 @@ foreach ($os in 'windows','linux','macos') {
 if ($LASTEXITCODE -ne 0) { throw 'Portable exporter smoke check failed.' }
 $archive=Join-Path $root "ReCam-$version.zip"
 $packed=Join-Path $build ("package-"+[Guid]::NewGuid().ToString('N')+".zip")
-Compress-Archive -LiteralPath "$stage\GameData" -DestinationPath $packed
+[IO.Compression.ZipFile]::CreateFromDirectory($stage,$packed)
 $readback=[IO.Compression.ZipFile]::OpenRead($packed)
 try {
     if ($readback.Entries.Count -ne 5) { throw 'Expected five mod files' }
