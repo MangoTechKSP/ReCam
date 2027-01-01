@@ -190,6 +190,19 @@ internal static class Program
         }
         Check(Near(Read("Glow"), 0.123f), "preserve subsequent external edit");
         Check(Count() == 14 && Near(Read("Ghosts"), 0.42f), "restore original style");
+        type.GetField("Rays").SetValue(style, .1f);
+        type.GetField("SpikeIntensity").SetValue(style, .11f);
+        using (var lamp = new StyleLease(style, vesselLight: true))
+        {
+            foreach (int spikes in new[]{4, 6, 8, 12})
+            {
+                settings.Spikes = spikes;
+                lamp.Apply(settings);
+                Check(Count()==0 && Read("Rays")==0 && Read("SpikeIntensity")==0, "no vessel lamp starburst");
+                Check(Near(Read("Glow"), .123f) && Near(Read("Ghosts"), .42f), "preserve native lamp light");
+            }
+        }
+        Check(Count()==14 && Near(Read("Rays"), .1f) && Near(Read("SpikeIntensity"), .11f), "restore vessel lamp");
         using (var link = new ReAtmoLink())
         {
             Check(link.AllowFallback, "ReAtmo API binding");

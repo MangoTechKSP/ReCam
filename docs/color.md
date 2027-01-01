@@ -14,7 +14,7 @@ ReCam samples its baked color lookup table at level zero and interpolates betwee
 
 Bloom reads gamma threshold and clamp values and extracts highlights in linear space. Lens dirt uses a centered crop at its original aspect ratio. A masked vignette with zero opacity has no effect. Unrelated edits reuse the baked LUT while grading values and curves stay unchanged.
 
-Bloom blends each smaller image back into the next larger one. A five-level pyramid such as the Daylight preset uses five temporary render targets instead of nine. Profiles containing only neutral lens distortion, zero-strength effects or an invisible vignette skip the finish pass. Glints and wet-lens effects still work with the filters off.
+Bloom blends each smaller image back into the next larger one. A five-level pyramid such as the Daylight preset uses five temporary render targets instead of nine. Profiles containing only neutral lens distortion, zero-strength effects or an invisible vignette skip the finish pass. Wet-lens effects still work with the filters off.
 
 If a chromatic aberration `SpectralLut` has no weight for a channel, ReCam keeps that channel from the original pixel. Samples at the edge of the frame stay on the same side even when the source texture repeats.
 

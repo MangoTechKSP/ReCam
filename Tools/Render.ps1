@@ -6,7 +6,14 @@ $project = Join-Path $root 'UnityProject'
 $log = Join-Path $root 'build\unity.log'
 $copy = Join-Path $project 'Assets\ReCam\Editor\RuntimeCopy'
 New-Item -ItemType Directory -Force -Path $copy,(Join-Path $root 'build') | Out-Null
-foreach ($part in 'Profiles','Color','Spatial','Glints','Toolbar') {
+# Retire generated copies from workspaces that built older releases.
+foreach ($old in 'HighlightGlints.cs','GlintRenderChecks.cs') {
+    foreach ($name in $old,"$old.meta") {
+        $file=Join-Path $copy $name
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
+    }
+}
+foreach ($part in 'Profiles','Color','Spatial','Toolbar') {
     Get-ChildItem -Path "$root\Source\ReCam\$part\*.cs" -Exclude 'ProfileLoader.cs' | Copy-Item -Destination $copy -Force
 }
 Copy-Item -LiteralPath "$root\Source\ReCam\Optics\CameraSettings.cs" -Destination $copy -Force

@@ -72,31 +72,23 @@ namespace ReCam.EditorTools
                 }
                 finally { Object.DestroyImmediate(focus); }
                 using(var finish=new FinishPipeline(find,name=>null))
-                using(var glints=new HighlightGlints(find))
                 {
                     finish.Configure(p,0,false,false,0);
                     var watch=new Stopwatch();
                     const int batch=32;
-                    // The editor runs the entire benchmark in one Unity frame.
-                    // Advance each simulated exposure so the timed loop measures
-                    // detection and scattering instead of same-frame reuse.
-                    int exposure=0;
-                    var baseline=new double[5]; var extra=new double[5];
-                    for(int i=-2;i<10;i++)
+                    var baseline=new double[5];
+                    for(int i=-1;i<baseline.Length;i++)
                     {
-                        bool on=i%2!=0;
                         watch.Restart();
                         for(int j=0;j<batch;j++)
-                            finish.Render(source,output,on?glints.Render(source,8,1.5f,1,++exposure):null);
+                            finish.Render(source,output);
                         RenderTexture.active=output;
                         pixel.ReadPixels(new Rect(0,0,1,1),0,0,false);
                         watch.Stop();
-                        if(i>=0) (on?extra:baseline)[i/2]=watch.Elapsed.TotalMilliseconds/batch;
+                        if(i>=0) baseline[i]=watch.Elapsed.TotalMilliseconds/batch;
                     }
                     Array.Sort(baseline);
-                    Array.Sort(extra);
-                    Debug.Log("[ReCamTest] 4K HDR 32-blit batch median ms/frame: grade+vignette="+baseline[2].ToString("F4")+
-                        " with-glints="+extra[2].ToString("F4")+" diff="+(extra[2]-baseline[2]).ToString("F4"));
+                    Debug.Log("[ReCamTest] 4K HDR 32-blit batch median ms/frame: grade+vignette="+baseline[2].ToString("F4"));
                 }
             }
             finally

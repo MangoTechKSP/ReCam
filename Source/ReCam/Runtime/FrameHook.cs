@@ -18,7 +18,6 @@ namespace ReCam
             owned.Clear(); textures.Clear(); builtin.Clear();
         }
         internal static Shader Find(string name) => shaders[name];
-        internal static bool GlintsAvailable { get; private set; }
         internal static bool DropsAvailable { get; private set; }
         internal static bool GlassAvailable { get; private set; }
         static string ShaderBundle(RuntimePlatform platform)
@@ -46,7 +45,7 @@ namespace ReCam
                 {
                     if (!shader.isSupported)
                     {
-                        if (shader.name=="Hidden/ReCam/Glints" || shader.name=="Hidden/ReCam/Drops" || shader.name=="Hidden/ReCam/Glass")
+                        if (shader.name=="Hidden/ReCam/Drops" || shader.name=="Hidden/ReCam/Glass")
                         {
                             Debug.LogWarning("[ReCam] Unsupported optional shader "+shader.name+" on "+SystemInfo.graphicsDeviceType);
                             continue;
@@ -57,7 +56,6 @@ namespace ReCam
                     shaders[shader.name]=shader;
                 }
                 foreach(string part in new[] { "Grade","Finish","Spatial","Optics" }) Find("Hidden/ReCam/"+part);
-                GlintsAvailable=shaders.ContainsKey("Hidden/ReCam/Glints");
                 DropsAvailable=shaders.ContainsKey("Hidden/ReCam/Drops");
                 GlassAvailable=shaders.ContainsKey("Hidden/ReCam/Glass");
             }
@@ -112,7 +110,6 @@ namespace ReCam
         Camera cam;
         ReplayController replay;
         ShotAssistant assistant;
-        HighlightGlints glints;
         DropletField drops;
         DropletMap moisture;
         CloudProbe probe;
@@ -143,8 +140,6 @@ namespace ReCam
             if(drops.Count==0 && moisture!=null) { moisture.Dispose(); moisture=null; }
             if(drops.Count>0 && moisture==null) moisture=new DropletMap(Assets.Find("Hidden/ReCam/Drops"));
         }
-        int spikes;
-        float gain,threshold;
         internal bool Linked => optics!=null && optics.ReAtmoLinked;
         internal bool Mirror => optics!=null && optics.IsReflector;
         internal float Focal => optics?.EffectiveFocalLength??0;
@@ -152,7 +147,6 @@ namespace ReCam
         internal Action<RenderTexture> ToolbarSource;
         bool highQualityShots;
         int renderedFrame=-1;
-        static bool GlintScene => HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene==GameScenes.SPACECENTER;
 
         internal void Bind(Camera camera,Library state,bool secondary,bool lens,bool atmo,ReplayController recorder,ShotAssistant ai)
         {
@@ -161,11 +155,9 @@ namespace ReCam
             replay=secondary?null:recorder;
             assistant=secondary?null:ai;
             CamProfile profile=state.Applying?state.Profile:null;
-            bool highlights=lens && !secondary && GlintScene && Assets.GlintsAvailable && state.Glints && state.GlintGain>0;
             if (lens)
             {
                 if (optics==null) optics=new OpticsController(Assets.Find);
-                optics.TrackGlintPlume=highlights;
                 optics.Update(cam,state.Lens,HighLogic.LoadedSceneIsFlight && ShotDirector.CameraBusy);
             }
             else if (optics!=null) { optics.Dispose(); optics=null; }
@@ -174,23 +166,14 @@ namespace ReCam
             if(state.Scene==CockpitView.Internal) spatial.ConfigureCockpit(cam,profile);
             else spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && state.Lens.DepthOfField,
                 lens?state.Lens.SensorWidth:36f);
-            spikes=0;
-            if (highlights)
-            {
-                spikes=optics.RayCount;
-                gain=state.GlintGain; threshold=state.Threshold;
-            }
-            if (spikes!=0 && glints==null) glints=new HighlightGlints(Assets.Find);
-            if (spikes==0 && glints!=null) { glints.Dispose(); glints=null; }
-            if (glints!=null) glints.Target=cam;
-            if (!secondary && (profile!=null || spikes!=0 || moisture!=null || (lens && state.Lens.LightResponse)))
+            if (!secondary && (profile!=null || moisture!=null || (lens && state.Lens.LightResponse)))
             {
                 if (finish==null) finish=new FinishPipeline(Assets.Find,Assets.Lookup);
                 finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0,lens?state.Lens:null);
             }
             else if (finish!=null) { finish.Dispose(); finish=null; }
             enabled=spatial.Active || (optics!=null && optics.NeedsRender) || (finish!=null && finish.Active) ||
-                glints!=null || moisture!=null || (replay!=null && replay.NeedsFrame) || (assistant!=null && assistant.NeedsFrame);
+                moisture!=null || (replay!=null && replay.NeedsFrame) || (assistant!=null && assistant.NeedsFrame);
         }
 
         void OnRenderImage(RenderTexture source,RenderTexture destination)
@@ -199,7 +182,7 @@ namespace ReCam
             // Those are samples of the same instant, not new video or metering frames.
             bool sample=highQualityShots && renderedFrame==Time.frameCount;
             if(highQualityShots) renderedFrame=Time.frameCount;
-            bool sp=spatial!=null && spatial.Active, op=optics!=null && optics.NeedsRender, co=finish!=null && (finish.Active || glints!=null || moisture!=null);
+            bool sp=spatial!=null && spatial.Active, op=optics!=null && optics.NeedsRender, co=finish!=null && (finish.Active || moisture!=null);
             bool save=replay!=null && replay.NeedsFrame && (!sample || replay.Playing);
             bool preview=!sample && assistant!=null && assistant.NeedsFrame;
             RenderTexture a=null,b=null,frame=source,copy=null;
@@ -222,9 +205,7 @@ namespace ReCam
                 if(!sample) ToolbarSource?.Invoke(frame?frame:source);
                 if (co)
                 {
-                    Texture stars=glints!=null && GlintScene ? glints.Render(frame,spikes,threshold,gain,
-                        Time.frameCount,optics.GlintPlume,optics.GlintPlumeRadius,sample) : null;
-                    finish.Render(frame,output,stars,moisture?.Render(drops,cam.aspect),sample,source);
+                    finish.Render(frame,output,moisture?.Render(drops,cam.aspect),sample,source);
                 }
                 if (preview) assistant.Capture(copy?copy:source);
                 if (save) replay.Render(copy?copy:source,destination);
@@ -260,7 +241,6 @@ namespace ReCam
             optics?.Dispose(); optics=null;
             spatial?.Dispose(); spatial=null;
             finish?.Dispose(); finish=null;
-            glints?.Dispose(); glints=null;
             moisture?.Dispose(); moisture=null;
             assistant=null; replay=null;
         }

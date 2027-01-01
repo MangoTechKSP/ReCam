@@ -166,7 +166,6 @@ namespace ReCam.EditorTools
                 SpatialRenderChecks.Run(shaders);
                 ColorRenderChecks.Run(shaders,root);
                 OpticsRenderChecks.Run(shaders,root);
-                GlintRenderChecks.Run(shaders,root);
                 Benchmark.Run(find,chart);
                 ReplayRenderChecks.Run(root);
                 HudRenderChecks.Run(root);

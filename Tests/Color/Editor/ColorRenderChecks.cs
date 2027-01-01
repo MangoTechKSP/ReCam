@@ -67,10 +67,10 @@ namespace ReCam.EditorTools
                 Texture Find(string id) => map.TryGetValue(id,out var t)?t:null;
                 using(var stage=new FinishPipeline(name=>Array.Find(shaders,s=>s.name==name),Find))
                 {
-                    Color Read(CamProfile p,int x=W/2,bool stillSample=false,Texture glints=null,Texture water=null)
+                    Color Read(CamProfile p,int x=W/2,bool stillSample=false,Texture water=null)
                     {
                         if(!stillSample) stage.Configure(p,++revision,false,false,0);
-                        stage.Render(input,output,glints,water,stillSample);
+                        stage.Render(input,output,water,stillSample);
                         RenderTexture.active=output;
                         pixel.ReadPixels(new Rect(x,H/2,1,1),0,0,false);
                         var raw=pixel.GetPixel(0,0);
@@ -148,7 +148,6 @@ namespace ReCam.EditorTools
                     red.SetPixel(0,0,Color.red);
                     red.Apply();
                     map.Add("red",red);
-                    Check("glints without a filter",Linear(Read(null,glints:red).r),Linear(.2f)+1);
                     Check("wet lens without a filter",Linear(Read(null,water:red).b),Linear(.8f)*.83f);
                     profile=new CamProfile();
                     var fringe=profile.Ensure("ChromaticAberration");
@@ -252,6 +251,25 @@ namespace ReCam.EditorTools
                     Check("profile keeps target",settled*Linear(.6f),.25f);
                     Check("profile steps into shade",Frame(.3f,.75f,preset:profile),
                         low*Mathf.Pow(settled/low,.1f),.025f);
+                    // Check isolated, steady and flashing HDR lamps with a live finish pass.
+                    var lights=new CamProfile();
+                    lights.Ensure("Vignette").Set("Intensity",.1f);
+                    foreach(float power in new[]{3f,3f,0f,6f,0f})
+                    {
+                        Fill(0,0,0);
+                        for(int y=H/2-1;y<=H/2+1;y++)
+                            for(int x=W/2-1;x<=W/2+1;x++)
+                                chart.SetPixel(x,y,new Color(power,power,power,1));
+                        chart.Apply();
+                        Graphics.Blit(chart,input);
+                        Read(lights);
+                        Check("lamp emission",pixel.GetPixel(0,0).r,power,.04f);
+                        Check("no horizontal rays",Read(lights,W/2+4).r,0);
+                        RenderTexture.active=output;
+                        pixel.ReadPixels(new Rect(W/2+4,H/2+4,1,1),0,0,false);
+                        Check("no diagonal rays",pixel.GetPixel(0,0).r,0);
+                    }
+                    Debug.Log("[ReCamTest] Bright lamps retain emission without starbursts");
                     Debug.Log("[ReCamTest] Camera response, light transitions, frame rate and profile metering passed");
                 }
                 // A jump in blue moves the lookup across many adjacent tiles of

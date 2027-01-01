@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Portable exporter build failed.' }
 Build-ReCamTarget "$root\Source\ReCam\ReCam.csproj"
 & "$PSScriptRoot\Render.ps1" -Unity $Unity -Ksp $Ksp
 $rows=@(Get-Content -LiteralPath "$build\profiles.tsv" | Where-Object { $_ -match '^p\t' })
-foreach($mark in @("[ReCamTest] Profile frames $($rows.Count),",'[ReCamTest] Toolbar connected guide, glass, simultaneous descent and spring passed','[ReCamTest] GPU checks complete','[ReCamTest] Bundle OK 7 shaders')) {
+foreach($mark in @("[ReCamTest] Profile frames $($rows.Count),",'[ReCamTest] Toolbar connected guide, glass, simultaneous descent and spring passed','[ReCamTest] GPU checks complete','[ReCamTest] Bundle OK 6 shaders')) {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern $mark -SimpleMatch -Quiet)) {throw "Missing GPU test: $mark"}
 }
 $sample=Get-Content -LiteralPath "$build\request-test.json" -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -74,6 +74,7 @@ foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','Cam
     'IVA camera selection, recording transitions, SMAA fallback and depth ownership passed',
     'Aircraft panel, tutorial, pause and settings coexist',
     'Flight views, optional controls, drone tracking, orbit and free movement passed',
+    'Bright lamps retain emission without starbursts',
     'Camera response, light transitions, frame rate and profile metering passed',
     'UHD HDR focus batch ms/frame','TextureSource RGB domain readback','TUFX color modes','Spatial TUFX defaults',"Filter report $($rows.Count) frames,") {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] $mark" -SimpleMatch -Quiet)) {throw "Missing render check $mark"}
