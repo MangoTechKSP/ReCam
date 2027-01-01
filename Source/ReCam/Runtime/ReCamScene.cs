@@ -243,7 +243,7 @@ namespace ReCam
                 }
                 if(!primary) { if(!studio.Viewing) CameraApi.Clear(this); return; }
                 var p=state.Profile;
-                bool? hdr=state.Applying ? p.Hdr : (bool?)null;
+                bool? hdr=CameraOverrides.ResolveHdr(state.Applying,state.Scene==Editor,p?.Hdr ?? false);
                 bool msaaOff=hdr==true && p.Get("Bloom")!=null;
                 for(int i=0;i<slots.Count;i++)
                 {

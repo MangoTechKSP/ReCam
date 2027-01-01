@@ -21,6 +21,13 @@ namespace ReCam
             layer.enabled=false;
         }
 
+        // HDR can leave dark silhouettes and show hangar struts through opaque parts in the VAB and SPH.
+        internal static bool? ResolveHdr(bool applying, bool editor, bool profileHdr)
+        {
+            if (!applying) return null;
+            return !editor && profileHdr;
+        }
+
         internal void Configure(bool? hdr,bool msaaOff)
         {
             if(paused && paused.enabled) paused.enabled=false;

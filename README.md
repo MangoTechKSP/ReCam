@@ -1,4 +1,4 @@
-# ReCam 1.0.16
+# ReCam 1.0.17
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -136,6 +136,7 @@ The round pause icon in KSP’s app launcher opens shortcut and language setting
 
 | Component | What to expect |
 | --- | --- |
+| VAB and SPH | ReCam filters use SDR in both editors to avoid black outlines and hangar details showing through opaque parts. The saved HDR setting still applies in other scenes. |
 | [TUFX profiles](docs/profiles.md) | Keep referenced textures and any required ModuleManager patches. ReCam reads profiles directly and suspends TUFX processing on affected cameras until both ReCam effects are off. |
 | [ReAtmo](docs/weather.md) | Required for ReCam. Automatic lens droplets require accessible cloud data. |
 | Camera Tools | ReCam yields live framing while Camera Tools is active. Stop its camera motion before reshooting. |
