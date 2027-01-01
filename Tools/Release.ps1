@@ -74,6 +74,7 @@ foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','Cam
     'IVA camera selection, recording transitions, SMAA fallback and depth ownership passed',
     'Aircraft panel, tutorial, pause and settings coexist',
     'Flight views, optional controls, drone tracking, orbit and free movement passed',
+    'Editor SDR, opaque parts and HDR restoration passed',
     'Bright lamps retain emission without starbursts',
     'Camera response, light transitions, frame rate and profile metering passed',
     'UHD HDR focus batch ms/frame','TextureSource RGB domain readback','TUFX color modes','Spatial TUFX defaults',"Filter report $($rows.Count) frames,") {

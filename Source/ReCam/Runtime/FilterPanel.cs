@@ -28,8 +28,12 @@ namespace ReCam
             GUILayout.Label(L.T("当前场景   ")+L.T(state.Scene)+"    "+(state.Index+1)+" / "+state.Profiles.Count,dim);
             if(state.Scene==Internal) GUILayout.Label(L.T("舱内仅对合成画面抗锯齿。TAA 改用 SMAA，暂停景深、环境光遮蔽、屏幕空间反射和运动模糊。"),caption);
             FilterChecks();
-            bool hdr=GUILayout.Toggle(p.Hdr,L.T("HDR 高动态范围"));
-            if (hdr!=p.Hdr) { p.Hdr=hdr; state.Mark(true); }
+            if(state.Scene==Editor) GUILayout.Label(L.T("编辑器内已关闭 HDR，其他场景沿用预设。"),caption);
+            else
+            {
+                bool hdr=GUILayout.Toggle(p.Hdr,L.T("HDR 高动态范围"));
+                if (hdr!=p.Hdr) { p.Hdr=hdr; state.Mark(true); }
+            }
             float s=Number(L.T("自适应锐化"),state.Sharpen,0,1.5f);
             if(s!=state.Sharpen) { state.Sharpen=s; state.Mark(); }
             GUILayout.BeginHorizontal();

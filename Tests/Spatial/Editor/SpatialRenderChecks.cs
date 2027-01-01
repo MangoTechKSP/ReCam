@@ -40,6 +40,9 @@ namespace ReCam.EditorTools
             var pipeline = new SpatialPipeline(name => name == shader.name ? shader : null);
             try
             {
+#if UNITY_EDITOR
+                CheckEditor(shaders, scene, target, readback);
+#endif
                 // Two shelves of opaque geometry, with a high-contrast diagonal crossing both.
                 for (int y = 0; y < H; ++y)
                 for (int x = 0; x < W; ++x)
@@ -203,6 +206,96 @@ namespace ReCam.EditorTools
                 Object.DestroyImmediate(direct);
             }
         }
+
+#if UNITY_EDITOR
+        private static void CheckEditor(Shader[] shaders, RenderTexture middle, RenderTexture output, Texture2D readback)
+        {
+            var root = new GameObject("Editor occlusion test") { hideFlags = HideFlags.HideAndDontSave };
+            var camera = root.AddComponent<Camera>();
+            camera.enabled = false;
+            camera.orthographic = true;
+            camera.orthographicSize = 1;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.white;
+            camera.cullingMask = 1 << 30;
+            camera.allowHDR = camera.allowMSAA = true;
+            var settings = new CameraOverrides(camera);
+            var profile = new CamProfile { Hdr = true, Antialiasing = "FXAA" };
+            profile.Ensure("ColorGrading").Set("Saturation", 6);
+            var bloom = profile.Ensure("Bloom");
+            bloom.Set("Intensity", 1);
+            bloom.Set("Threshold", 1.05f);
+            var scene = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+            var tank = new Material(Shader.Find("Unlit/Color")) { color = new Color(.8f, .4f, .15f) };
+            var frame = new Material(tank) { color = Color.gray };
+            try
+            {
+                bool? hdr = CameraOverrides.ResolveHdr(true, true, profile.Hdr);
+                settings.Configure(hdr, hdr == true && profile.Get("Bloom") != null);
+                Check(!camera.allowHDR && camera.allowMSAA && profile.Hdr, "editor SDR preserves MSAA and profile");
+                camera.targetTexture = scene;
+                GameObject Box(Material material, float z, Vector3 scale, float angle)
+                {
+                    var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    box.layer = 30;
+                    box.transform.SetParent(root.transform, false);
+                    box.transform.localPosition = Vector3.forward * z;
+                    box.transform.localScale = scale;
+                    box.transform.localRotation = Quaternion.Euler(0, 0, angle);
+                    box.GetComponent<Renderer>().sharedMaterial = material;
+                    return box;
+                }
+                Box(tank, 3, new Vector3(1, 2.5f, .1f), 5);
+                var left = Box(frame, 5, new Vector3(4, .12f, .1f), 40);
+                var right = Box(frame, 5, new Vector3(4, .12f, .1f), -40);
+                Shader Find(string name) => Array.Find(shaders, s => s.name == name);
+                using (var spatial = new SpatialPipeline(Find))
+                using (var finish = new FinishPipeline(Find, name => null))
+                {
+                    spatial.Configure(camera, profile, false);
+                    finish.Configure(profile, 1, false, false, 0);
+                    Color[] Capture()
+                    {
+                        camera.Render();
+                        spatial.Render(scene, middle);
+                        finish.Render(middle, output);
+                        return Sample(output, readback);
+                    }
+                    var braced = Capture();
+                    left.SetActive(false);
+                    right.SetActive(false);
+                    var clear = Capture();
+                    Check(Delta(braced, clear) > .005, "window braces visible outside tank");
+                    for (int y = 0; y < H; ++y)
+                    for (int x = 0; x < W; ++x)
+                    {
+                        int i = y * W + x;
+                        Check(braced[i].r > .03f, "black silhouette on lit editor part");
+                        if (Math.Abs(x - W / 2) > 9) continue;
+                        Check(braced[i].r > braced[i].b + .1f && Mathf.Abs(braced[i].r - clear[i].r) < .005f,
+                            "window braces visible through opaque tank");
+                    }
+                }
+                settings.Configure(CameraOverrides.ResolveHdr(false, true, true), false);
+                Check(camera.allowHDR, "original view restores HDR");
+                settings.Configure(hdr, false);
+                settings.Restore();
+                Check(camera.allowHDR && camera.allowMSAA, "leaving editor restores camera flags");
+                Check(CameraOverrides.ResolveHdr(true, false, profile.Hdr) == true &&
+                      CameraOverrides.ResolveHdr(true, false, false) == false, "non-editor HDR follows profile");
+                Debug.Log("[ReCamTest] Editor SDR, opaque parts and HDR restoration passed");
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(tank);
+                Object.DestroyImmediate(frame);
+                Object.DestroyImmediate(scene);
+            }
+        }
+
+#endif
 
         private static void CheckCockpit(Camera cabin, SpatialPipeline pipeline, RenderTexture scene,
             RenderTexture target, Texture2D readback, Color[] original)
