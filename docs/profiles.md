@@ -1,5 +1,17 @@
 # Filter profiles
 
+## ReCam Soft Gold
+
+Open **Alt + F8 → Filters** and select **ReCam Soft Gold**. The choice applies to the current scene. Daylight remains the default.
+
+Soft Gold gives sunlit surfaces a pale honey tint and keeps shadows blue-gray. It softens the contrast between bright clouds and a shaded vehicle, with gentle bloom around the strongest lights. The color curves leave black at zero. No external textures are needed.
+
+| ReCam Daylight | ReCam Soft Gold |
+| --- | --- |
+| ![Daylight in a standalone Unity airport scene](ReCamDaylight.jpg) | ![Soft Gold on the same wing and sky](ReCamSoftGold.jpg) |
+
+These previews use the same synthetic HDR scene in Unity. In KSP, try a low sun just above the horizon and frame a wing or fuselage against the sky. The preset grades the existing light. Time of day, cloud cover and atmospheric scattering still determine the scene.
+
 ## Using existing presets
 
 ReCam reads `TUFX_PROFILE` and `RECAM_PROFILE` from KSP's `GameDatabase` without TUFX.dll. Retain original names and GameData-relative texture paths, especially spectral, dirt and grading assets in `TUFX/Textures`. A path does not embed the image.

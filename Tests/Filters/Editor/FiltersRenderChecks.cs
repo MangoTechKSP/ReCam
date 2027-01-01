@@ -95,6 +95,16 @@ namespace ReCam.EditorTools
                         stage.Configure(p,++count,false,false,0);
                         stage.Render(spatial.Active?mid:src,dst);
                         var rgb=Capture(dst);
+                        if(entry.Key=="source" && p.Name=="ReCam Soft Gold")
+                        {
+                            // Read the centers of the neutral patches in the chart.
+                            Color Patch(int n) => rgb[12*W+40*n+20];
+                            Color shade=Patch(2), light=Patch(8);
+                            if(issues.Count!=0 || !(shade.b>shade.g && shade.g>shade.r &&
+                                light.r>light.g && light.g>light.b && Patch(11).r>Patch(10).r))
+                                throw new InvalidDataException("Soft Gold shadow or highlight response");
+                            Debug.Log("[ReCamTest] Soft Gold cool shadows, warm highlights and HDR separation passed");
+                        }
                         double sum=0,diff=0;
                         for(int i=0;i<rgb.Length;i++)
                         {
