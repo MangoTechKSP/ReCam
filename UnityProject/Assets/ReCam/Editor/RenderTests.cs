@@ -132,7 +132,7 @@ namespace ReCam.EditorTools
                     stage.Configure(test,++revision,false,false,0);
                     using(var wet=new DropletMap(find("Hidden/ReCam/Drops")))
                     {
-                        stage.Render(source,target,null,wet.Render(beads,16f/9));
+                        stage.Render(source,target,water:wet.Render(beads,16f/9));
                         var frame=Read(target);
                         float difference=Difference(frame.GetPixels(),baseline);
                         Object.DestroyImmediate(frame);
