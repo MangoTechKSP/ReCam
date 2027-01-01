@@ -1,4 +1,4 @@
-# ReCam 1.0.17
+# ReCam 1.0.18
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -23,7 +23,7 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 
 ![Standalone Unity test crops comparing sensor formats and ISO above, cooling and dark current below](docs/SensorViews.png)
 
-Ordinary bright objects keep their emission and any bloom from the active profile. ReCam no longer adds starbursts to these highlights. Solar flares and dedicated engine flares remain available.
+In flight and at the space center, an HDR camera can produce horizontal streaks, soft halos and colored lens reflections from compact light sources. Open **Alt + F8 → Lens → HDR lens flares** to tune them. Raise **Brightness threshold** to isolate the strongest lights. Set all three effect strengths to zero to skip this stage. Ordinary highlights do not produce starbursts. Solar rays and dedicated engine flares keep their own rendering paths. See [lens behavior and compatibility](docs/optics.md#hdr-lens-flares).
 
 ### Live camera response
 

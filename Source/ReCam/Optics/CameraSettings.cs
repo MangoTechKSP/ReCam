@@ -57,6 +57,8 @@ namespace ReCam
         public float ShutterSpeed=500, Iso=100, Crosswind=6;
         public bool Diffraction=true;
         public float FlareStrength = 1f;
+        public float Streaks=1, Halos=1, Ghosts=1, FlareThreshold=1.65f, StreakLength=1;
+        internal bool Reflections => FlareStrength>0 && (Streaks>0 || Halos>0 || Ghosts>0);
         public float ReflectorAt=100, SpikeLength=1, FlowRate=1, Exhaust=1;
         public float SixAt=3.5f, EightAt=8;
         public int Lens;
@@ -92,6 +94,11 @@ namespace ReCam
             Iso=Safe(Iso,25,12800,100);
             Crosswind=Safe(Crosswind,-40,40,6);
             FlareStrength = Safe(FlareStrength, 0, 3, 1);
+            Streaks=Safe(Streaks,0,3,1);
+            Halos=Safe(Halos,0,3,1);
+            Ghosts=Safe(Ghosts,0,3,1);
+            FlareThreshold=Safe(FlareThreshold,1,8,1.65f);
+            StreakLength=Safe(StreakLength,.2f,2,1);
             ReflectorAt=Safe(ReflectorAt,8,2000,100);
             SpikeLength=Safe(SpikeLength,.1f,2,1);
             FlowRate=Safe(FlowRate,0,4,1);
