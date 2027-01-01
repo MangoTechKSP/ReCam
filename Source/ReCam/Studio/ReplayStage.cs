@@ -111,7 +111,8 @@ namespace ReCam
                 {
                     if(finish==null) finish=new FinishPipeline(Assets.Find,Assets.Lookup);
                     bool mirror=state.Lens.Lens==2 || (state.Lens.Lens==0 && key.Mm>state.Lens.ReflectorAt);
-                    finish.Configure(state.Profile,state.Revision,mirror,atmo,state.Sharpen);
+                    finish.Configure(state.Profile,state.Revision,mirror,atmo,state.Sharpen,
+                        reflections:half && !state.ExternalFlares && !mirror && state.Lens.Reflections ? state.Lens : null);
                     if(!processed) processed=Create(width,height,false,false);
                     finish.Render(Output,processed);
                     Output=processed;

@@ -151,6 +151,7 @@ namespace ReCam.EditorTools
                     Check(Difference(draw(test,false),baseline)>.01f,"meter ignored");
                     Debug.Log("[ReCamTest] Grade, curve, mirror, zoom, exposure passed. Neutral delta="+neutral+" grayscale delta="+gray);
                 }
+                ReflectionRenderChecks.Run(shaders,root);
                 StageDemoRenderChecks.Run(root);
                 PanelRenderChecks.Run();
                 PlumeRenderChecks.Run();

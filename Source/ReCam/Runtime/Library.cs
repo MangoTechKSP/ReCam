@@ -22,7 +22,7 @@ namespace ReCam
         internal List<CamProfile> Profiles;
         readonly Dictionary<string,CamProfile> edits=new Dictionary<string,CamProfile>();
         readonly Dictionary<string,CamProfile> originals=new Dictionary<string,CamProfile>();
-        internal bool Filter,Camera;
+        internal bool Filter,Camera,ExternalFlares;
         internal bool DroneFollow=true;
         internal float DroneSpeed=10;
         internal bool Compare=false;
@@ -126,6 +126,11 @@ namespace ReCam
             Lens.Crosswind=v.Float("crosswind",6);
             Lens.Diffraction=v.Bool("diffraction",true);
             Lens.FlareStrength=v.Float("flare",1);
+            Lens.Streaks=v.Float("streaks",Lens.Streaks);
+            Lens.Halos=v.Float("halos",Lens.Halos);
+            Lens.Ghosts=v.Float("ghosts",Lens.Ghosts);
+            Lens.FlareThreshold=v.Float("flareThreshold",Lens.FlareThreshold);
+            Lens.StreakLength=v.Float("streakLength",Lens.StreakLength);
             Lens.Lens=(int)v.Float("lens");
             Lens.Spikes=(int)v.Float("spikes",-1);
             Lens.AutoExposure=v.Bool("compensate",true);
@@ -214,6 +219,11 @@ namespace ReCam
             n.AddValue("integration",Format(Lens.Integration));
             n.AddValue("crosswind",Format(Lens.Crosswind)); n.AddValue("diffraction",Lens.Diffraction);
             n.AddValue("flare",Format(Lens.FlareStrength)); n.AddValue("lens",Lens.Lens);
+            n.AddValue("streaks",Format(Lens.Streaks));
+            n.AddValue("halos",Format(Lens.Halos));
+            n.AddValue("ghosts",Format(Lens.Ghosts));
+            n.AddValue("flareThreshold",Format(Lens.FlareThreshold));
+            n.AddValue("streakLength",Format(Lens.StreakLength));
             n.AddValue("spikes",Lens.Spikes); n.AddValue("compensate",Lens.AutoExposure);
             n.AddValue("dof",Lens.DepthOfField);
             var scenes=n.AddNode("SCENES");

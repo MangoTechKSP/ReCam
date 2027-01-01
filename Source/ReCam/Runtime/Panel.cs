@@ -224,7 +224,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.17",title);
+            GUILayout.Label("  ReCam    /    1.0.18",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("Settings",GUILayout.Width(80))) { options=!options; ResetPage(); }
@@ -310,6 +310,16 @@ namespace ReCam
             GUILayout.Label(L.T("光圈星芒"),caption);
             c.Spikes=Rays[GUILayout.Toolbar(Math.Max(0,Array.IndexOf(Rays,c.Spikes)),L.List(Points))];
             c.FlareStrength=Number(L.T("耀斑强度"),c.FlareStrength,0,3,reset:DefaultLens.FlareStrength);
+            GUILayout.Label(L.T("HDR 镜头耀斑"),caption);
+            if(state.ExternalFlares) GUILayout.Label(L.T("已由 Procedural Lens Flares 接管。"),dim);
+            else
+            {
+                c.FlareThreshold=Number(L.T("亮度阈值"),c.FlareThreshold,1,8,reset:DefaultLens.FlareThreshold);
+                c.Streaks=Number(L.T("横向光带"),c.Streaks,0,3,reset:1);
+                c.StreakLength=Number(L.T("光带长度"),c.StreakLength,.2f,2,reset:1);
+                c.Halos=Number(L.T("散射光晕"),c.Halos,0,3,reset:1);
+                c.Ghosts=Number(L.T("镜片鬼影"),c.Ghosts,0,3,reset:1);
+            }
             GUI.enabled=enabledBefore && Assets.DropsAvailable;
             state.Droplets=GUILayout.Toggle(state.Droplets,L.T("云层凝结水珠"));
             if(state.Droplets && Assets.DropsAvailable)

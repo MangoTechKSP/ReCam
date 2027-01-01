@@ -11,6 +11,9 @@ namespace ReCam
         readonly RenderTexture[] levels=new RenderTexture[9];
         readonly RenderTexture[] ev=new RenderTexture[2];
         GradeLut grade;
+        LensReflections reflectionsPass;
+        float captureGain;
+        CameraSettings reflectionLens;
         bool metering, fixedEV, fresh, fast, constantLight, reuseExposure;
         bool sceneMeter;
         float brightTime=-1, darkTime=-1;
@@ -19,7 +22,8 @@ namespace ReCam
         CamProfile last;
         int lastRevision=-1;
         bool lastMirror,lastAtmosphere;
-        public bool Active { get; private set; }
+        bool active;
+        public bool Active => active || reflectionLens!=null;
         internal int GradeBakes => grade?.BakeCount ?? 0;
 
         internal FinishPipeline(Func<string,Shader> find,Func<string,Texture> lookup)
@@ -36,8 +40,10 @@ namespace ReCam
         }
 
         public void Configure(CamProfile profile,int revision,bool mirror,bool atmosphere,float sharpness,
-            CameraSettings lensSettings=null)
+            CameraSettings lensSettings=null,CameraSettings reflections=null)
         {
+            captureGain=reflections!=null && lensSettings!=null ? lensSettings.LinearGain : 1;
+            reflectionLens=mirror || reflections==null || !reflections.Reflections ? null : reflections;
             float bright=lensSettings?.BrightTime ?? -1, dark=lensSettings?.DarkTime ?? -1;
             if (profile==last && revision==lastRevision && lastMirror==mirror && lastAtmosphere==atmosphere &&
                 lastSharpness==sharpness && brightTime==bright && darkTime==dark && (grade==null || grade.Ready)) return;
@@ -146,7 +152,7 @@ namespace ReCam
             else draw.SetTexture("_EV",Texture2D.whiteTexture);
 
             bool distorted=warp.w!=1 || (warp.x!=0 && (warp.y!=0 || warp.z!=0));
-            Active=steps>0 || fringe>0 || vignette.x>0 || vignette.w>0 || grain>0 || distorted ||
+            active=steps>0 || fringe>0 || vignette.x>0 || vignette.w>0 || grain>0 || distorted ||
                 metering || grade!=null || airlight>0 || sharpness>0;
         }
 
@@ -195,8 +201,18 @@ namespace ReCam
             if (metering && (!stillSample || fresh || !ev[current] || !ev[current].IsCreated()))
                 Measure(sceneMeter && scene ? scene : source,elapsed<0 ? Time.unscaledDeltaTime : elapsed);
             draw.SetFloat("_Seed",Time.frameCount%4096);
+            RenderTexture images=null;
             try
             {
+                if (reflectionLens!=null)
+                {
+                    if(reflectionsPass==null) reflectionsPass=new LensReflections(shader("Hidden/ReCam/Reflections"));
+                    images=Temp((source.width+1)/2,(source.height+1)/2);
+                    reflectionsPass.Render(scene?scene:source,images,metering?(Texture)ev[current]:Texture2D.whiteTexture,
+                        reflectionLens,scene ? captureGain : 1);
+                    draw.SetTexture("_Reflections",images);
+                }
+                draw.SetFloat("_HasReflections",images?1:0);
                 if (steps>0)
                 {
                     int w=source.width,h=source.height,count=0;
@@ -225,6 +241,11 @@ namespace ReCam
             }
             finally
             {
+                if(images)
+                {
+                    draw.SetTexture("_Reflections",null);
+                    RenderTexture.ReleaseTemporary(images);
+                }
                 for(int i=0;i<steps;i++) if (levels[i])
                 {
                     RenderTexture.ReleaseTemporary(levels[i]);
@@ -237,6 +258,7 @@ namespace ReCam
         public void Dispose()
         {
             foreach (var rt in ev) if(rt) { rt.Release(); GradeLut.Release(rt); }
+            reflectionsPass?.Dispose();
             grade?.Dispose();
             GradeLut.Release(draw);
         }

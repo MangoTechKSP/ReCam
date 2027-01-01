@@ -74,9 +74,11 @@ namespace ReCam
 
         void Initialize(string scene)
         {
+            bool externalFlares=false;
             foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 string name=assembly.GetName().Name;
+                if (name=="ProceduralLensFlares") externalFlares=true;
                 if (name=="ReAtmo") reAtmo=true;
                 if (name=="Waterfall") WaterfallSupport.Installed=true;
                 if (name=="TUFX") tufxType=assembly.GetType("UnityEngine.Rendering.PostProcessing.PostProcessLayer");
@@ -84,6 +86,7 @@ namespace ReCam
                     detectedVehicles=ToolbarVehicles.Discover(assembly,vehicleError);
             }
             state=new Library(tufxType!=null);
+            state.ExternalFlares=externalFlares;
             RecordingPaths.PrepareOnce(KSPUtil.ApplicationRootPath,
                 message=>Debug.LogWarning("[ReCam] Kept legacy recordings in place. "+message));
             replay=new ReplayController();
@@ -261,7 +264,8 @@ namespace ReCam
                         slot.Hook=slot.Camera.gameObject.AddComponent<FrameHook>();
                         slot.Hook.Failed=Fail;
                     }
-                    slot.Hook.Bind(slot.Camera,state,second,!second && slot.Local && LensActive,reAtmo,replay,assistant);
+                    slot.Hook.Bind(slot.Camera,state,second,!second && slot.Local && LensActive,reAtmo,replay,assistant,
+                        !second && LensAllowed && !state.ExternalFlares);
                     slot.Hook.ToolbarSource=null;
                     if (!second)
                     {

@@ -7,7 +7,8 @@ Shader "Hidden/ReCam/Finish"
         CGINCLUDE
         #include "UnityCG.cginc"
         sampler2D _MainTex, _Lut, _Glare, _Dirt, _Spectrum, _Mask, _EV;
-        sampler2D _DropsMap;
+        sampler2D _DropsMap, _Reflections;
+        float _HasReflections;
         float _WetLens;
         float _UseExposure;
         float4 _MainTex_TexelSize;
@@ -113,6 +114,7 @@ Shader "Hidden/ReCam/Finish"
                 if (_DirtPower>0) light *= 1+tex2D(_Dirt,(screenUV-.5)*_DirtScale+.5).rgb*_DirtPower;
                 color += light;
             }
+            UNITY_BRANCH if (_HasReflections>0) color+=tex2D(_Reflections,uv).rgb;
             if (_Airlight.x>0)
             {
                 float haze = saturate(.17*_Airlight.x*exp2(-7*abs(uv.y-_Airlight.y)));
@@ -140,7 +142,7 @@ Shader "Hidden/ReCam/Finish"
             UNITY_BRANCH if (_Fringe.x>0) color = fringe(uv, p*dot(p,p)*_Fringe.x, src.rgb);
             UNITY_BRANCH if (_Sharpness>0) color += sharpen(uv,src.rgb)-src.rgb;
             // Display-space effects need no round trip through linear light.
-            UNITY_BRANCH if (_UseExposure>0 || _Bloom.a>0 ||
+            UNITY_BRANCH if (_UseExposure>0 || _Bloom.a>0 || _HasReflections>0 ||
                 _Airlight.x>0 || _WetLens>0 || _Grade>0) color=applyLight(color,uv,i.uv,drop);
             else color=max(0,color);
             UNITY_BRANCH if (_Vignette.w>0)

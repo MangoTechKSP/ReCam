@@ -14,7 +14,25 @@ Enable the camera in external flight view or at the Space Center. In **Lens**, d
 | Focus trim | −300 to +300 µm of sensor travel. Selecting autofocus again clears trim. |
 | Air turbulence | 0–4, default 1. Near and high-altitude views weaken the effect. Zero disables air and exhaust heat. |
 | Solar rays | Auto refractors use none below f/3.5, six up to f/8 and eight from f/8. Reflectors use four. Override with off, 4, 6, 8, 10 or 12. |
-| Flare | 0–3, default 1. Adjusts solar glare, ghosts and rays while retaining the disk. Engine flares remain under the control of their own renderer. |
+| Flare | 0–3, default 1. Adjusts solar glare, ghosts, rays and HDR reflections while retaining the disk. Engine flares remain under the control of their own renderer. |
+
+### HDR lens flares
+
+In exterior flight and at the space center, use an HDR profile such as **ReCam Daylight**. The HDR reflections use the primary view even when field of view control is off. Ordinary white surfaces, isolated hot pixels and large uniform bright regions are rejected. A visible, compact HDR source can produce a flare regardless of which mod emitted it. The renderer does not boost light materials or replace KSP light parts. Dim or clipped SDR lights can therefore keep their usual appearance.
+
+| Camera control | Effect |
+| --- | --- |
+| Brightness threshold | 1–8, default 1.65. Raise it to reduce reflections from dimmer lights. |
+| Horizontal streaks | 0–3. Longer blue wings and a narrow, source-colored center follow the sensor axis. |
+| Streak length | 0.2–2 times the normal length. |
+| Scattering halo | 0–3. Soft glow around the source with a faint chromatic rim. |
+| Lens ghosts | 0–3. Internal reflections change size with aperture and compress toward the edge of the frame. |
+
+Set the three strengths to zero to remove just this layer. The master flare intensity also scales the layer. Reflector mode with camera simulation, original view, cabin views, editors, map and menu skip it. ReCam skips this layer whenever the ProceduralLensFlares assembly is loaded, even if its own toggle is off. Remove that mod to use ReCam's implementation. Graded replays use the same effect when the scene buffer is HDR. Ungraded HDR exports keep their original path.
+
+The shader measures light at quarter resolution before grain and UI. Overlapping windows share each light by its energy and position, without keeping a previous frame. An additive draw builds the optical images at half resolution. The existing finishing pass combines them in linear light before grading. Its exposure meter is shared when active. See `build/Reflections.png` after running the Unity checks.
+
+### Advanced optics
 
 Advanced optics adjusts reflector crossover, ray thresholds and length, shimmer speed and exhaust heat. Real diffraction also depends on blades and supports. See [starburst imaging research](https://www.nature.com/articles/s41598-018-34400-z).
 

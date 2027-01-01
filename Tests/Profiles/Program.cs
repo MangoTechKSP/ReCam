@@ -117,6 +117,10 @@ internal static partial class Program
         a.Lens.BrightTime=0;
         a.Lens.DarkTime=2.7f;
         a.DroneSpeed=42.5f;
+        Check(a.Lens.Reflections && a.Lens.FlareThreshold==1.65f && a.Lens.StreakLength==1,
+            "HDR lens defaults on upgrade");
+        a.Lens.Streaks=.4f; a.Lens.Halos=.7f; a.Lens.Ghosts=0;
+        a.Lens.StreakLength=1.35f; a.Lens.FlareThreshold=4.5f;
         a.DroneFollow=false;
         a.Switch("FlightSceneProfile");
         Check(a.TopBar && a.TopItems==31 && a.TopHintHeight==96 && a.TopDuration==.36f && a.TopScale==1,"New toolbar defaults");
@@ -217,6 +221,8 @@ internal static partial class Program
         Check(a.Lens.FlareStrength==1.25f && a.Lens.Spikes==4,"Preserve solar flare controls");
         Check(snapshot!=null,"Settings root: "+text);
         var b=new Library(true,Entries(),snapshot);
+        Check(b.Lens.Streaks==.4f && b.Lens.Halos==.7f && b.Lens.Ghosts==0 &&
+            b.Lens.StreakLength==1.35f && b.Lens.FlareThreshold==4.5f,"HDR lens settings round trip");
         Check(!b.DroneFollow && b.DroneSpeed==42.5f && !snapshot.HasValue("droneActive"),
             "Persist drone preferences without resuming control on load");
         Check(b.Lens.FocusTime==.12f && b.Lens.BrightTime==0 && b.Lens.DarkTime==2.7f,"Persist response times");

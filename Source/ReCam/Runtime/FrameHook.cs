@@ -55,7 +55,7 @@ namespace ReCam
                     shader.hideFlags=HideFlags.DontUnloadUnusedAsset;
                     shaders[shader.name]=shader;
                 }
-                foreach(string part in new[] { "Grade","Finish","Spatial","Optics" }) Find("Hidden/ReCam/"+part);
+                foreach(string part in new[] { "Grade","Finish","Spatial","Optics","Reflections" }) Find("Hidden/ReCam/"+part);
                 DropsAvailable=shaders.ContainsKey("Hidden/ReCam/Drops");
                 GlassAvailable=shaders.ContainsKey("Hidden/ReCam/Glass");
             }
@@ -148,7 +148,7 @@ namespace ReCam
         bool highQualityShots;
         int renderedFrame=-1;
 
-        internal void Bind(Camera camera,Library state,bool secondary,bool lens,bool atmo,ReplayController recorder,ShotAssistant ai)
+        internal void Bind(Camera camera,Library state,bool secondary,bool lens,bool atmo,ReplayController recorder,ShotAssistant ai,bool allowReflections)
         {
             cam=camera;
             highQualityShots=state.HighQualityScreenshots;
@@ -166,10 +166,13 @@ namespace ReCam
             if(state.Scene==CockpitView.Internal) spatial.ConfigureCockpit(cam,profile);
             else spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && state.Lens.DepthOfField,
                 lens?state.Lens.SensorWidth:36f);
-            if (!secondary && (profile!=null || moisture!=null || (lens && state.Lens.LightResponse)))
+            bool reflections=allowReflections && !state.Compare && camera.allowHDR &&
+                (profile!=null || lens) && !Mirror && state.Lens.Reflections;
+            if (!secondary && (profile!=null || moisture!=null || reflections || (lens && state.Lens.LightResponse)))
             {
                 if (finish==null) finish=new FinishPipeline(Assets.Find,Assets.Lookup);
-                finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0,lens?state.Lens:null);
+                finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0,lens?state.Lens:null,
+                    reflections?state.Lens:null);
             }
             else if (finish!=null) { finish.Dispose(); finish=null; }
             enabled=spatial.Active || (optics!=null && optics.NeedsRender) || (finish!=null && finish.Active) ||
