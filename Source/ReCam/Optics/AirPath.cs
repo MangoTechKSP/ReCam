@@ -9,7 +9,6 @@ namespace ReCam
         internal float Focus { get; private set; }
         internal Vector4 Air { get; private set; }
         internal Vector4 Jet { get; private set; }
-        internal float PlumeRadius { get; private set; }
         internal Vector4 Heat { get; private set; }
         internal float TargetDepth { get; private set; }
         internal bool Visible => Air.x > 0.06f || Heat.x > 0.06f;
@@ -24,10 +23,9 @@ namespace ReCam
         private int focusFrame = -1;
 
         internal void Update(Camera camera, CameraSettings settings,bool replay=false,Vector3 target=default,
-            double at=0,Vector3 nozzle=default,Vector3 axis=default,float thrust=0,bool maskPlume=false)
+            double at=0,Vector3 nozzle=default,Vector3 axis=default,float thrust=0)
         {
             Air = Jet = Heat = Vector4.zero;
-            PlumeRadius = 0;
             TargetDepth=0;
             var craft = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready ? FlightGlobals.ActiveVessel : null;
             Vector3 eye = camera.transform.position;
@@ -48,10 +46,6 @@ namespace ReCam
                 focusSubject = craft;
             }
             else focusSubject = null;
-            // A luminous exhaust remains visible in vacuum and with heat haze off.
-            // Share the cached nozzle scan with atmospheric distortion.
-            bool track = maskPlume && !replay && craft != null && craft.loaded && !craft.packed && z > 0;
-            if (track) FindExhaust(camera, craft, settings);
             if (settings.Turbulence <= 0 || FlightGlobals.fetch == null) return;
             var body = craft != null ? craft.mainBody : FlightGlobals.GetHomeBody();
             if (body == null || !body.atmosphere || body.atmosphereDepth <= 0) return;
@@ -76,7 +70,7 @@ namespace ReCam
                     Project(camera,settings,nozzle,axis,thrust,(float)body.GetPressure(Math.Max(0,h1)));
                 return;
             }
-            if (!track && craft != null && craft.loaded && !craft.packed && h1 < body.atmosphereDepth && z > 0 &&
+            if (craft != null && craft.loaded && !craft.packed && h1 < body.atmosphereDepth && z > 0 &&
                 craft.staticPressurekPa > 0.05)
                 FindExhaust(camera, craft, settings);
         }
@@ -133,7 +127,6 @@ namespace ReCam
             if (Mathf.Min(start.x, end.x) > 1 + radius * 3 || Mathf.Max(start.x, end.x) < -radius * 3 ||
                 Mathf.Min(start.y, end.y) > 1 + radius * 3 || Mathf.Max(start.y, end.y) < -radius * 3) return;
             Jet = new Vector4(start.x, start.y, end.x - start.x, end.y - start.y);
-            PlumeRadius = Mathf.Min(radius, .04f);
             if(pressure<=.05f || settings.Turbulence<=0 || settings.Exhaust<=0) return;
             float density = Mathf.Sqrt(Mathf.Clamp01(pressure / 101.325f));
             float gain = settings.Exhaust * settings.Turbulence * density * Mathf.Clamp01(size * 24f);

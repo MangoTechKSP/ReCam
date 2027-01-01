@@ -1,4 +1,4 @@
-# ReCam 1.0.15
+# ReCam 1.0.16
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -23,6 +23,8 @@ Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/La
 
 ![Standalone Unity test crops comparing sensor formats and ISO above, cooling and dark current below](docs/SensorViews.png)
 
+Ordinary bright objects keep their emission and any bloom from the active profile. ReCam no longer adds starbursts to these highlights. Solar flares and dedicated engine flares remain available.
+
 ### Live camera response
 
 Enable **Camera simulation** and open **Lens → Camera response (s)**. Each control sets the time to complete 90% of a change. Set any time to **0** for an immediate response. Use the reset button beside a slider to restore its default.
@@ -37,7 +39,7 @@ The scene meter samples the image before lens gain and noise. A light change bri
 
 ![Lens controls for focal length, sensor size and focus](docs/LensControls.svg)
 
-For detailed settings, see [optics](docs/optics.md), [glints](docs/glints.md), [color grading](docs/color.md), [depth and antialiasing](docs/spatial.md) and the [camera API](docs/camera-api.md).
+For detailed settings, see [optics](docs/optics.md), [color grading](docs/color.md), [depth and antialiasing](docs/spatial.md) and the [camera API](docs/camera-api.md).
 
 ## Flight camera
 

@@ -14,7 +14,7 @@ Enable the camera in external flight view or at the Space Center. In **Lens**, d
 | Focus trim | −300 to +300 µm of sensor travel. Selecting autofocus again clears trim. |
 | Air turbulence | 0–4, default 1. Near and high-altitude views weaken the effect. Zero disables air and exhaust heat. |
 | Solar rays | Auto refractors use none below f/3.5, six up to f/8 and eight from f/8. Reflectors use four. Override with off, 4, 6, 8, 10 or 12. |
-| Flare | 0–3, default 1. Adjusts glare, ghosts and rays while retaining the disk. See [highlight glints](glints.md). |
+| Flare | 0–3, default 1. Adjusts solar glare, ghosts and rays while retaining the disk. Engine flares remain under the control of their own renderer. |
 
 Advanced optics adjusts reflector crossover, ray thresholds and length, shimmer speed and exhaust heat. Real diffraction also depends on blades and supports. See [starburst imaging research](https://www.nature.com/articles/s41598-018-34400-z).
 
@@ -46,7 +46,8 @@ Following [launch and recovery footage](https://www.youtube.com/watch?v=yxv_kP5c
 
 ## Compatibility and restoration
 
-- ReAtmo retains the photosphere, clouds and occlusion. ReCam adjusts in-memory flare styles. Reflectors suppress ghosts, colored halos, streaks and filter chromatic aberration. Enable diffraction in ReAtmo to see rays.
+- ReAtmo retains the photosphere, clouds and occlusion. ReCam adjusts in-memory solar flare styles. Reflectors suppress solar ghosts, colored halos, streaks and filter chromatic aberration. Enable diffraction in ReAtmo to see solar rays.
+- Bright pixels no longer generate starbursts. While camera simulation is active, ReCam also suppresses sharp rays on ReAtmo vessel lamps and leaves their glow intact. ReCam restores the lamp settings on exit. The engine flare is independent.
 - On shutdown or scene exit, ReCam restores fields it still owns. Reflection detects incompatible layouts and logs a fallback without changing ReAtmo files.
 - Without active ReAtmo flares, the stock path handles the primary star using celestial occlusion and centre depth. Partial eclipses are approximate.
 - Camera Tools retains projection control. ReCam infers focal length from the current view on a copy, preserving the manual setting. Stopping releases projection changes.

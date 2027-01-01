@@ -120,7 +120,7 @@ namespace ReCam
             arguments[0] = null;
             Linked = false;
             for (int i = 0; i < leases.Count; i++) Linked |= leases[i].Present;
-            Add(lampStyle?.GetValue(lamps), settings);
+            Add(lampStyle?.GetValue(lamps), settings, vesselLight: true);
             for (int i = leases.Count - 1; i >= 0; i--)
             {
                 if (leases[i].Present) continue;
@@ -129,7 +129,7 @@ namespace ReCam
             }
         }
 
-        private void Add(object style, CameraSettings settings)
+        private void Add(object style, CameraSettings settings, bool vesselLight = false)
         {
             if (style == null) return;
             for (int i = 0; i < leases.Count; i++)
@@ -138,7 +138,7 @@ namespace ReCam
                 leases[i].Present = true;
                 return;
             }
-            var lease = new StyleLease(style);
+            var lease = new StyleLease(style, vesselLight);
             leases.Add(lease);
             lease.Apply(settings);
         }
@@ -165,6 +165,7 @@ namespace ReCam
     internal sealed class StyleLease : IDisposable
     {
         internal readonly object Style;
+        private readonly bool vesselLight;
         internal bool Present = true;
 
         private static readonly string[] Names =
@@ -174,9 +175,10 @@ namespace ReCam
         private readonly FieldInfo[] fields = new FieldInfo[Names.Length];
         private readonly object[] original = new object[Names.Length], written = new object[Names.Length];
 
-        internal StyleLease(object style)
+        internal StyleLease(object style, bool vesselLight = false)
         {
             Style = style;
+            this.vesselLight = vesselLight;
             Type type = style.GetType();
             for (int i = 0; i < Names.Length; i++)
             {
@@ -193,10 +195,15 @@ namespace ReCam
             float gain = settings.FlareStrength;
             for (int i = 0; i < fields.Length; i++)
             {
+                // External lamps keep their native glow and ghosts. Only mute
+                // their rays while the live lens is active. Plumes never bind here.
+                if (vesselLight && Names[i] != "Spikes" && Names[i] != "SpikeIntensity" && Names[i] != "Rays")
+                    continue;
                 object current = fields[i].GetValue(Style);
                 if (written[i] != null && !Equals(current, written[i])) original[i] = current;
                 object value;
-                if (i < 2) value = settings.SpikeCount;
+                if (vesselLight) value = Names[i] == "Spikes" ? (object)0 : 0f;
+                else if (i < 2) value = settings.SpikeCount;
                 else
                 {
                     float scale = gain;

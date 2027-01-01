@@ -27,8 +27,6 @@ namespace ReCam
         internal float DroneSpeed=10;
         internal bool Compare=false;
         internal bool Applying => Filter && !Compare;
-        internal bool Glints=true;
-        internal float Threshold=1.5f,GlintGain=1;
         internal bool Droplets=true;
         internal bool Clean;
         internal float MistUntil;
@@ -81,7 +79,6 @@ namespace ReCam
             Camera=v.Bool("camera");
             DroneFollow=v.Bool("droneFollow",true);
             DroneSpeed=Mathf.Clamp(v.Float("droneSpeed",10),1,500);
-            Glints=v.Bool("glints",true);
             Language=L.Resolve((int)v.Float("language", Language),v.Text("languageCode"));
             TopBar=v.Bool("topBar",true);
             RecordSound=v.Bool("recordSound",true);
@@ -107,8 +104,6 @@ namespace ReCam
             Lens.EightAt=v.Float("eightAt",8);
             Lens.Exhaust=v.Float("exhaust",1);
             Lens.FlowRate=v.Float("flowRate",1);
-            Threshold=Mathf.Clamp(v.Float("threshold",1.5f),.6f,16);
-            GlintGain=Mathf.Clamp(v.Float("glintGain",1),0,3);
             Sharpen=Mathf.Clamp(v.Float("sharpness"),0,1.5f);
             Lens.FocalLength=v.Float("mm",50);
             Lens.Aperture=v.Float("fStop",5.6f);
@@ -189,7 +184,6 @@ namespace ReCam
             var n=root.AddNode("RECAM_STATE");
             n.AddValue("filter",Filter); n.AddValue("camera",Camera);
             n.AddValue("droneFollow",DroneFollow); n.AddValue("droneSpeed",Format(DroneSpeed));
-            n.AddValue("glints",Glints); n.AddValue("threshold",Format(Threshold)); n.AddValue("glintGain",Format(GlintGain));
             n.AddValue("language",Language);
             if(Language!=0) n.AddValue("languageCode",L.CodeFor(Language));
             n.AddValue("recordSound",RecordSound); n.AddValue("cpuWorkers",CpuWorkers);

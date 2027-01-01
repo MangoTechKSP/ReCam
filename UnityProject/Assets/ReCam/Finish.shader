@@ -7,10 +7,9 @@ Shader "Hidden/ReCam/Finish"
         CGINCLUDE
         #include "UnityCG.cginc"
         sampler2D _MainTex, _Lut, _Glare, _Dirt, _Spectrum, _Mask, _EV;
-        sampler2D _Glints;
         sampler2D _DropsMap;
         float _WetLens;
-        float _GlintOn, _UseExposure;
+        float _UseExposure;
         float4 _MainTex_TexelSize;
         float4 _Warp, _Offset, _Fringe, _Grain, _Vignette, _VCenter, _VColor, _Bloom;
         float4 _Prefilter, _Stretch, _Lum, _Meter, _TimeStep, _Airlight;
@@ -108,7 +107,6 @@ Shader "Hidden/ReCam/Finish"
         float3 applyLight(float3 color, float2 uv, float2 screenUV, float4 drop)
         {
             color=linearRGB(color)*exposure();
-            UNITY_BRANCH if (_GlintOn>0) color+=tex2D(_Glints,uv).rgb;
             UNITY_BRANCH if (_Bloom.a>0)
             {
                 float3 light = tex2D(_Glare,uv).rgb*_Bloom.rgb*_Bloom.a;
@@ -142,7 +140,7 @@ Shader "Hidden/ReCam/Finish"
             UNITY_BRANCH if (_Fringe.x>0) color = fringe(uv, p*dot(p,p)*_Fringe.x, src.rgb);
             UNITY_BRANCH if (_Sharpness>0) color += sharpen(uv,src.rgb)-src.rgb;
             // Display-space effects need no round trip through linear light.
-            UNITY_BRANCH if (_UseExposure>0 || _GlintOn>0 || _Bloom.a>0 ||
+            UNITY_BRANCH if (_UseExposure>0 || _Bloom.a>0 ||
                 _Airlight.x>0 || _WetLens>0 || _Grade>0) color=applyLight(color,uv,i.uv,drop);
             else color=max(0,color);
             UNITY_BRANCH if (_Vignette.w>0)

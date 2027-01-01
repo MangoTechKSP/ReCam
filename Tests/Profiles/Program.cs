@@ -90,6 +90,11 @@ internal static partial class Program
     droplets = False
     evaporate = 24
     language = 4
+    glints = True
+    threshold = 1.2
+    glintGain = 2
+    flare = 1.25
+    spikes = 4
     SCENES
     {
         FlightSceneProfile = B
@@ -207,6 +212,9 @@ internal static partial class Program
         a.Clean=true; a.MistUntil=10;
         var text=a.Snapshot().GetNode("RECAM_STATE").ToString();
         var snapshot=ConfigNode.Parse(text).GetNode("RECAM_STATE");
+        Check(!snapshot.HasValue("glints") && !snapshot.HasValue("glintGain") && !snapshot.HasValue("threshold"),
+            "Discard retired highlight settings");
+        Check(a.Lens.FlareStrength==1.25f && a.Lens.Spikes==4,"Preserve solar flare controls");
         Check(snapshot!=null,"Settings root: "+text);
         var b=new Library(true,Entries(),snapshot);
         Check(!b.DroneFollow && b.DroneSpeed==42.5f && !snapshot.HasValue("droneActive"),

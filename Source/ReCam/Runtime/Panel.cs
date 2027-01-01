@@ -224,7 +224,7 @@ namespace ReCam
         void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.15",title);
+            GUILayout.Label("  ReCam    /    1.0.16",title);
             GUILayout.FlexibleSpace();
             GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
             if(GUILayout.Button("Settings",GUILayout.Width(80))) { options=!options; ResetPage(); }
@@ -310,13 +310,6 @@ namespace ReCam
             GUILayout.Label(L.T("光圈星芒"),caption);
             c.Spikes=Rays[GUILayout.Toolbar(Math.Max(0,Array.IndexOf(Rays,c.Spikes)),L.List(Points))];
             c.FlareStrength=Number(L.T("耀斑强度"),c.FlareStrength,0,3,reset:DefaultLens.FlareStrength);
-            GUI.enabled=enabledBefore && Assets.GlintsAvailable;
-            state.Glints=GUILayout.Toggle(state.Glints,L.T("高亮物体星芒"));
-            if(state.Glints && Assets.GlintsAvailable)
-            {
-                state.Threshold=Number(L.T("高光阈值"),state.Threshold,.6f,16,true,reset:1.5f);
-                state.GlintGain=Number(L.T("星芒强度"),state.GlintGain,0,3,reset:1);
-            }
             GUI.enabled=enabledBefore && Assets.DropsAvailable;
             state.Droplets=GUILayout.Toggle(state.Droplets,L.T("云层凝结水珠"));
             if(state.Droplets && Assets.DropsAvailable)
@@ -331,7 +324,7 @@ namespace ReCam
                 GUILayout.EndHorizontal();
             }
             GUI.enabled=enabledBefore;
-            if(!Assets.GlintsAvailable || !Assets.DropsAvailable) GUILayout.Label(L.T("显卡不支持部分镜头效果，已停用对应选项。"),dim);
+            if(!Assets.DropsAvailable) GUILayout.Label(L.T("显卡不支持部分镜头效果，已停用对应选项。"),dim);
             if(GUILayout.Button(L.T("高级光学"))) advanced=!advanced;
             if(advanced)
             {
@@ -348,9 +341,9 @@ namespace ReCam
             {
                 state.Lens=new CameraSettings();
                 state.Clean=true; state.MistUntil=0;
-                state.Glints=state.Droplets=true;
-                state.Threshold=1.5f; state.Evaporate=12;
-                state.Water=state.Wind=state.GlintGain=1;
+                state.Droplets=true;
+                state.Evaporate=12;
+                state.Water=state.Wind=1;
                 GUI.changed=true;
             }
             if(GUI.changed) { state.Dirty=true; lastChange=Time.unscaledTime; }
