@@ -326,6 +326,13 @@ namespace ReCam.EditorTools
                         chart.SetPixel(x,y,new Color(DisplayValue(32),DisplayValue(32),DisplayValue(32),1));
                     chart.Apply();
                     Graphics.Blit(chart,input);
+                    Protect(true);
+                    foreach (int x in new[]{ W/4, W/2-6, W/2+6, W*3/4 })
+                    {
+                        pixel.ReadPixels(new Rect(x,H/2,1,1),0,0,false);
+                        float raw=pixel.GetPixel(0,0).r;
+                        Check("exposure adds no solar veil at "+x,Gamma?Linear(raw):raw,.18f,.003f);
+                    }
                     for(int i=0;i<15;i++) Protect(true,true);
                     pixel.ReadPixels(new Rect(W/4,H/4,1,1),0,0,false);
                     Check("photo meter ignores a small lamp",Gamma?Linear(pixel.GetPixel(0,0).r):pixel.GetPixel(0,0).r,.18f);

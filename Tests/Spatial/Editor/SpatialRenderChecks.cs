@@ -318,6 +318,10 @@ namespace ReCam.EditorTools
                 // A stand-in Behaviour exercises the same pause/restore path without loading TUFX.
                 var layer = exterior.AddComponent<Light>();
                 var settings = new CameraOverrides(world);
+                world.allowHDR = false;
+                settings.Configure(CameraOverrides.ResolveHdr(false, false, true), false);
+                Check(!world.allowHDR, "lens-only exposure preserves the world camera's SDR path");
+                settings.Restore();
                 world.allowHDR = world.allowMSAA = true;
                 settings.PauseLayer(typeof(Light));
                 settings.Configure(false, true);
