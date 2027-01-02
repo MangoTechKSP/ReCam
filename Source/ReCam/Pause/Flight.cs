@@ -105,8 +105,22 @@ namespace ReCam.PauseSupport
         void Toggle()
         {
             if (leaving || FlightDriver.Pause || window.Listening || toggledFrame == Time.frameCount) return;
+            SetFrozen(!pause.Active);
+        }
+
+        // A photo session can end in the same frame that it started, or
+        // while the stock pause menu is opening. Always release our own lock.
+        internal static bool RestorePhotoPause(Action owner,bool original)
+        {
+            if (!active || active.leaving || owner != active.Toggle) return false;
+            if (active.pause.Active != original) active.SetFrozen(original);
+            return true;
+        }
+
+        void SetFrozen(bool frozen)
+        {
             toggledFrame = Time.frameCount;
-            if (pause.Active) Resume();
+            if (!frozen) Resume();
             else
             {
                 if (!FlightGlobals.ready || Time.timeScale <= 0) return;

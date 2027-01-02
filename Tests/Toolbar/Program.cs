@@ -243,6 +243,8 @@ internal static class Program
         bridge.Invoke(ToolbarApi.AircraftId,report);
         bridge.Invoke(ToolbarApi.TutorialId,report);
         bridge.Invoke(ToolbarApi.PauseId,report);
+        bridge.Invoke(ToolbarApi.PhotoId,report);
+        Check(ReVehiclesBridge.Panel==1 && ReVehiclesBridge.Tutorial==1,"photo action is independent of aircraft controls");
         ReVehiclesBridge.Available=false;
         bridge.Invoke(ToolbarApi.AircraftId,report);
         Check(ReVehiclesBridge.Panel==1 && ReVehiclesBridge.Tutorial==1 && errors==0,"exactly one valid callback");

@@ -171,11 +171,7 @@ namespace ReCam.EditorTools
                 ReplayRenderChecks.Run(root);
                 HudRenderChecks.Run(root);
                 ProjectionRenderChecks.Run(root);
-                string note,csv;
-                Check(ShotChat.Read("{\"choices\":[{\"message\":{\"content\":\"慢推\\n0,0,15,100,50\\n4,0,5,70,50\"}}]}",out note,out csv)==null && note=="慢推","AI reply");
-                Check(ShotChat.Read("{\"choices\":[{\"message\":{\"content\":\"0,0,15,100,50\\n4,0,5,70,NaN\"}}]}",out note,out csv)!=null,"AI safety");
-                File.WriteAllText(Path.Combine(root,"request-test.json"),ShotChat.Request("example",new List<ShotChat.Message>(), "向上\"推\n近",null,new List<byte[]>{new byte[]{1,2,3}}));
-                Debug.Log("[ReCamTest] Offline chat JSON, keyframe validation passed");
+                PhotoCaptureRenderChecks.Run(root);
                 Debug.Log("[ReCamTest] GPU checks complete");
             }
             finally

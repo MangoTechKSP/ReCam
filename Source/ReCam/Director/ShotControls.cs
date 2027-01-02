@@ -6,7 +6,7 @@ namespace ReCam
 {
     public sealed partial class ShotDirector
     {
-        private string duration = "12", orbit = "180";
+        private string duration = "30", orbit = "180";
         private bool editing, durationEdited;
 
         internal void ToggleMove(CameraSettings settings)
@@ -93,7 +93,7 @@ namespace ReCam
             durationEdited = false;
         }
 
-        private bool ApplyChanges()
+        internal bool ApplyChanges()
         {
             bool edited = draft != path.ToString();
             if (!edited && !durationEdited) return true;

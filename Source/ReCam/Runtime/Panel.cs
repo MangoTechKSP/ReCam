@@ -8,7 +8,7 @@ namespace ReCam
     public sealed partial class ReCamScene
     {
         const string LockName="MangoTech.ReCam.Controls";
-        static readonly string[] Tabs={"滤镜","镜头","运镜","AI 试拍","回放"};
+        static readonly string[] Tabs={"滤镜","镜头","运镜","运镜编程","回放"};
         static readonly string[] Labels={"调色","辉光","自动曝光","镜头畸变","色差","暗角","胶片颗粒","景深","运动模糊","环境光遮蔽","屏幕空间反射","散射"};
         static readonly string[] Modes={"关","FXAA","SMAA","TAA"};
         static readonly string[] LensTypes={"自动","折射镜","牛顿反射镜"};
@@ -19,7 +19,9 @@ namespace ReCam
         Texture2D icon;
         Rect window=new Rect(36,88,460,660);
         Vector2 scroll;
-        int page,effect=-1;
+        int page=CaptureDesk.Home,effect=-1;
+        readonly CaptureDesk desk=new CaptureDesk();
+        int homeAction=CaptureDesk.NoAction;
         bool hidden,visible,locked,selecting,showAA,secondAA;
         string editing="",entry="",search="";
         GUIStyle title,dim,caption;
@@ -43,6 +45,7 @@ namespace ReCam
         }
         void CloseUI()
         {
+            desk.Dispose();
             FocalSlider.Release();
             panelStyles.Dispose();
             roundedSkin.Dispose();
@@ -87,6 +90,28 @@ namespace ReCam
             if(state.Language==0 && L.GameLanguage!=KSP.Localization.Localizer.CurrentLanguage)
                 state.Localize();
             if (Input.GetKeyDown(KeyCode.F8) && (Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt))) Toggle();
+            if(homeAction!=CaptureDesk.NoAction)
+            {
+                int action=homeAction;
+                homeAction=CaptureDesk.NoAction;
+                if(action==0) { RequestPhotoMode(); return; }
+                if(action==4)
+                {
+                    try
+                    {
+                        string folder=RecordingPaths.Root(KSPUtil.ApplicationRootPath);
+                        System.IO.Directory.CreateDirectory(folder);
+                        ReplayDisplay.OpenFolder(folder);
+                    }
+                    catch(Exception e) { state.Notice=e.Message; }
+                }
+                else
+                {
+                    page=action==3 ? 3 : 4;
+                    if(page==4) replayMode=action==2 ? TrackTab : VideoTab;
+                    options=false; ResetPage();
+                }
+            }
             if(state.Revision!=lastRev) { lastRev=state.Revision; lastChange=Time.unscaledTime; state.Notice=null; }
             if(state.Dirty && Time.unscaledTime-lastChange>1.5f)
             {
@@ -170,7 +195,7 @@ namespace ReCam
         {
             if (!running) return;
             if (studio.Viewing) studio.DrawFrame(hidden);
-            if (hidden) return;
+            if (hidden && photo==null) return;
             var prev=GUI.skin;
             try
             {
@@ -179,7 +204,8 @@ namespace ReCam
                     L.T("正在回放，飞行仍在继续    /    Esc 返回实时画面"),localSkin?localSkin.button:GUI.skin.button)) replay.Stop();
                 if(!top.Motion.Visible && (GuidePreview || top.Guide.Alpha>0) && Event.current.type==EventType.Repaint)
                     top.PaintGuide(paintPrompt,GuidePreview);
-                if (!visible && !top.Motion.Visible) return;
+                if(photo==null && directedRecording) DrawDirectedStatus();
+                if (photo==null && !visible && !top.Motion.Visible) return;
                 if(!localSkin || fontLocale!=L.Locale)
                 {
                     if(localSkin) Destroy(localSkin);
@@ -202,6 +228,7 @@ namespace ReCam
                     title=null;
                 }
                 GUI.skin=localSkin;
+                if(photo!=null) { DrawPhoto(); return; }
                 if(top.Motion.Visible) DrawTop();
                 if(!visible) return;
                 if(title==null)
@@ -212,8 +239,8 @@ namespace ReCam
                     dim.normal.textColor=new Color(.78f,.84f,.89f);
                     caption=new GUIStyle(GUI.skin.label) { fontSize=14,wordWrap=true };
                 }
-                window.height=Mathf.Min(754,Screen.height-18);
-                window.width=Mathf.Min(L.Locale.StartsWith("zh")?510:578,Screen.width-12);
+                window.height=Mathf.Min(!options && page==CaptureDesk.Home && !studio.Exposing?612:754,Screen.height-18);
+                window.width=Mathf.Min(L.Locale.StartsWith("zh")?540:600,Screen.width-12);
                 window.x=Mathf.Clamp(window.x,0,Screen.width-window.width);
                 window.y=Mathf.Clamp(window.y,0,Screen.height-window.height);
                 window=GUILayout.Window(GetInstanceID(),window,DrawWindow,"",GUILayout.Width(window.width),GUILayout.Height(window.height));
@@ -223,13 +250,14 @@ namespace ReCam
 
         void DrawWindow(int id)
         {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("  ReCam    /    1.0.19",title);
-            GUILayout.FlexibleSpace();
-            GUILayout.Label((studio.Viewing?L.T("轨迹重拍"):primary?primary.name:L.T("待机"))+"    "+fps.ToString("F0")+" FPS",dim);
-            if(GUILayout.Button("Settings",GUILayout.Width(80))) { options=!options; ResetPage(); }
-            if(GUILayout.Button("×",GUILayout.Width(32))) Toggle();
-            GUILayout.EndHorizontal();
+            int chosen=desk.Header(options?CaptureDesk.Settings:page,unicode,"1.1.1",L.Languages[state.Language],studio.Exposing);
+            if(chosen==CaptureDesk.Close) Toggle();
+            else if(chosen!=CaptureDesk.NoAction)
+            {
+                if(chosen==CaptureDesk.Settings) options=!options;
+                else { page=chosen; options=false; }
+                ResetPage(); GUI.FocusControl(null);
+            }
             if(failed) GUILayout.Label(L.T("渲染已停用，详见 KSP.log。"),caption);
             if(studio.Exposing)
             {
@@ -238,44 +266,56 @@ namespace ReCam
                 GUI.DragWindow(new Rect(0,0,window.width-120,40));
                 return;
             }
-            GUILayout.BeginHorizontal();
-            bool filter=GUILayout.Toggle(state.Filter,L.T("滤镜"));
-            bool lens=GUILayout.Toggle(state.Camera,L.T("仿真相机"));
-            if(filter!=state.Filter || lens!=state.Camera)
+            if(!options && (page==0 || page==1))
             {
-                state.Camera=lens; state.Filter=filter; state.Mark();
+                GUILayout.BeginHorizontal();
+                bool filter=GUILayout.Toggle(state.Filter,L.T("滤镜"));
+                bool lens=GUILayout.Toggle(state.Camera,L.T("仿真相机"));
+                if(filter!=state.Filter || lens!=state.Camera)
+                {
+                    state.Camera=lens; state.Filter=filter; state.Mark();
+                }
+                GUILayout.Label(fps.ToString("F0")+" FPS",dim,GUILayout.Width(70));
+                GUILayout.EndHorizontal();
+                if(tufxType!=null && !studio.Viewing)
+                    GUILayout.Label(Replacing && !failed?L.T("ReCam 接管画面时暂停 TUFX 后处理"):L.T("TUFX 保持原样。开启上方开关后接管。"),dim);
             }
-            GUILayout.EndHorizontal();
-            if(tufxType!=null && !studio.Viewing)
-                GUILayout.Label(Replacing && !failed?L.T("ReCam 接管画面时暂停 TUFX 后处理"):L.T("TUFX 保持原样。开启上方开关后接管。"),dim);
-            int chosen=GUILayout.Toolbar(options?-1:page,L.List(Tabs));
-            if(chosen>=0 && (options || chosen!=page)) { options=false; page=chosen; ResetPage(); GUI.FocusControl(null); }
-            scroll=GUILayout.BeginScrollView(scroll,false,true,GUIStyle.none,GUI.skin.verticalScrollbar);
+            scroll=GUILayout.BeginScrollView(scroll,false,false,GUIStyle.none,GUI.skin.verticalScrollbar);
             GUILayout.Space(5);
             if(options) InterfaceOptions();
+            else if(page==CaptureDesk.Home)
+            {
+                int result=desk.DrawHome(PhotoAvailable,state.Scene==Flight && !vehicleCabin);
+                if(result!=CaptureDesk.NoAction) homeAction=result;
+            }
             else if(page==0) Filters();
             else if(page==1) LensPanel();
             else if(page==2 || page==3)
             {
-                if(!LensActive || state.Scene!=Flight) GUILayout.Label(L.T("在飞行外部视角开启仿真相机后可试拍。"),caption);
+                if(state.Scene!=Flight || vehicleCabin) GUILayout.Label(L.T("在飞行外部视角使用"),caption);
                 if(ShotDirector.CameraToolsActive) GUILayout.Label(L.T("Camera Tools 正控制机位，ReCam 仅处理镜头与画面。"),caption);
                 if(replay.Playing || studio.Viewing) GUILayout.Label(L.T("试拍前请先结束回放"),caption);
                 else
                 {
-                    bool canPlay=!failed && LensActive && !director.DroneActive && state.Scene==Flight && !ShotDirector.CameraBusy;
-                    if(page==2) director.Draw(state.Lens,canPlay);
-                    else assistant.Draw(director,state.Lens,canPlay);
+                    if(page==2) DrawMotion();
+                    else
+                    {
+                        ShotEditorPanel();
+                        editingScript=GUI.GetNameOfFocusedControl()?.StartsWith("ShotText",StringComparison.Ordinal)==true;
+                    }
                 }
             }
             else ReplayPanel();
             GUILayout.EndScrollView();
             if(!string.IsNullOrEmpty(state.Notice)) GUILayout.Label(L.Message(state.Notice),dim);
-            GUILayout.BeginHorizontal();
-            if(GUILayout.Button(L.T("保存设置"))) { if(!director.Playing) state.Save(); else state.Notice="运镜停止后再保存"; }
-            if(GUILayout.Button(L.T("导出 TUFX 预设"))) state.Export();
-            GUILayout.Label("Alt + F8",dim,GUILayout.Width(65));
-            GUILayout.EndHorizontal();
-            GUI.DragWindow(new Rect(0,0,window.width-120,40));
+            if(options || page==0 || page==1)
+            {
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button(L.T("保存设置"))) { if(!director.Playing) state.Save(); else state.Notice="运镜停止后再保存"; }
+                if(page==0 && !options && GUILayout.Button(L.T("导出 TUFX 预设"))) state.Export();
+                GUILayout.EndHorizontal();
+            }
+            GUI.DragWindow(new Rect(0,0,window.width-222,48));
         }
 
         void LensPanel()

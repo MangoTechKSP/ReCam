@@ -26,4 +26,4 @@ dotnet build Tests/Language/LanguageTests.csproj -c Release
 & ./Tests/Language/bin/Release/net472/LanguageTests.exe
 ```
 
-Preset names, file paths, user input and AI conversations retain their original spelling. Telemetry uses short aviation labels. Install the appropriate system fonts for community languages.
+Preset names, file paths, user input and shot scripts retain their original spelling. Telemetry uses short aviation labels. Install the appropriate system fonts for community languages.

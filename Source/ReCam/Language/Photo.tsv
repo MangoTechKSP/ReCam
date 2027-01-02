@@ -1,0 +1,29 @@
+拍照模式	Photo mode	拍照模式	フォトモード	Фоторежим	Fotomodus	Modo foto	Mode photo	Modalità foto	Modo foto	사진 모드	Tryb foto
+拍照	Take photo	拍照	撮影	Снять	Auslösen	Hacer foto	Prendre la photo	Scatta	Fotografar	촬영	Zrób zdjęcie
+退出	Exit	離開	終了	Выход	Beenden	Salir	Quitter	Esci	Sair	나가기	Wyjdź
+移动	Move	移動	移動	Движение	Bewegen	Mover	Déplacer	Sposta	Mover	이동	Ruch
+升降	Height	升降	上下	Высота	Höhe	Altura	Hauteur	Altezza	Altura	높이	Wysokość
+转向	Look	轉向	視点移動	Обзор	Umsehen	Mirar	Regarder	Guarda	Olhar	시점 회전	Rozglądanie
+翻滚	Roll	滾轉	ロール	Крен	Rollen	Alabeo	Roulis	Rollio	Rolagem	롤	Przechylenie
+水平	Level	水平	水平に戻す	Выровнять	Ausrichten	Nivelar	Redresser	Raddrizza	Nivelar	수평 맞춤	Wypoziomuj
+对焦	Focus	對焦	ピント	Фокус	Fokus	Enfoque	Mise au point	Fuoco	Foco	초점	Ostrość
+曝光	Exposure	曝光	露出	Экспозиция	Belichtung	Exposición	Exposition	Esposizione	Exposição	노출	Ekspozycja
+网格	Grid	格線	グリッド	Сетка	Raster	Cuadrícula	Grille	Griglia	Grade	격자	Siatka
+焦距	Focal length	焦距	焦点距離	Фокусное расстояние	Brennweite	Distancia focal	Focale	Focale	Distância focal	초점 거리	Ogniskowa
+光圈	Aperture	光圈	絞り	Диафрагма	Blende	Apertura	Ouverture	Diaframma	Abertura	조리개	Przysłona
+快门	Shutter	快門	シャッター	Затвор	Verschluss	Obturador	Obturateur	Otturatore	Obturador	셔터	Migawka
+速度	Speed	速度	速度	Скорость	Tempo	Velocidad	Vitesse	Velocità	Velocidade	속도	Prędkość
+跟随	Follow	跟隨	追従	Следовать	Folgen	Seguir	Suivre	Segui	Seguir	따라가기	Śledź
+复位	Reset	重設	リセット	Сброс	Reset	Restablecer	Réinitialiser	Ripristina	Redefinir	초기화	Resetuj
+照片已保存	Photo saved	相片已儲存	写真を保存しました	Фото сохранено	Foto gespeichert	Foto guardada	Photo enregistrée	Foto salvata	Foto salva	사진 저장 완료	Zapisano zdjęcie
+照片保存失败	Couldn’t save photo	相片儲存失敗	写真を保存できませんでした	Не удалось сохранить фото	Foto konnte nicht gespeichert werden	No se pudo guardar la foto	Enregistrement de la photo impossible	Impossibile salvare la foto	Não foi possível salvar a foto	사진 저장 실패	Nie udało się zapisać zdjęcia
+正在保存照片	Saving photo…	正在儲存相片…	写真を保存中…	Сохранение фото…	Foto wird gespeichert…	Guardando foto…	Enregistrement de la photo…	Salvataggio foto…	Salvando foto…	사진 저장 중…	Zapisywanie zdjęcia…
+请先切回飞行外景并停止录像、回放或运镜。	Return to external flight view and stop recording, playback or camera moves.	請先切回飛行外部視角，並停止錄影、回放或運鏡。	飛行中の外部視点に戻し、録画、再生、カメラワークを停止してください。	В полёте включите вид снаружи и остановите запись, повтор или движение камеры.	Zur Außenansicht im Flug wechseln und Aufnahme, Wiedergabe oder Kamerafahrt beenden.	Vuelve a la vista exterior en vuelo y detén la grabación, la reproducción o el movimiento de cámara.	Repassez en vue extérieure en vol et arrêtez l’enregistrement, la lecture ou le mouvement de caméra.	Torna alla vista esterna in volo e interrompi la registrazione, la riproduzione o il movimento di camera.	Volte à vista externa em voo e pare a gravação, a reprodução ou o movimento da câmera.	비행 중 외부 시점으로 돌아가 녹화, 재생 또는 카메라 이동을 중지하세요.	Wróć do widoku zewnętrznego w locie i zatrzymaj nagrywanie, odtwarzanie lub ruch kamery.
+无法暂停飞行，请检查相机或暂停设置。	Can’t pause flight. Check the camera or pause settings.	無法暫停飛行，請檢查相機或暫停設定。	飛行を一時停止できません。カメラや一時停止の設定を確認してください。	Не удалось приостановить полёт. Проверьте настройки камеры или паузы.	Flug lässt sich nicht anhalten. Kamera- oder Pauseneinstellungen prüfen.	No se puede pausar el vuelo. Revisa los ajustes de cámara o pausa.	Impossible de suspendre le vol. Vérifiez les réglages de la caméra ou de la pause.	Impossibile mettere in pausa il volo. Controlla le impostazioni della fotocamera o della pausa.	Não foi possível pausar o voo. Verifique os ajustes da câmera ou da pausa.	비행을 일시 정지할 수 없습니다. 카메라 또는 일시 정지 설정을 확인하세요.	Nie można wstrzymać lotu. Sprawdź ustawienia kamery lub pauzy.
+相机没有返回画面，请重试。	No camera image. Try again.	相機沒有傳回畫面，請重試。	カメラの映像がありません。もう一度お試しください。	Нет изображения с камеры. Повторите попытку.	Kein Kamerabild. Erneut versuchen.	No hay imagen de la cámara. Inténtalo de nuevo.	Aucune image de la caméra. Réessayez.	Nessuna immagine dalla fotocamera. Riprova.	A câmera não retornou uma imagem. Tente de novo.	카메라 영상이 없습니다. 다시 시도하세요.	Brak obrazu z kamery. Spróbuj ponownie.
+空格	Space	空白鍵	スペース	Пробел	Leertaste	Espacio	Espace	Spazio	Espaço	스페이스	Spacja
+取景	Frame	取景	構図	Кадрирование	Bildausschnitt	Encuadre	Cadrage	Inquadratura	Enquadramento	구도	Kadr
+微调	Fine tune	微調	微調整	Точно	Fein	Ajuste fino	Réglage fin	Regolazione fine	Ajuste fino	미세 조정	Precyzyjnie
+隐藏界面	Hide UI	隱藏介面	UI非表示	Скрыть интерфейс	UI ausblenden	Ocultar interfaz	Masquer l’interface	Nascondi interfaccia	Ocultar interface	UI 숨기기	Ukryj interfejs
+恢复界面	Show UI	顯示介面	UI表示	Показать интерфейс	UI einblenden	Mostrar interfaz	Afficher l’interface	Mostra interfaccia	Mostrar interface	UI 표시	Pokaż interfejs
+暂停切换	Toggle pause	切換暫停	一時停止／再開	Пауза/пуск	Pause umschalten	Pausar/reanudar	Pause/reprise	Pausa/riprendi	Pausar/retomar	일시 정지 전환	Pauza/wznów

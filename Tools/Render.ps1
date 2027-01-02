@@ -7,7 +7,7 @@ $log = Join-Path $root 'build\unity.log'
 $copy = Join-Path $project 'Assets\ReCam\Editor\RuntimeCopy'
 New-Item -ItemType Directory -Force -Path $copy,(Join-Path $root 'build') | Out-Null
 # Retire generated copies from workspaces that built older releases.
-foreach ($old in 'HighlightGlints.cs','GlintRenderChecks.cs') {
+foreach ($old in 'HighlightGlints.cs','GlintRenderChecks.cs','ShotChat.cs') {
     foreach ($name in $old,"$old.meta") {
         $file=Join-Path $copy $name
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
@@ -26,7 +26,7 @@ foreach ($file in 'Runtime\CameraApi.cs','Runtime\ProfileCheck.cs','Runtime\Text
     Copy-Item -LiteralPath "$root\Source\ReCam\$file" -Destination $copy -Force
 }
 Get-ChildItem -Path "$root\Tests\*\Editor\*RenderChecks.cs" | Copy-Item -Destination $copy -Force
-foreach ($file in 'Replay\ReplayClip.cs','Replay\ReplayRecorder.cs','Runtime\ShotChat.cs','Director\ShotPath.cs','Weather\DropletField.cs') {
+foreach ($file in 'Replay\ReplayClip.cs','Replay\ReplayRecorder.cs','Runtime\PhotoCapture.cs','Director\ShotPath.cs','Weather\DropletField.cs') {
     Copy-Item -LiteralPath "$root\Source\ReCam\$file" -Destination $copy -Force
 }
 Copy-Item -LiteralPath "$root\Tests\Replay\ReplayRenderChecks.cs" -Destination $copy -Force

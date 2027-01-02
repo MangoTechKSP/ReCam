@@ -45,7 +45,7 @@ namespace ReCam
             Debug.LogWarning("[ReCam] Drone camera released. "+ex);
         }
 
-        internal void FlyDrone(bool follow,float speed,bool allowInput)
+        internal void FlyDrone(bool follow,float speed,bool allowInput, float roll=0, float sensitivity=1, bool photo=false)
         {
             if(!DroneActive) return;
             try
@@ -61,12 +61,12 @@ namespace ReCam
                 }
                 Vector3 keys=Vector3.zero;
                 Vector2 look=Vector2.zero;
-                if(allowInput && !FlightDriver.Pause && !InputLockManager.IsAllLocked(ControlTypes.KEYBOARDINPUT))
+                if(allowInput && !FlightDriver.Pause && (photo || !InputLockManager.IsAllLocked(ControlTypes.KEYBOARDINPUT)))
                 {
                     float Axis(KeyCode plus,KeyCode minus)=>(Input.GetKey(plus)?1:0)-(Input.GetKey(minus)?1:0);
                     keys=new Vector3(Axis(KeyCode.D,KeyCode.A),Axis(KeyCode.E,KeyCode.Q),Axis(KeyCode.W,KeyCode.S));
                     if(Input.GetMouseButton(1) && !Input.GetMouseButtonDown(1))
-                        look=new Vector2(Input.GetAxis("Mouse X"),Input.GetAxis("Mouse Y"))*2;
+                        look=new Vector2(Input.GetAxis("Mouse X"),Input.GetAxis("Mouse Y"))*(2*sensitivity);
                 }
                 Vector3 centre=subject.CoM;
                 Vector3 normal=LocalUp(subject);
@@ -87,7 +87,7 @@ namespace ReCam
                     }
                 }
                 drone.Commit(eye,centre,normal);
-                ApplyPose(eye,drone.Rotation);
+                ApplyPose(eye,roll==0 ? drone.Rotation : drone.Rotation*Quaternion.AngleAxis(roll,Vector3.forward));
             }
             catch(Exception ex) { DroneFailed(ex); }
         }

@@ -11,6 +11,7 @@ Shader "Hidden/ReCam/Finish"
         float _HasReflections;
         float _WetLens;
         float _UseExposure;
+        float _HighlightShoulder;
         float4 _MainTex_TexelSize;
         float4 _Warp, _Offset, _Fringe, _Grain, _Vignette, _VCenter, _VColor, _Bloom;
         float4 _Prefilter, _Stretch, _Lum, _Meter, _TimeStep, _Airlight;
@@ -105,6 +106,17 @@ Shader "Hidden/ReCam/Finish"
             UNITY_BRANCH if (_UseExposure>0) gain=tex2Dlod(_EV,float4(.5,.5,0,0)).r;
             return gain;
         }
+        float3 rollOffHighlights(float3 color)
+        {
+            // Keep midtones unchanged and scale RGB together so a bright
+            // colored plume retains its hue as it approaches display white.
+            const float knee=.65;
+            float peak=max(color.r,max(color.g,color.b));
+            float above=max(0,peak-knee);
+            // Equivalent to (knee + above/(1 + above/(1-knee))) / peak
+            // above the knee, with unit slope at the join.
+            return color*(1-(above/max(peak,knee))*(above/(1-knee+above)));
+        }
         float3 applyLight(float3 color, float2 uv, float2 screenUV, float4 drop)
         {
             color=linearRGB(color)*exposure();
@@ -121,7 +133,9 @@ Shader "Hidden/ReCam/Finish"
                 color=lerp(color,_Airlight.z>.5 ? float3(.45,.64,.98):float3(.32,.56,1),haze);
             }
             if (_WetLens>0) color=lerp(color,color*.83+drop.b,drop.a);
+            UNITY_BRANCH if (_HighlightShoulder>1.5) color=rollOffHighlights(color);
             UNITY_BRANCH if (_Grade>0) color = grade(color);
+            UNITY_BRANCH if (_HighlightShoulder>.5 && _HighlightShoulder<1.5) color=rollOffHighlights(color);
             return screenRGB(color);
         }
         float4 finish(v2f_img i) : SV_Target
@@ -143,7 +157,7 @@ Shader "Hidden/ReCam/Finish"
             UNITY_BRANCH if (_Sharpness>0) color += sharpen(uv,src.rgb)-src.rgb;
             // Display-space effects need no round trip through linear light.
             UNITY_BRANCH if (_UseExposure>0 || _Bloom.a>0 || _HasReflections>0 ||
-                _Airlight.x>0 || _WetLens>0 || _Grade>0) color=applyLight(color,uv,i.uv,drop);
+                _Airlight.x>0 || _WetLens>0 || _Grade>0 || _HighlightShoulder>0) color=applyLight(color,uv,i.uv,drop);
             else color=max(0,color);
             UNITY_BRANCH if (_Vignette.w>0)
                 color=lerp(color,_VColor.rgb,_Vignette.w*(1-tex2D(_Mask,i.uv).a));
@@ -216,17 +230,36 @@ Shader "Hidden/ReCam/Finish"
             {
                 // Meter the clean scene, before ISO, grain, bloom and UI. Restrict
                 // the influence of sun pixels and black sky on the log average.
-                float reading=0;
+                float reading=0, hot=0, hotStops=0;
+                bool automatic=_Meter.w>1.5;
                 [loop] for(int k=0;k<256;k++)
                 {
                     float2 uv=(float2(k&15,k>>4)+.5)/16;
-                    float y=dot(linearRGB(tex2Dlod(_MainTex,float4(uv,0,0)).rgb),luminance);
-                    reading+=log2(clamp(y,.00390625,2));
+                    float3 sceneColor=linearRGB(tex2Dlod(_MainTex,float4(uv,0,0)).rgb);
+                    float y=dot(sceneColor,luminance);
+                    reading+=log2(clamp(y,.00390625,automatic?64:2));
+                    UNITY_BRANCH if(automatic)
+                    {
+                        float peak=max(sceneColor.r,max(sceneColor.g,sceneColor.b));
+                        float weight=smoothstep(.65,1.3,peak);
+                        hot+=weight;
+                        hotStops+=weight*log2(max(.65,peak));
+                    }
                 }
                 reading/=256;
                 float previous=tex2Dlod(_EV,float4(.5,.5,0,0)).g;
+                UNITY_BRANCH if(automatic)
+                {
+                    // Limit ambient overexposure and broad bright areas, but
+                    // ignore isolated sources such as the sun and landing lights.
+                    float ambient=min(0,log2(.42)-reading);
+                    float glare=min(0,log2(.9)-hotStops/max(1,hot))*smoothstep(8,32,hot);
+                    float goal=clamp(min(ambient,glare),-8,0);
+                    float gain=settle(previous,goal,goal<previous?_TimeStep.z:_TimeStep.w);
+                    return float4(exp2(min(gain,goal+.75)),gain,0,1);
+                }
                 float adapted=settle(previous,reading,reading>previous?_TimeStep.z:_TimeStep.w);
-                return float4(exp2(clamp(.3*(reading-adapted),-1.25,1.25)),adapted,0,1);
+                return float4(exp2(clamp(.3*(adapted-reading),-1.25,1.25)),adapted,0,1);
             }
             float light=exp2(_Lum.z);
             UNITY_BRANCH if (_Lum.z<_Lum.w)

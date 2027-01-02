@@ -5,26 +5,31 @@ namespace ReCam
 {
     public sealed partial class ReCamScene
     {
-        static readonly string[] ReplayModes={"轨迹重拍","画面录像"};
+        static readonly string[] ReplayModes={"画面录像","轨迹重拍"};
+        const int VideoTab=0,TrackTab=1;
         static readonly string[] WorkersUI={"自动","1","2","3","4"};
         static readonly string[] CameraModes={"自由机位","跟随飞船","飞越","无人机","前视"};
         static readonly string[] StudioPages={"机位","机位关键帧","离线渲染"};
         static readonly string[] RenderSizes={"原生渲染","半分辨率渲染"};
         static readonly string[] Formats={"JPG 98","PNG"};
         int replayMode,studioPage,folderPage,takePage;
-        bool listOpen,moveCamera,takesOpen;
+        bool listOpen,moveCamera,takesOpen,showWorkers;
         Vector3 previousPointer;
 
         void ReplayPanel()
         {
             bool enabled=GUI.enabled;
-            if(replay.Busy || state.Scene!=Flight) replayMode=1;
-            if(studio.Busy && (state.Scene==Flight || state.Scene==Internal)) replayMode=0;
+            if(replay.Busy || state.Scene!=Flight) replayMode=VideoTab;
+            if(studio.Busy && (state.Scene==Flight || state.Scene==Internal)) replayMode=TrackTab;
             GUI.enabled=enabled && !studio.Busy && !replay.Busy && state.Scene==Flight;
-            replayMode=GUILayout.Toolbar(replayMode,L.List(ReplayModes));
+            int selected=GUILayout.Toolbar(replayMode,L.List(ReplayModes));
+            if(selected!=replayMode) { replayMode=selected; ResetPage(); GUI.FocusControl(null); }
             GUI.enabled=enabled;
             if(!replay.Busy && !studio.Busy)
             {
+                GUILayout.Label(replayMode==VideoTab ?
+                    L.T("录下当前画面，停止时可直接导出 MP4。要换机位，请先录轨迹。") :
+                    L.T("先录飞行轨迹，再暂停实飞换机位。可离线渲染 4K 120 fps。"),caption);
                 bool capture=GUILayout.Toggle(state.RecordSound,L.T("录制游戏声音"));
                 if(capture!=state.RecordSound)
                 {
@@ -34,17 +39,21 @@ namespace ReCam
             }
             if(!replay.Busy && (!studio.Busy || (studio.Viewing && studioPage==2 && !studio.Exposing && !studio.Encoding)))
             {
-                GUILayout.Label(L.T("CPU 压缩线程"),dim);
-                int workers=GUILayout.Toolbar(state.CpuWorkers,L.List(WorkersUI));
-                if(workers!=state.CpuWorkers)
+                if(GUILayout.Button((showWorkers?"−  ":"+  ")+L.T("CPU 压缩线程")+"    "+L.T(WorkersUI[state.CpuWorkers])))
+                    showWorkers=!showWorkers;
+                if(showWorkers)
                 {
-                    state.CpuWorkers=workers;
-                    state.Dirty=true; lastChange=Time.unscaledTime;
+                    int workers=GUILayout.Toolbar(state.CpuWorkers,L.List(WorkersUI));
+                    if(workers!=state.CpuWorkers)
+                    {
+                        state.CpuWorkers=workers;
+                        state.Dirty=true; lastChange=Time.unscaledTime;
+                    }
                 }
             }
             replay.RecordSound=studio.RecordSound=state.RecordSound;
             replay.CpuWorkers=studio.CpuWorkers=state.CpuWorkers;
-            if(replayMode==1)
+            if(replayMode==VideoTab)
             {
                 if(state.Scene!=Flight) GUILayout.Label(L.T("轨迹重拍")+"  /  "+L.T("在飞行外部视角使用"),dim);
                 replay.Draw(!failed && !studio.Busy);
@@ -64,6 +73,7 @@ namespace ReCam
             {
                 GUILayout.Label(L.Format("录制中  {0}   {1:F1} s   ·   {2}",s.Track.VesselName,s.Track.Duration,s.Track.Count),title);
                 if(GUILayout.Button(L.T("停止并保存"))) s.Finish();
+                GUILayout.Label(L.T("停止并保存")+"   →   "+L.T("重拍预览")+"   →   "+L.T("离线渲染"),dim);
                 return;
             }
             if(!s.Viewing)
@@ -132,6 +142,14 @@ namespace ReCam
             if(GUILayout.Button(L.T("退出预览"))) s.Leave();
             GUILayout.EndHorizontal();
             if(!s.Viewing) return;
+            studioPage=GUILayout.Toolbar(studioPage,L.List(StudioPages));
+            if(studioPage==2)
+            {
+                GUILayout.Label(L.T("在机位页设置速度、入点和出点。选好规格后，点击下方导出。"),dim);
+                RenderOptions(s);
+                return;
+            }
+            GUILayout.Label(L.T("F7 播放或暂停。F6 录制运镜。机位固定时可直接离线渲染。"),dim);
             float t=Number("T  /  s",(float)s.Timecode,0,(float)track.Duration,reset:(float)s.Edit.Start);
             if(t!=(float)s.Timecode) s.Seek(t);
             var edit=s.Edit;
@@ -189,8 +207,7 @@ namespace ReCam
                     return;
                 }
             }
-            studioPage=GUILayout.Toolbar(studioPage,L.List(StudioPages));
-            if(studioPage==2) { RenderOptions(s); return; }
+            if(studioPage==2) return;
             if(studioPage==0) CameraControls(s);
             KeyControls(s);
         }

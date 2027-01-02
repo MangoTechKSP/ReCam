@@ -13,6 +13,7 @@ namespace ReCam
         CamEffect source, snapshot;
         internal int BakeCount { get; private set; }
         internal bool DisplayDomain { get; private set; }
+        internal bool MapsHighlights { get; private set; }
         internal bool Ready => strip.IsCreated();
         static readonly Vector4 Wheel = new Vector4(1,1,1,0);
         static readonly string[] Keys = { "RedCurve", "GreenCurve", "BlueCurve", "MasterCurve",
@@ -109,7 +110,9 @@ namespace ReCam
             bake.SetVector("_Adjust", new Vector4(low?1:Mathf.Pow(2,Mathf.Clamp(e.Float("PostExposure"),-16,16)),
                 e.Float("HueShift")/360f,1+e.Float("Saturation")*.01f,1+e.Float("Contrast")*.01f));
             string mode=e.Text("Tonemapper");
-            bake.SetVector("_Tone",new Vector4(low?0:Is(mode,"ACES")?1:Is(mode,"Neutral")?2:Is(mode,"Custom")?3:0,
+            int tone=low?0:Is(mode,"ACES")?1:Is(mode,"Neutral")?2:Is(mode,"Custom")?3:0;
+            MapsHighlights=tone!=0 || (external && valid);
+            bake.SetVector("_Tone",new Vector4(tone,
                 low?Mathf.Max(0,1+e.Float("Brightness")*.01f):1,useRGB?1:0,0));
             bake.SetVector("_Toe",new Vector4(e.Float("ToneCurveToeStrength"),e.Float("ToneCurveToeLength",.5f),
                 e.Float("ToneCurveGamma",1),0));

@@ -15,7 +15,7 @@ if (Test-Path -LiteralPath 'D:\MangoTech-Backups\ReCam') { & "$PSScriptRoot\Back
 $build=Join-Path $root 'build'
 $version=([xml](Get-Content -Raw "$root\Source\ReCam\ReCam.csproj")).Project.PropertyGroup.Version
 if (([xml](Get-Content -Raw "$PSScriptRoot\Video\ReCam.Export.csproj")).Project.PropertyGroup.Version -ne $version) { throw 'Exporter and plugin versions differ' }
-if (!(Select-String -SimpleMatch "ReCam    /    $version" -Quiet -LiteralPath "$root\Source\ReCam\Runtime\Panel.cs")) { throw 'Panel version differs' }
+if (!(Select-String -SimpleMatch ('unicode,"'+$version+'"') -Quiet -LiteralPath "$root\Source\ReCam\Runtime\Panel.cs")) { throw 'Panel version differs' }
 New-Item -ItemType Directory -Path $build -Force | Out-Null
 if (!(Test-Path -LiteralPath "$Ksp\KSP_x64_Data\Managed\Assembly-CSharp.dll")) {throw 'Invalid KSP path.'}
 function Build-ReCamTarget([string]$file) {
@@ -66,7 +66,6 @@ $rows=@(Get-Content -LiteralPath "$build\profiles.tsv" | Where-Object { $_ -matc
 foreach($mark in @("[ReCamTest] Profile frames $($rows.Count),",'[ReCamTest] Toolbar connected guide, glass, simultaneous descent and spring passed','[ReCamTest] GPU checks complete','[ReCamTest] Bundle OK 7 shaders')) {
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern $mark -SimpleMatch -Quiet)) {throw "Missing GPU test: $mark"}
 }
-$sample=Get-Content -LiteralPath "$build\request-test.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','CameraApi projection 8-2000mm','Studio trim, keyed framing','Paused preview cache 600 requests','Studio shots share one trajectory','Offline gamma to linear EXR','Flight HUD SDR + HDR',
     'Free take','Preview audio','Ordered CPU frames','Full playback','Sync fallback PNG','Sync fallback linear EXR','ISO 25-12800 linear HDR gain, 20 exposures passed','Focus trim, depth-gated heat, shutter and vacuum passed','Manual focus with replay depth and air disabled passed',
     'Sensor gates at fixed 16 mm lens','Sensor GPU 8 formats, seed, alpha, HDR, sRGB and cooling passed','Sensor gate 144 projections',
@@ -82,7 +81,7 @@ foreach ($mark in 'Panel switches','Transparent projection','Replay plumes','Cam
     if(!(Select-String -LiteralPath "$build\unity.log" -Pattern "[ReCamTest] $mark" -SimpleMatch -Quiet)) {throw "Missing render check $mark"}
 }
 if (!(Test-Path -LiteralPath "$build\FilterReport.html")) {throw 'Filter report missing'}
-if ($sample.messages[1].content[1].image_url.url -ne 'data:image/jpeg;base64,AQID') {throw 'Chat protocol failed'}
+if(!(Select-String -LiteralPath "$build\unity.log" -Pattern '[ReCamTest] Photo capture PNG' -SimpleMatch -Quiet)) {throw 'Photo checks missing'}
 $stage=Join-Path $build ('stage-'+[Guid]::NewGuid().ToString('N'))
 $mod=Join-Path $stage 'GameData\ReCam'
 foreach ($dir in "$mod\Plugins","$mod\Shaders","$mod\Profiles") {
@@ -122,6 +121,7 @@ if (!$PackageOnly) {
     $target=[IO.Path]::GetFullPath((Join-Path $Ksp 'GameData\ReCam'))
     $rollback=Join-Path $build ('backups\'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
     $video=Join-Path $mod 'PluginData\Video'
+    $standalone=Join-Path $PSScriptRoot 'Video\bin\Release\net472'
     New-Item -ItemType Directory -Path $video -Force | Out-Null
     Copy-Item -LiteralPath "$tools\ffmpeg.exe","$tools\FFmpeg-SOURCE.txt","$tools\FFmpeg-LICENSE.txt","$standalone\ReCam.Export.exe","$standalone\ReCam.Export.exe.config" -Destination $video
     foreach ($optional in 'ffprobe.exe','dovi_tool.exe','DOVI-SOURCE.txt','DOVI-LICENSE.txt') {

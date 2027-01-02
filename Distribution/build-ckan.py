@@ -10,10 +10,10 @@ import yaml
 
 def build(archive):
     metadata = yaml.safe_load(Path(__file__).with_name("ReCam.netkan").read_text(encoding="utf-8-sig"))
-    matcher = metadata.pop("$kref").split("/asset_match/")[1]
+    repo = re.fullmatch(r"#/ckan/github/([\w-]+)/([\w.-]+)", metadata.pop("$kref"))
     metadata.pop("x_netkan_version_edit", None)
     version = re.fullmatch(r"ReCam-(\d+\.\d+\.\d+)\.zip", archive.name)
-    if not version or not re.fullmatch(matcher, archive.name):
+    if not version or not repo:
         raise ValueError("Unexpected release archive name")
     version = version[1]
     if metadata["depends"] != [{"name": "ReAtmo"}] or metadata["install"] != [
@@ -33,8 +33,11 @@ def build(archive):
         if {entry.filename for entry in files if not entry.is_dir()} != expected:
             raise ValueError("Unexpected GameData contents")
         size = sum(entry.file_size for entry in files)
-    base = metadata["resources"]["repository"]
-    metadata.update(spec_version="v1.34", version=version, download_size=archive.stat().st_size,
+    author, repository = repo.groups()
+    base = f"https://github.com/{author}/{repository}"
+    metadata.update(author=author, license="AGPL-3.0",
+                    resources={"homepage": base, "repository": base, "bugtracker": f"{base}/issues"},
+                    spec_version="v1.34", version=version, download_size=archive.stat().st_size,
                     download=f"{base}/releases/download/v{version}/{archive.name}",
                     download_hash={"sha256": hashlib.sha256(archive.read_bytes()).hexdigest().upper()},
                     download_content_type="application/zip", install_size=size)

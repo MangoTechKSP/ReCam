@@ -2,7 +2,7 @@
 
 Use this page for live flight. To film multiple takes from a saved flight while physics is paused, see [reshoots](flight-data.md).
 
-In external flight view, enable **Camera simulation**, open **Motion**, enter a duration and orbit angle, choose a preset and press **Play** or **F6**. Generating a preset replaces the path. Copy the keyframes first to keep a backup.
+In external flight view, open **Motion**, enter a duration and orbit angle, choose a preset and press **Play** or **F6**. The default move lasts 30 seconds. Select **Play and record** to capture the move and export an MP4 automatically. **F7** pauses the camera path while flight and recording continue. Generating a preset replaces the path. Copy the keyframes first to keep a backup.
 
 To change the length of an existing path, edit **Duration s** (0.5–300 seconds) and select **Apply path**. Starting playback also applies pending changes. A 12-second path shortened to 6 seconds reaches its original 4-second key at 2 seconds. Camera positions, framing, focal lengths and relative timing stay the same. Editing keyframe times directly updates the duration when you apply the path.
 

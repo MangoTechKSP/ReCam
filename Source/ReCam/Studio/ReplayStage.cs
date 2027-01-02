@@ -53,12 +53,13 @@ namespace ReCam
         {
             bool grade=state.Applying && !hdr;
             float gate=StudioCamera.Gate(state.Camera,state.Lens.SensorWidth);
-            bool half=hdr || (grade && state.Profile.Hdr);
+            bool supportsHalf=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
+            bool half=hdr || (grade ? state.Profile.Hdr : state.Camera && supportsHalf);
             if(!scene || scene.width!=width || scene.height!=height || half!=(scene.format==RenderTextureFormat.ARGBHalf))
             {
                 Output=null; camera.targetTexture=null;
                 Release(ref scene); Release(ref processed); Release(ref optical);
-                if(half && !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+                if(half && !supportsHalf)
                     throw new NotSupportedException("ARGBHalf");
                 scene=Create(width,height,true,half);
             }
@@ -103,18 +104,20 @@ namespace ReCam
                         track.JetStart,track.JetAxis,track.JetThrust);
                     if(lens.NeedsRender)
                     {
-                        if(!optical) optical=Create(width,height,false,half);
+                        if(!optical) optical=Create(width,height,false,half || (state.Camera && supportsHalf));
                         lens.Render(scene,optical); Output=optical;
                     }
                 }
-                if(grade)
+                if(!hdr && (grade || state.Camera))
                 {
                     if(finish==null) finish=new FinishPipeline(Assets.Find,Assets.Lookup);
                     bool mirror=state.Lens.Lens==2 || (state.Lens.Lens==0 && key.Mm>state.Lens.ReflectorAt);
-                    finish.Configure(state.Profile,state.Revision,mirror,atmo,state.Sharpen,
-                        reflections:half && !state.ExternalFlares && !mirror && state.Lens.Reflections ? state.Lens : null);
+                    finish.Configure(grade?state.Profile:null,state.Revision,mirror,atmo,grade?state.Sharpen:0,
+                        lensSettings:state.Camera?state.Lens:null,
+                        reflections:grade && half && !state.ExternalFlares && !mirror && state.Lens.Reflections ? state.Lens : null,
+                        sdrHighlights:state.Camera || half);
                     if(!processed) processed=Create(width,height,false,false);
-                    finish.Render(Output,processed);
+                    finish.Render(Output,processed,scene:scene);
                     Output=processed;
                 }
                 if(hud)

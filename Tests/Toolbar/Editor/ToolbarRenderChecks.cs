@@ -219,9 +219,10 @@ namespace ReCam.EditorTools
             bar.ShowViews=true;
             try
             {
-                for(int options=0;options<4;options++)
+                for(int options=0;options<8;options++)
                 {
                     bar.ShowVehicles=(options&1)!=0;
+                    bar.ShowPhoto=(options&4)!=0;
                     var detach=(options&2)!=0?ToolbarApi.AttachPause(()=>{},()=>false,()=>"Pause"):null;
                     try
                     {
@@ -235,6 +236,13 @@ namespace ReCam.EditorTools
                             int wanted=mask|(1<<ToolbarApi.ViewId)|(1<<ToolbarNavigation.Options);
                             if(bar.ShowVehicles) wanted|=(1<<ToolbarApi.AircraftId)|(1<<ToolbarApi.TutorialId);
                             if(detach!=null) wanted|=1<<ToolbarApi.PauseId;
+                            if(bar.ShowPhoto)
+                            {
+                                wanted|=1<<ToolbarApi.PhotoId;
+                                int view=detach==null?0:1;
+                                Check(bar.Item(view)==ToolbarApi.ViewId && bar.Item(view+1)==ToolbarApi.PhotoId,
+                                    "shutter beside flight views");
+                            }
                             int seen=0;
                             for(int i=0;i<bar.Count;i++)
                             {
@@ -251,13 +259,25 @@ namespace ReCam.EditorTools
                             Check(seen==wanted && bar.Quick.yMax<=width*9/16,"missing flight controls");
                         }
                         bool icon=false;
-                        bar.Paint((rect,image,tint)=>icon|=image.name=="ReCam toolbar "+ToolbarApi.ViewId,-1,0);
+                        Texture2D iris=null;
+                        bar.Paint((rect,image,tint)=>
+                        {
+                            icon|=image.name=="ReCam toolbar "+ToolbarApi.ViewId;
+                            if(image.name=="ReCam toolbar "+ToolbarApi.PhotoId) iris=(Texture2D)image;
+                        },-1,0);
                         Check(icon,"missing view selector icon");
+                        Check((iris!=null)==bar.ShowPhoto,"shutter visibility");
+                        if(iris)
+                        {
+                            int mid=iris.width/2;
+                            Check(iris.GetPixel(0,0).a==0 && iris.GetPixel(mid,mid).a==0 &&
+                                iris.GetPixel(mid+iris.width/6,mid).a>.9f,"transparent shutter with open iris");
+                        }
                     }
                     finally { detach?.Invoke(); }
                 }
             }
-            finally { bar.ShowViews=bar.ShowVehicles=false; bar.Reset(); }
+            finally { bar.ShowPhoto=bar.ShowViews=bar.ShowVehicles=false; bar.Reset(); }
 
             var drone=new DroneMotion();
             var up=Vector3.up;
