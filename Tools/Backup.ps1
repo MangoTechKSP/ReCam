@@ -5,6 +5,10 @@ $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $files=@(& git -C $root -c core.quotePath=false ls-files --cached --others --exclude-standard -- '.gitignore' '.gitattributes' 'LICENSE' 'README.md' 'README.en.md' 'docs' 'Distribution' 'Tools' 'GameData/ReCam/Profiles' 'Tests' 'Source' 'UnityProject/Assets' 'UnityProject/Packages' 'UnityProject/ProjectSettings/ProjectVersion.txt' | Sort-Object -Unique)
 if ($LASTEXITCODE -ne 0 -or !$files.Count) {throw 'No project file list'}
+# The index still lists files removed from the working tree before a commit.
+$deleted=@(& git -C $root -c core.quotePath=false ls-files --deleted)
+if ($LASTEXITCODE -ne 0) {throw 'Could not list removed sources'}
+if ($deleted.Count) { $files=@($files | Where-Object { $deleted -cnotcontains $_ }) }
 foreach($path in 'Source/ReCam/Runtime/Library.cs','Source/ReCam/ReCam.csproj','Tools/Release.ps1','UnityProject/Assets/ReCam/Editor/ReCamBuild.cs') {
     if($files -notcontains $path) {throw "Missing project file $path"}
 }

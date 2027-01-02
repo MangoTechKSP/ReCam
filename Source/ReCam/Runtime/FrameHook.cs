@@ -109,7 +109,8 @@ namespace ReCam
         OpticsController optics;
         Camera cam;
         ReplayController replay;
-        ShotAssistant assistant;
+        Action<RenderTexture> shutter;
+        internal float FocusMetres => optics?.FocusMetres ?? 0;
         DropletField drops;
         DropletMap moisture;
         CloudProbe probe;
@@ -146,37 +147,43 @@ namespace ReCam
         internal Action<Exception> Failed;
         internal Action<RenderTexture> ToolbarSource;
         bool highQualityShots;
+        bool keepHighlights;
         int renderedFrame=-1;
 
-        internal void Bind(Camera camera,Library state,bool secondary,bool lens,bool atmo,ReplayController recorder,ShotAssistant ai,bool allowReflections)
+        internal void Bind(Camera camera,Library state,bool secondary,bool lens,bool atmo,ReplayController recorder,
+            CameraSettings photoLens,Action<RenderTexture> takePhoto,bool allowReflections)
         {
             cam=camera;
             highQualityShots=state.HighQualityScreenshots;
             replay=secondary?null:recorder;
-            assistant=secondary?null:ai;
+            shutter=secondary?null:takePhoto;
+            var settings=photoLens??state.Lens;
             CamProfile profile=state.Applying?state.Profile:null;
             if (lens)
             {
                 if (optics==null) optics=new OpticsController(Assets.Find);
-                optics.Update(cam,state.Lens,HighLogic.LoadedSceneIsFlight && ShotDirector.CameraBusy);
+                optics.Update(cam,settings,HighLogic.LoadedSceneIsFlight && ShotDirector.CameraBusy);
             }
             else if (optics!=null) { optics.Dispose(); optics=null; }
             if(!secondary) Weather(state,lens);
             if (spatial==null) spatial=new SpatialPipeline(Assets.Find);
             if(state.Scene==CockpitView.Internal) spatial.ConfigureCockpit(cam,profile);
-            else spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && state.Lens.DepthOfField,
-                lens?state.Lens.SensorWidth:36f);
+            else spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && settings.DepthOfField,
+                lens?settings.SensorWidth:36f);
             bool reflections=allowReflections && !state.Compare && camera.allowHDR &&
-                (profile!=null || lens) && !Mirror && state.Lens.Reflections;
-            if (!secondary && (profile!=null || moisture!=null || reflections || (lens && state.Lens.LightResponse)))
+                (profile!=null || lens) && !Mirror && settings.Reflections;
+            keepHighlights=!secondary && (lens || (camera.allowHDR && profile!=null)) &&
+                SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
+            if (!secondary && (profile!=null || moisture!=null || reflections || lens))
             {
                 if (finish==null) finish=new FinishPipeline(Assets.Find,Assets.Lookup);
-                finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0,lens?state.Lens:null,
-                    reflections?state.Lens:null);
+                finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0,lens?settings:null,
+                    reflections?settings:null,sdrHighlights:lens || (camera.allowHDR && profile!=null),
+                    meterPhoto:lens && photoLens!=null && settings.AutoExposure);
             }
             else if (finish!=null) { finish.Dispose(); finish=null; }
             enabled=spatial.Active || (optics!=null && optics.NeedsRender) || (finish!=null && finish.Active) ||
-                moisture!=null || (replay!=null && replay.NeedsFrame) || (assistant!=null && assistant.NeedsFrame);
+                moisture!=null || (replay!=null && replay.NeedsFrame) || shutter!=null;
         }
 
         void OnRenderImage(RenderTexture source,RenderTexture destination)
@@ -187,12 +194,13 @@ namespace ReCam
             if(highQualityShots) renderedFrame=Time.frameCount;
             bool sp=spatial!=null && spatial.Active, op=optics!=null && optics.NeedsRender, co=finish!=null && (finish.Active || moisture!=null);
             bool save=replay!=null && replay.NeedsFrame && (!sample || replay.Playing);
-            bool preview=!sample && assistant!=null && assistant.NeedsFrame;
+            var takePhoto=shutter;
+            shutter=null;
             RenderTexture a=null,b=null,frame=source,copy=null;
             try
             {
                 RenderTexture output=destination;
-                if((preview || save) && (sp || op || co)) output=copy=Make(source);
+                if((takePhoto!=null || save) && (sp || op || co)) output=copy=Make(source);
                 if (sp)
                 {
                     if (op || co) a=Make(source);
@@ -201,7 +209,9 @@ namespace ReCam
                 }
                 if (op)
                 {
-                    if (co) b=Make(source);
+                    // The lens shader can raise a pixel above display white
+                    // even when the camera rendered into an LDR target.
+                    if (co) b=Make(source,keepHighlights);
                     optics.Render(frame,b?b:output);
                     frame=b;
                 }
@@ -210,7 +220,7 @@ namespace ReCam
                 {
                     finish.Render(frame,output,moisture?.Render(drops,cam.aspect),sample,source);
                 }
-                if (preview) assistant.Capture(copy?copy:source);
+                takePhoto?.Invoke(copy?copy:source);
                 if (save) replay.Render(copy?copy:source,destination);
                 else if (copy || (!co && !op && !sp)) Graphics.Blit(copy?copy:source,destination);
             }
@@ -227,10 +237,11 @@ namespace ReCam
             }
         }
 
-        static RenderTexture Make(RenderTexture src)
+        static RenderTexture Make(RenderTexture src,bool preserveRange=false)
         {
-            var rt=RenderTexture.GetTemporary(src.width,src.height,0,src.format,
-                src.sRGB?RenderTextureReadWrite.sRGB:RenderTextureReadWrite.Linear);
+            bool promote=preserveRange && src.format!=RenderTextureFormat.ARGBHalf && src.format!=RenderTextureFormat.ARGBFloat;
+            var rt=RenderTexture.GetTemporary(src.width,src.height,0,promote?RenderTextureFormat.ARGBHalf:src.format,
+                src.sRGB && !promote?RenderTextureReadWrite.sRGB:RenderTextureReadWrite.Linear);
             rt.filterMode=FilterMode.Bilinear;
             rt.wrapMode=TextureWrapMode.Clamp;
             return rt;
@@ -245,7 +256,7 @@ namespace ReCam
             spatial?.Dispose(); spatial=null;
             finish?.Dispose(); finish=null;
             moisture?.Dispose(); moisture=null;
-            assistant=null; replay=null;
+            shutter=null; replay=null;
         }
         void OnDestroy() { Release(); }
     }

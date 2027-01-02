@@ -20,6 +20,19 @@ namespace ReCam.PauseSupport
         PhysicsPause pause = new PhysicsPause();
 
         ToolbarLayout bar;
+        PhotoSettings photo;
+        readonly PhotoOverlay overlay=new PhotoOverlay();
+        Texture2D chart;
+        Font photoFont;
+        int deskIndex;
+        readonly CaptureDesk desk=new CaptureDesk();
+        GUISkin deskSkin;
+        void DrawDesk(int id)
+        {
+            desk.Header(CaptureDesk.Home,photoFont,"__RECAM_VERSION__",L.Languages[deskIndex],false);
+            GUILayout.Space(5);
+            desk.DrawHome(true);
+        }
         ApplicationLauncher launcher;
         static string Output => KSPUtil.ApplicationRootPath;
 
@@ -228,6 +241,100 @@ namespace ReCam.PauseSupport
             Check(gameObject.GetComponents<Flight>().Length==1 && flight && launcher.Button==originalButton &&
                 originalButton && ToolbarProbe.Attached, "duplicate flight registration");
             Debug.Log("[PauseTest] Single toolbar after repeated editor and flight callbacks, move and re-entry");
+            var freeze=new PhotoPause();
+            Check(freeze.Enter() && ToolbarProbe.Frozen,"open photo view");
+            int photoStart=steps;
+            var liveLens=new CameraSettings { FocalLength=50, AutoExposure=true };
+            var controls=new PhotoSettings(liveLens,10,50);
+            controls.Wheel(1,false);
+            Check(controls.Lens.FocalLength>50 && controls.Lens.VerticalFov(1.7f)<liveLens.VerticalFov(1.7f),"optical zoom");
+            controls.SetScale(1);
+            Check(controls.Lens.FocalLength==2000,"long end");
+            controls.SetScale(0);
+            Check(controls.Lens.FocalLength==8,"wide end");
+            controls.FocusMetres=60;
+            controls.ToggleFocus();
+            Check(!controls.Autofocus && controls.Lens.FocusDistance==60,"AF hold");
+            controls.Adjust(PhotoSettings.Dial.Exposure,.7f);
+            Check(Math.Abs(controls.Lens.Exposure-2)<.001f && liveLens.Exposure==0 && liveLens.FocalLength==50,"isolated exposure");
+            controls.Reset();
+            Check(controls.Autofocus && controls.Lens.FocalLength==50,"reset lens");
+            var motion=new DroneMotion();
+            motion.Begin(Vector3.zero,Quaternion.identity,Vector3.forward*100,false);
+            Vector3 eye=Vector3.zero;
+            for(int i=0;i<10;i++)
+            {
+                yield return null;
+                eye=motion.Step(eye,Vector3.forward*100,Vector3.up,false,Vector3.forward,Vector2.zero,10,Time.unscaledDeltaTime);
+            }
+            Check(steps==photoStart && eye.z>0,"move camera with physics frozen");
+            freeze.Exit();
+            yield return new WaitForSeconds(.1f);
+            Check(!ToolbarProbe.Frozen && steps>photoStart,"photo releases flight");
+            ToolbarProbe.Click();
+            yield return null;
+            Check(freeze.Enter(),"pre-paused photo");
+            freeze.Toggle();
+            Check(!ToolbarProbe.Frozen,"live photo");
+            freeze.Exit();
+            Check(ToolbarProbe.Frozen,"restore pre-existing pause on same-frame exit");
+            yield return null;
+            ToolbarProbe.Click();
+            yield return null;
+            Check(!ToolbarProbe.Frozen && freeze.Enter(),"second entry");
+            freeze.Exit();
+            Check(!ToolbarProbe.Frozen,"instant exit");
+            yield return null;
+            Debug.Log("[PauseTest] Photo pause, movement, focal length, EV, AF, re-entry and prior pause restored");
+            if(!offscreen)
+            {
+                Screen.SetResolution(1440,810,false);
+                yield return new WaitForSeconds(.25f);
+                chart=new Texture2D(2,2);
+                chart.LoadImage(File.ReadAllBytes(Path.Combine(Output,"..","PhotoChart.jpg")));
+                photoFont=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Segoe UI","Arial"},14);
+                var rows=(System.Collections.Generic.Dictionary<string,string[]>)typeof(L)
+                    .GetField("rows",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+                foreach(string line in File.ReadAllLines(Path.Combine(Output,"..","Desk.tsv")))
+                {
+                    var cells=line.Split('\t');
+                    if(cells.Length==12) rows[cells[0]]=cells;
+                }
+                for(int lang=1;lang<=12;lang++)
+                {
+                    L.Set(lang,"en");
+                    deskIndex=lang;
+                    yield return null;
+                    yield return null;
+                    if(lang==1 || lang==6)
+                        ScreenCapture.CaptureScreenshot(Path.Combine(Output,"Desk-"+lang+".png"));
+                    yield return null;
+                }
+                deskIndex=0;
+                L.Set(1,"zh-cn");
+                Debug.Log("[PauseTest] Home screen in 12 locales");
+                photo=controls;
+                photo.Lens.FocalLength=85;
+                photo.PreviewUntil=Time.unscaledTime+5;
+                photo.Notice="照片已保存";
+                photo.NoticeUntil=photo.PreviewUntil;
+                yield return null;
+                yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(Output,"PhotoView.png"));
+                yield return new WaitForSeconds(.25f);
+                photo.Expanded=true;
+                photo.Selected=PhotoSettings.Dial.Aperture;
+                photo.PreviewUntil=photo.NoticeUntil=0;
+                yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(Output,"PhotoControls.png"));
+                yield return new WaitForSeconds(.15f);
+                desk.Dispose();
+                Destroy(deskSkin);
+                photo=null;
+                Destroy(chart); Destroy(photoFont);
+                Screen.SetResolution(690,510,false);
+                yield return new WaitForSeconds(.25f);
+            }
             Check(File.Exists(migrated) && ToolbarProbe.Hint.Contains("Alt+J"), "read old config");
             CheckLayouts(true);
             bar.Arrange(Screen.width,Screen.height,31,1.25f);
@@ -538,7 +645,7 @@ namespace ReCam.PauseSupport
             GUILayout.Toggle(false,"Filters");
             GUILayout.Toggle(true,"Camera simulation");
             GUILayout.EndHorizontal();
-            GUILayout.Toolbar(1,new[]{"Filters","Lens","Motion","AI test","Replay","Interface"});
+            GUILayout.Toolbar(1,new[]{"Home","Filters","Lens","Motion","Shot editor","Replay"});
             scroll=GUILayout.BeginScrollView(scroll,false,true,GUIStyle.none,GUI.skin.verticalScrollbar);
             GUILayout.Label("Standalone optics    Refractor    6 rays",heading);
             GUILayout.BeginHorizontal();
@@ -576,6 +683,29 @@ namespace ReCam.PauseSupport
 
         void OnGUI()
         {
+            if(deskIndex!=0)
+            {
+                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),chart,ScaleMode.ScaleAndCrop);
+                float width=deskIndex==1?540:600;
+                Rect home=new Rect((Screen.width-width)/2,(Screen.height-612)/2,width,612);
+                var original=GUI.skin;
+                if(!deskSkin)
+                {
+                    deskSkin=Instantiate(original);
+                    styles.Apply(deskSkin,photoFont);
+                    rounded.Apply(deskSkin);
+                }
+                GUI.skin=deskSkin;
+                GUILayout.Window(GetInstanceID(),home,DrawDesk,"",GUILayout.Width(width),GUILayout.Height(612));
+                GUI.skin=original;
+                return;
+            }
+            if(photo!=null)
+            {
+                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),chart,ScaleMode.ScaleAndCrop);
+                overlay.Draw(photo,photoFont,true,false,chart);
+                return;
+            }
 #if RECAM_PANEL_TEST
             if(panelActive) { DrawPanel(); return; }
 #endif

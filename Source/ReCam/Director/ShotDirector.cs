@@ -70,7 +70,7 @@ namespace ReCam
         public static bool CameraBusy => CameraToolsActive || FlightCamera.fetch == null ||
             !FlightCamera.fetch.isActiveAndEnabled || !FlightCamera.fetch.updateActive;
 
-        private const string Example = "0,0,12,125,50\n6,90,20,160,65\n12,180,12,125,50";
+        private const string Example = "0,0,12,125,50\n15,90,20,160,65\n30,180,12,125,50";
         private ShotPath path;
         private string draft = Example;
         private FlightCamera rig;
@@ -87,6 +87,7 @@ namespace ReCam
         private float offsetX, offsetY, lead;
 
         public bool Playing { get; private set; }
+        internal double CurrentTime => elapsed;
         public float Progress => Playing ? (float)(elapsed / path.Duration) : 0;
         public string Status { get; private set; } = "选择预设或编辑下面的关键帧。";
         public string Export() => path.ToString();

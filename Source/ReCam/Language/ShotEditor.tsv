@@ -1,0 +1,16 @@
+运镜编程	Shot editor	運鏡編程	カメラ編集	Монтаж	Sequenz	Tomas	Plans	Riprese	Tomadas	촬영 편집	Ujęcia
+运镜并录制	Play and record	運鏡並錄製	再生して録画	Записать пролёт	Fahrt aufnehmen	Reproducir y grabar	Filmer le plan	Avvia e registra	Reproduzir e gravar	재생 및 녹화	Odtwórz i nagraj
+积木	Blocks	積木	ブロック	Блоки	Blöcke	Bloques	Blocs	Blocchi	Blocos	블록	Bloki
+代码	Code	程式碼	コード	Код	Code	Código	Code	Codice	Código	코드	Kod
+脚本库	Library	腳本庫	ライブラリ	Библиотека	Bibliothek	Biblioteca	Bibliothèque	Libreria	Biblioteca	라이브러리	Biblioteka
+起点	Start	起點	開始	Начало	Start	Inicio	Départ	Inizio	Início	시작	Start
+俯仰	Pitch	俯仰	仰角	Наклон	Neigung	Inclinación	Inclinaison	Inclinazione	Inclinação	기울기	Nachylenie
+推拉	Dolly	推拉	ドリー	Наезд	Fahrt	Travelling	Travelling	Carrello	Travelling	이동	Najazd
+变焦	Zoom	變焦	ズーム	Зум	Zoom	Zoom	Zoom	Zoom	Zoom	줌	Zoom
+等待	Hold	等待	待機	Пауза	Halten	Esperar	Attente	Attesa	Espera	대기	Postój
+组合运动	Move to	組合運動	位置指定	Переход	Zielpunkt	Mover a	Aller à	Vai a	Mover para	위치 지정	Przejście
+拖动积木排序，点选后可改参数或插入下一步。	Drag to reorder. Select a block to edit or add a step after it.	拖曳積木排序，點選後可改參數或插入下一步。	ドラッグで並べ替えます。選択したブロックを編集するか、その後に手順を追加できます。	Перетащите блок для перестановки. Выберите его, чтобы изменить или добавить шаг после него.	Zum Sortieren ziehen. Block auswählen, um ihn zu ändern oder danach einen Schritt einzufügen.	Arrastra para ordenar. Selecciona un bloque para editarlo o añadir un paso después.	Faites glisser pour réorganiser. Sélectionnez un bloc pour le modifier ou ajouter une étape après lui.	Trascina per riordinare. Seleziona un blocco per modificarlo o aggiungere un passaggio dopo di esso.	Arraste para reordenar. Selecione um bloco para editar ou adicionar um passo depois dele.	드래그하여 정렬하세요. 블록을 선택하면 편집하거나 다음 단계를 추가할 수 있습니다.	Przeciągnij, aby zmienić kolejność. Wybierz blok, aby go edytować lub dodać po nim kolejny krok.
+示例	Example	範例	例	Пример	Beispiel	Ejemplo	Exemple	Esempio	Exemplo	예제	Przykład
+载入当前路径	Import path	載入目前路徑	現在の軌道	Взять путь	Pfad laden	Cargar ruta	Charger le trajet	Importa percorso	Importar trajeto	현재 경로	Wczytaj tor
+保存副本	Save a copy	儲存副本	コピーを保存	Сохранить копию	Kopie speichern	Guardar copia	Enregistrer une copie	Salva copia	Salvar cópia	사본 저장	Zapisz kopię
+无法读写运镜脚本，请检查文件名、大小和权限。	Can't read or save this shot. Check the name, size and permissions.	無法讀寫運鏡腳本，請檢查檔名、大小和權限。	ファイル名、サイズと権限を確認してください。	Не удалось открыть или сохранить сценарий. Проверьте имя, размер и права доступа.	Lesen oder Speichern fehlgeschlagen. Dateiname, Größe und Rechte prüfen.	No se pudo leer o guardar la toma. Revisa el nombre, tamaño y permisos.	Échec de lecture ou d’enregistrement. Vérifiez le nom, la taille et les autorisations.	Lettura o salvataggio non riuscito. Controlla nome, dimensioni e permessi.	Não foi possível ler ou salvar a tomada. Verifique o nome, o tamanho e as permissões.	촬영 파일을 읽거나 저장할 수 없습니다. 이름, 크기 및 권한을 확인하세요.	Nie można odczytać lub zapisać ujęcia. Sprawdź nazwę, rozmiar i uprawnienia.

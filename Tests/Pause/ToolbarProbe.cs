@@ -1,3 +1,4 @@
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("Assembly-CSharp")]
 namespace ReCam
 {
     public static class ToolbarProbe

@@ -116,7 +116,19 @@ namespace ReCam
         {
             // Defer page changes until Update so the layout and repaint passes agree.
             bool views=(state.Scene==Flight || state.Scene==Internal) && !studio.Viewing && !replay.Playing;
-            if(top.ShowViews!=views) { ResetTop(); top.ShowViews=views; }
+            bool photo=views && PhotoAvailable;
+            if(top.ShowViews!=views || top.ShowPhoto!=photo)
+            {
+                ResetTop();
+                top.ShowViews=views;
+                top.ShowPhoto=photo;
+            }
+            if(requestedTab==ToolbarApi.PhotoId)
+            {
+                ResetTop();
+                if(photo && state.TopBar && Application.isFocused) RequestPhotoMode();
+                return false;
+            }
             if(requestedView>=0)
             {
                 int mode=requestedView;
@@ -325,7 +337,8 @@ namespace ReCam
             else if(quickLens) QuickCamera(Local(top.Quick));
             else if(top.Hovered>=0 && top.HoverTime>.55f)
             {
-                string label=top.Hovered==ToolbarApi.ViewId ? L.T("飞行视角")+" · "+L.T(ViewModes[ViewMode]) :
+                string label=top.Hovered==ToolbarApi.PhotoId ? L.T("拍照模式")+"  ·  Alt + P" :
+                    top.Hovered==ToolbarApi.ViewId ? L.T("飞行视角")+" · "+L.T(ViewModes[ViewMode]) :
                     top.Hovered==ToolbarApi.AircraftId ? L.T("飞机控制面板") :
                     top.Hovered==ToolbarApi.TutorialId ? L.T("飞机教程") :
                     top.Hovered==ToolbarApi.PauseId ?

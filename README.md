@@ -1,4 +1,4 @@
-# ReCam 1.0.19
+# ReCam 1.1.1
 
 [Releases](https://github.com/MangoTechKSP/ReCam/releases) · [Documentation](docs/) · [AGPL-3.0-only](LICENSE)
 
@@ -15,6 +15,15 @@ At the Space Center or in flight, click the blue aperture in KSP’s app launche
 Hold **Shift** while dragging a numeric slider for one-tenth sensitivity. Click **↺** beside a slider to reset that setting. The reset beside the in and out points restores the entire flight range.
 
 Add [community translations](docs/languages.md) in `GameData/ReCam/PluginData/Languages/<language-code>.tsv` (UTF-8). Each line contains a Chinese key or English label, a tab and its translation.
+
+## Start shooting
+
+Press **Alt + F8** to open ReCam. The **Home** tab has four shortcuts. Use **Settings** beside the version to change the interface language.
+
+- **Photo mode** pauses external flight. Press **Alt + P** or choose the aperture icon on the top bar. Move with **WASD**, descend or climb with **Q/E**, right-drag to look around and scroll or drag the left scale to change the lens between 8 and 2000 mm. Use **Camera settings** for exposure and focus. **Space** saves a clean PNG at the rendered camera resolution under `ReCam/Photos/`. **Esc** restores the previous view and pause state.
+- **Video capture** records the current angle. Select **Start recording**, then **Stop and export MP4**. **Play from start** reviews the take while live flight continues. Look in `ReCam/take-…/` for the video.
+- **Reshoot flight** records the flight path so you can choose a new camera angle later. Record before the maneuver, stop and save, then select **Preview reshoot**. The [recording guide](docs/recording-quickstart.md) covers camera movement, slow motion and offline rendering at 4K and 120 fps.
+- **Shot editor** opens a one-minute example. Press **Play and record** to film it, or [edit the blocks or script](docs/shot-program.md) first. The editor runs locally and replaces the previous chat panel. **Motion** also has a recording button and defaults to a 30-second move.
 
 ## Try a shot
 
@@ -35,7 +44,7 @@ Enable **Camera simulation** and open **Lens → Camera response (s)**. Each con
 | Into bright light | 0.35 s | 0–5 s | Recover from a sudden increase in brightness, such as leaving a shadow. |
 | Into darkness | 0.90 s | 0–5 s | Recover more gradually when entering shadow. |
 
-The scene meter samples the image before lens gain and noise. A light change briefly shifts exposure by up to 1.25 stops, then returns to your chosen brightness. Progressive auto-exposure profiles use the same times with their own exposure target. Fixed profiles retain their fixed response. The first frame starts settled. The controls apply to live camera simulation, including drone view. Offline reshoots keep their own focus and exposure settings.
+The scene meter samples the image before lens gain and noise. A light change briefly compensates by up to 1.25 stops, then returns to your chosen exposure. The photo viewfinder can hold a correction on bright scenes when Auto exposure is enabled. SDR lens output rolls off intense highlights while preserving midtones, and HDR exports retain their range. Progressive auto-exposure profiles use the same times with their own exposure target. Fixed profiles retain their fixed response. The first frame starts settled. The controls apply to live camera simulation, including drone view. Offline reshoots keep their own focus and exposure settings.
 
 ![Lens controls for focal length, sensor size and focus](docs/LensControls.svg)
 
@@ -71,7 +80,7 @@ The ReVehicles cabin uses its own camera. ReCam leaves its zoom, movement and in
 
 | Where | F6 | F7 |
 | --- | --- | --- |
-| External flight with **Camera simulation** enabled | Play or stop the current [Motion path](docs/director.md) | Pause or resume the move |
+| External flight view | Play or stop the current [Motion path](docs/director.md) | Pause or resume the move |
 | **Preview reshoot** | Start recording a camera move or finish and save it | Pause or resume playback, including during a take |
 
 The shortcuts work with the interface hidden. Use the keys without modifiers. If you assigned either key to built-in EasyPause, that binding takes priority.
@@ -143,12 +152,6 @@ The round pause icon in KSP’s app launcher opens shortcut and language setting
 | KSP Replay and other replay mods | Use one pause or replay controller at a time. ReCam reads its own recordings only. |
 
 [Reshoots](docs/flight-data.md) reconstruct motion from sampled poses and use the currently loaded scenery. Keep the original parts and celestial bodies installed. Plumes are approximate, and particles and weather can change.
-
-## Optional AI direction
-
-[Manual camera paths](docs/director.md), interpolation and upscaling run locally. For AI suggestions, set `RECAM_AI_KEY` and optionally `RECAM_AI_URL` and `RECAM_AI_MODEL`. Only the default OpenAI endpoint can fall back to `OPENAI_API_KEY`.
-
-Sending a request shares your text, reference keyframes and up to six prior exchanges with the selected provider. Previews stay local unless attached for that message. API charges may apply. ReCam validates numeric keyframes and never runs generated code.
 
 ## License
 

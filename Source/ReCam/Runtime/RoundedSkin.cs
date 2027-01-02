@@ -34,6 +34,7 @@ namespace ReCam
                 Build();
             }
             skin.window=Paint(skin.window,window);
+            skin.window.padding=new RectOffset(12,12,10,12);
             skin.box=Paint(skin.box,box);
             skin.button=Paint(skin.button,button,selected);
             skin.textField=Paint(skin.textField,field,null,true);
@@ -121,10 +122,10 @@ namespace ReCam
 
         void Build()
         {
-            window=new Faces(16,Tile(15,0x0E1B29,0x466077,.975f));
-            box=new Faces(9,Tile(8,0x142535,0x324D63));
-            button=new Faces(8,Tile(7,0x20364A,0x415D74),Tile(7,0x2A506A,0x74C6E4),Tile(7,0x122C43,0x69D6F1));
-            selected=new Faces(8,Tile(7,0x12637C,0x62DBF1),Tile(7,0x15738B,0xA9F4FF),Tile(7,0x0D4F65,0x72DBF3));
+            window=new Faces(16,Tile(15,0x0E151F,0x35414F,.985f));
+            box=new Faces(9,Tile(8,0x151F2B,0x202F40));
+            button=new Faces(8,Tile(7,0x22303F,0x2D3C4B),Tile(7,0x2A506A,0x74C6E4),Tile(7,0x122C43,0x69D6F1));
+            selected=new Faces(8,Tile(7,0x11576B,0x32A2BA),Tile(7,0x15738B,0xA9F4FF),Tile(7,0x0D4F65,0x72DBF3));
             field=new Faces(7,Tile(6,0x09141F,0x3E586D),Tile(6,0x0F2435,0x699CB7),Tile(6,0x0B2030,0x69D7F4));
             track=new Faces(5,Tile(4,0x091621,0x1B3143));
             thumb=new Faces(6,Tile(5,0x42647C,0x587A92),Tile(5,0x5189A6,0x80BDD5),Tile(5,0x2586A0,0x81DCEC));

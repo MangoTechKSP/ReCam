@@ -220,7 +220,7 @@ namespace ReCam.EditorTools
                         return (Gamma?Linear(value):value)/Linear(gray);
                     }
                     float jump=Mathf.Log(Linear(.6f)/Linear(.3f),2);
-                    float brightGain=Mathf.Pow(2,.03f*jump);
+                    float brightGain=Mathf.Pow(2,-.03f*jump);
                     Check("meter starts neutral",Frame(.3f,0),1);
                     Check("bright response",Frame(.6f,.25f),brightGain);
                     Check("still holds exposure",Frame(.6f,.5f,true),brightGain);
@@ -271,6 +271,65 @@ namespace ReCam.EditorTools
                     }
                     Debug.Log("[ReCamTest] Bright lamps retain emission without starbursts");
                     Debug.Log("[ReCamTest] Camera response, light transitions, frame rate and profile metering passed");
+
+                    float DisplayValue(float linear) => Gamma?Display(linear):linear;
+                    void FillLinear(float r,float g,float b)
+                    {
+                        var color=new Color(DisplayValue(r),DisplayValue(g),DisplayValue(b),.75f);
+                        for(int y=0;y<H;y++) for(int x=0;x<W;x++) chart.SetPixel(x,y,color);
+                        chart.Apply();
+                        Graphics.Blit(chart,input);
+                    }
+                    Color Protect(bool sdr,bool auto=false,CamProfile filter=null,bool still=false)
+                    {
+                        stage.Configure(filter,++revision,false,false,0,
+                            auto?response:null,sdrHighlights:sdr,meterPhoto:auto);
+                        stage.Render(input,output,stillSample:still,elapsed:.25f);
+                        RenderTexture.active=output;
+                        pixel.ReadPixels(new Rect(W/2,H/2,1,1),0,0,false);
+                        Color raw=pixel.GetPixel(0,0);
+                        return Gamma?new Color(Linear(raw.r),Linear(raw.g),Linear(raw.b),raw.a):raw;
+                    }
+                    FillLinear(.18f,.18f,.18f);
+                    Check("SDR preserves middle gray",Protect(true).r,.18f);
+                    FillLinear(2,1,.5f);
+                    var rolled=Protect(true);
+                    if(rolled.r<.88f || rolled.r>=.97f) throw new Exception("SDR shoulder at 2x signal "+rolled);
+                    Check("shoulder preserves hue",rolled.g/rolled.r,.5f);
+                    Check("shoulder preserves alpha",rolled.a,.75f);
+                    Check("HDR output keeps headroom",Protect(false).r,2,.015f);
+                    FillLinear(6,3,1.5f);
+                    var intense=Protect(true);
+                    if(intense.r<=rolled.r+.02f || intense.r>=1)
+                        throw new Exception("SDR lost high exposure detail "+intense);
+
+                    var ldr=new CamProfile();
+                    ldr.Ensure("ColorGrading").Set("GradingMode","LDR");
+                    if(Protect(true,filter:ldr).r>=Protect(false,filter:ldr).r-.005f)
+                        throw new Exception("SDR shoulder must run before the display LUT");
+                    var film=new CamProfile();
+                    film.Ensure("ColorGrading").Set("Tonemapper","Neutral");
+                    Check("explicit profile keeps tone curve",Protect(true,filter:film).r,Protect(false,filter:film).r);
+
+                    FillLinear(.18f,.18f,.18f);
+                    Check("photo meter starts neutral",Protect(true,true).r,.18f);
+                    FillLinear(8,8,8);
+                    Check("photo meter holds across added samples",Protect(true,true,still:true).r,
+                        .65f+(8-.65f)/(1+(8-.65f)/.35f),.015f);
+                    float adaptedPhoto=Protect(true,true).r;
+                    if(adaptedPhoto<.41f || adaptedPhoto>.69f)
+                        throw new Exception("Photo exposure did not react to a bright frame: "+adaptedPhoto);
+                    for(int i=0;i<12;i++) adaptedPhoto=Protect(true,true).r;
+                    Check("photo exposure holds on bright scene",adaptedPhoto,.42f,.015f);
+                    FillLinear(.18f,.18f,.18f);
+                    for(int y=H/2-2;y<H/2+2;y++) for(int x=W/2-3;x<W/2+3;x++)
+                        chart.SetPixel(x,y,new Color(DisplayValue(32),DisplayValue(32),DisplayValue(32),1));
+                    chart.Apply();
+                    Graphics.Blit(chart,input);
+                    for(int i=0;i<15;i++) Protect(true,true);
+                    pixel.ReadPixels(new Rect(W/4,H/4,1,1),0,0,false);
+                    Check("photo meter ignores a small lamp",Gamma?Linear(pixel.GetPixel(0,0).r):pixel.GetPixel(0,0).r,.18f);
+                    Debug.Log("[ReCamTest] SDR highlight rolloff, HDR passthrough, profile curves and photo exposure passed");
                 }
                 // A jump in blue moves the lookup across many adjacent tiles of
                 // the packed LUT. The same input must grade identically even if

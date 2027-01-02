@@ -27,6 +27,7 @@ namespace ReCam
 
     public sealed class CameraSettings
     {
+        internal CameraSettings Snapshot() => (CameraSettings)MemberwiseClone();
         public int Sensor;
         public bool SensorNoise=true, Cooling;
         public float NoiseStrength=1, ChromaNoise=.3f, Temperature=-15, Integration;

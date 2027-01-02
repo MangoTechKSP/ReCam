@@ -15,7 +15,7 @@ namespace ReCam
         float captureGain;
         CameraSettings reflectionLens;
         bool metering, fixedEV, fresh, fast, constantLight, reuseExposure;
-        bool sceneMeter;
+        bool sceneMeter, photoMeter, meterBeforeLens, protectHighlights, protectBeforeGrade;
         float brightTime=-1, darkTime=-1;
         float dirtAspect, lastSharpness, lastLight, lastKey;
         int current, steps;
@@ -23,7 +23,7 @@ namespace ReCam
         int lastRevision=-1;
         bool lastMirror,lastAtmosphere;
         bool active;
-        public bool Active => active || reflectionLens!=null;
+        public bool Active => active || reflectionLens!=null || protectHighlights || protectBeforeGrade;
         internal int GradeBakes => grade?.BakeCount ?? 0;
 
         internal FinishPipeline(Func<string,Shader> find,Func<string,Texture> lookup)
@@ -40,17 +40,25 @@ namespace ReCam
         }
 
         public void Configure(CamProfile profile,int revision,bool mirror,bool atmosphere,float sharpness,
-            CameraSettings lensSettings=null,CameraSettings reflections=null)
+            CameraSettings lensSettings=null,CameraSettings reflections=null,bool sdrHighlights=false,bool meterPhoto=false)
         {
             captureGain=reflections!=null && lensSettings!=null ? lensSettings.LinearGain : 1;
             reflectionLens=mirror || reflections==null || !reflections.Reflections ? null : reflections;
             float bright=lensSettings?.BrightTime ?? -1, dark=lensSettings?.DarkTime ?? -1;
+            bool changed=last!=profile;
+            bool meterChanged=photoMeter!=meterPhoto;
+            photoMeter=meterPhoto;
+            meterBeforeLens=lensSettings!=null;
             if (profile==last && revision==lastRevision && lastMirror==mirror && lastAtmosphere==atmosphere &&
-                lastSharpness==sharpness && brightTime==bright && darkTime==dark && (grade==null || grade.Ready)) return;
+                lastSharpness==sharpness && brightTime==bright && darkTime==dark && !meterChanged &&
+                (grade==null || grade.Ready))
+            {
+                ConfigureHighlights(sdrHighlights);
+                return;
+            }
             bool lensChanged=(brightTime<0)!=(bright<0);
             brightTime=bright;
             darkTime=dark;
-            bool changed=last!=profile;
             last=profile; lastRevision=revision; lastMirror=mirror; lastAtmosphere=atmosphere;
             var b=profile?.Get("Bloom");
             var ca=mirror?null:profile?.Get("ChromaticAberration");
@@ -70,6 +78,7 @@ namespace ReCam
             }
             else if (grade!=null) { grade.Dispose(); grade=null; }
             draw.SetFloat("_Grade",grade==null?0:grade.DisplayDomain?2:1);
+            ConfigureHighlights(sdrHighlights);
 
             var warp=lens==null?new Vector4(0,0,0,1):new Vector4(
                 Mathf.Clamp(lens.Float("Intensity"),-100,100)*.011f,lens.Float("IntensityX",1),
@@ -123,16 +132,17 @@ namespace ReCam
             draw.SetVector("_Bloom",bloom);
 
             // Keep a pending reset through multiple edits before the next render.
-            bool useScene=meter==null && (bright>0 || dark>0);
-            fresh |= changed || lensChanged || !metering || sceneMeter!=useScene;
+            bool useScene=meterPhoto || (meter==null && (bright>0 || dark>0));
+            fresh |= changed || meterChanged || lensChanged || !metering || sceneMeter!=useScene;
             sceneMeter=useScene;
             metering=meter!=null || sceneMeter;
             draw.SetFloat("_UseExposure",metering?1:0);
             if (sceneMeter)
             {
-                // This pass returns to unity gain once the scene settles.
+                // Photo AE can hold its correction on a bright scene. The
+                // manual response only compensates while the light changes.
                 constantLight=reuseExposure=fixedEV=false;
-                draw.SetVector("_Meter",new Vector4(0,0,0,1));
+                draw.SetVector("_Meter",new Vector4(0,0,0,meterPhoto?2:1));
             }
             else if (meter!=null)
             {
@@ -154,6 +164,14 @@ namespace ReCam
             bool distorted=warp.w!=1 || (warp.x!=0 && (warp.y!=0 || warp.z!=0));
             active=steps>0 || fringe>0 || vignette.x>0 || vignette.w>0 || grain>0 || distorted ||
                 metering || grade!=null || airlight>0 || sharpness>0;
+        }
+
+        void ConfigureHighlights(bool enabled)
+        {
+            // An LDR LUT needs the detail before its input clamp. A profile
+            // with a filmic curve or an external LUT owns its display mapping.
+            protectBeforeGrade=enabled && grade!=null && grade.DisplayDomain;
+            protectHighlights=enabled && !protectBeforeGrade && (grade==null || !grade.MapsHighlights);
         }
 
         void Measure(RenderTexture src,float elapsed)
@@ -197,9 +215,10 @@ namespace ReCam
         {
             if (!Active && !water) { Graphics.Blit(source,destination); return; }
             draw.SetFloat("_WetLens",water?1:0);
+            draw.SetFloat("_HighlightShoulder",protectBeforeGrade?2:protectHighlights?1:0);
             if(water) draw.SetTexture("_DropsMap",water);
             if (metering && (!stillSample || fresh || !ev[current] || !ev[current].IsCreated()))
-                Measure(sceneMeter && scene ? scene : source,elapsed<0 ? Time.unscaledDeltaTime : elapsed);
+                Measure((sceneMeter || meterBeforeLens) && scene ? scene : source,elapsed<0 ? Time.unscaledDeltaTime : elapsed);
             draw.SetFloat("_Seed",Time.frameCount%4096);
             RenderTexture images=null;
             try

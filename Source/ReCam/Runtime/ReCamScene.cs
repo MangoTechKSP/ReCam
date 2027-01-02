@@ -40,13 +40,14 @@ namespace ReCam
         readonly StockScreenshots screenshots=new StockScreenshots();
         ReplayController replay;
         FlightStudio studio;
-        ShotAssistant assistant;
         ShotDirector director;
         float effectiveFocal;
         bool mirror,weather;
         float nextScan;
         bool LensAllowed => !vehicleCabin && (state.Scene==Flight || state.Scene==SpaceCenter);
-        bool LensActive => LensAllowed && state.Camera;
+        bool LensActive => LensAllowed && (state.Camera || photo!=null || director.Playing);
+        bool hdrLensSupported;
+        CameraSettings ActiveLens => photo?.Lens ?? state.Lens;
         bool Linked;
         bool Replacing => state.Filter || LensActive;
         bool Engaged => (Replacing || replay.NeedsFrame) && !failed;
@@ -91,11 +92,12 @@ namespace ReCam
                 message=>Debug.LogWarning("[ReCam] Kept legacy recordings in place. "+message));
             replay=new ReplayController();
             studio=new FlightStudio(this);
-            assistant=new ShotAssistant();
             director=new ShotDirector();
+            hdrLensSupported=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
             state.Switch(scene);
             running=true;
             if(HighLogic.LoadedSceneIsFlight) PauseSupport.Flight.HandlePlaybackKey=HandlePlaybackKey;
+            if(HighLogic.LoadedSceneIsFlight) GameEvents.onGameSceneLoadRequested.Add(PhotoDeparture);
             BindApi();
             InitUI();
             try { Assets.Init(); }
@@ -105,6 +107,7 @@ namespace ReCam
         int lastPlaybackToggle=-1;
         bool HandlePlaybackKey()
         {
+            if(photo!=null) { photo.TogglePause=true; return true; }
             if(!running || !studio.Viewing) return false;
             if(!studio.Exposing && !studio.Encoding && lastPlaybackToggle!=Time.frameCount)
             {
@@ -119,7 +122,7 @@ namespace ReCam
             if(failed || director.DroneActive || vehicleCabin || state.Scene!=Flight || !HighLogic.LoadedSceneIsFlight || replay.Playing ||
                studio.Exposing || studio.Encoding || (!studio.Viewing && FlightDriver.Pause)) return;
             var key=PauseSupport.Flight.MotionKey(LockName,FlightStudio.Lock);
-            if(key==KeyCode.None || (!hidden && visible && (options || selecting || editing!=""))) return;
+            if(key==KeyCode.None || (!hidden && visible && (options || selecting || editing!="" || (page==3 && editingScript)))) return;
             if(studio.Viewing)
             {
                 if(!FlightDriver.Pause || ShotDirector.CameraToolsActive) return;
@@ -127,13 +130,13 @@ namespace ReCam
                 else HandlePlaybackKey();
             }
             else if(key==KeyCode.F7) director.TogglePause();
-            else if(director.Playing || (LensActive && !ShotDirector.CameraBusy)) director.ToggleMove(state.Lens);
+            else if(director.Playing || !ShotDirector.CameraBusy) director.ToggleMove(state.Lens);
         }
 
         void BindApi()
         {
             if(HighLogic.LoadedSceneIsFlight) ToolbarApi.VehicleInputGuard=BlocksVehicleInput;
-            CameraApi.Attach(this,()=>state.Lens.FocalLength,SetFocalLength);
+            CameraApi.Attach(this,()=>ActiveLens.FocalLength,SetFocalLength);
             Camera.onPreRender+=PublishView;
         }
         void OnEnable() { if(running) BindApi(); }
@@ -141,6 +144,7 @@ namespace ReCam
         {
             if(!running || failed || !LensActive || director.Playing || replay.Playing || studio.Viewing ||
                (state.Scene==Flight && ShotDirector.CameraBusy)) return false;
+            if(photo!=null) { photo.Lens.FocalLength=mm; return true; }
             if(state.Lens.FocalLength!=mm)
             {
                 // A zoom animation must not invalidate the grade LUT or write config on each step.
@@ -151,8 +155,8 @@ namespace ReCam
         void PublishView(Camera camera)
         {
             if(camera==primary && !failed && LensActive && !studio.Viewing && !replay.Playing)
-                CameraApi.Publish(this,camera,state.Lens.FocalLength,false,state.Scene==Flight && ShotDirector.CameraBusy,
-                    state.Lens.SensorWidth);
+                CameraApi.Publish(this,camera,ActiveLens.FocalLength,false,state.Scene==Flight && ShotDirector.CameraBusy,
+                    ActiveLens.SensorWidth);
         }
 
         void FixedUpdate() { if(running && studio.Recording) studio.Sample(); }
@@ -161,6 +165,7 @@ namespace ReCam
         {
             if (failed) return;
             failed=true;
+            ExitPhoto();
             studio.Stop();
             CameraApi.Clear(this);
             replay.Stop();
@@ -173,8 +178,11 @@ namespace ReCam
             if(!running) return;
             SyncView();
             UpdateVehicles();
+            PhotoTick();
+            if(photo!=null) return;
             if(state.HighQualityScreenshots) screenshots.Tick();
             replay.Tick();
+            StartQueuedMove();
             // Handle finish before Tick can auto-save at the out point.
             MotionShortcuts();
             studio.Tick();
@@ -189,6 +197,8 @@ namespace ReCam
             if(scene!=null && scene!=state.Scene)
             {
                 bool seatChange=CockpitView.ChangesSeat(state.Scene,scene);
+                ExitPhoto();
+                EndDirectedMove();
                 screenshots.Restore();
                 if(!seatChange || studio.Viewing) studio.Stop();
                 director.Stop();
@@ -211,12 +221,14 @@ namespace ReCam
             // Other camera controllers can switch seats after our Update.
             SyncView();
             if(failed || vehicleCabin || state.Scene!=Flight || replay.Playing || studio.Viewing) director.Stop();
+            else if(photo!=null) FlyPhoto();
             else if(director.DroneActive)
                 director.FlyDrone(state.DroneFollow,state.DroneSpeed,!locked && (!visible || editing=="") &&
                     !PauseSupport.Flight.Typing());
             else if(!LensActive) director.Stop();
             else director.Update(state.Lens);
-            assistant.Tick(director);
+            if(photo!=null && !director.DroneActive) ExitPhoto();
+            if(directedRecording && (!director.Playing || !replay.IsRecording)) EndDirectedMove();
             if(studio.Viewing)
             {
                 // Avoid running a second ReCam post-processing chain under the full-screen preview.
@@ -247,7 +259,8 @@ namespace ReCam
                 if(!primary) { if(!studio.Viewing) CameraApi.Clear(this); return; }
                 var p=state.Profile;
                 bool? hdr=CameraOverrides.ResolveHdr(state.Applying,state.Scene==Editor,p?.Hdr ?? false);
-                bool msaaOff=hdr==true && p.Get("Bloom")!=null;
+                if (!hdr.HasValue && LensActive && hdrLensSupported) hdr=true;
+                bool msaaOff=state.Applying && hdr==true && p.Get("Bloom")!=null;
                 for(int i=0;i<slots.Count;i++)
                 {
                     var slot=slots[i];
@@ -264,7 +277,8 @@ namespace ReCam
                         slot.Hook=slot.Camera.gameObject.AddComponent<FrameHook>();
                         slot.Hook.Failed=Fail;
                     }
-                    slot.Hook.Bind(slot.Camera,state,second,!second && slot.Local && LensActive,reAtmo,replay,assistant,
+                    slot.Hook.Bind(slot.Camera,state,second,!second && slot.Local && LensActive,reAtmo,replay,
+                        photo?.Lens,photo!=null && photo.Pending ? capturePhoto : null,
                         !second && LensAllowed && !state.ExternalFlares);
                     slot.Hook.ToolbarSource=null;
                     if (!second)
@@ -280,6 +294,7 @@ namespace ReCam
                         mirror=slot.Hook.Mirror;
                         weather=slot.Hook.WeatherLive;
                         effectiveFocal=slot.Hook.Focal;
+                        if(photo!=null) photo.FocusMetres=slot.Hook.FocusMetres;
                         if(LensActive && slot.Local) PublishView(primary);
                         else if(!studio.Viewing) CameraApi.Clear(this);
                     }
@@ -392,6 +407,9 @@ namespace ReCam
         void OnDisable()
         {
             if (!running) return;
+            ExitPhoto();
+            ReleasePhotoKeys();
+            EndDirectedMove();
             if(ToolbarApi.VehicleInputGuard==BlocksVehicleInput) ToolbarApi.VehicleInputGuard=null;
             screenshots.Restore();
             FocalSlider.Release();
@@ -403,12 +421,16 @@ namespace ReCam
         void Shutdown()
         {
             if (!running) return;
+            ExitPhoto();
+            ReleasePhotoKeys();
+            photos?.Dispose();
+            GameEvents.onGameSceneLoadRequested.Remove(PhotoDeparture);
             running=false;
             if(ToolbarApi.VehicleInputGuard==BlocksVehicleInput) ToolbarApi.VehicleInputGuard=null;
             if(PauseSupport.Flight.HandlePlaybackKey==HandlePlaybackKey) PauseSupport.Flight.HandlePlaybackKey=null;
             Camera.onPreRender-=PublishView;
             studio.Dispose(); CameraApi.Clear(this,true);
-            director.Dispose(); assistant.Dispose(); replay.Dispose();
+            director.Dispose(); replay.Dispose();
             Detach(); CloseUI(); Assets.DropTextures();
             if (state.Dirty) state.Save();
         }

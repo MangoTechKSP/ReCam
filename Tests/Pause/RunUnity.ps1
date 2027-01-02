@@ -14,6 +14,10 @@ Set-Content -LiteralPath "$project\Packages\manifest.json" -Value '{"dependencie
 Copy-Item -Path "$root\Source\ReCam\Pause\*.cs","$PSScriptRoot\UnityCheck.cs","$PSScriptRoot\FlightStubs.cs" -Destination "$project\Assets" -Force
 Copy-Item -LiteralPath "$root\Source\ReCam\Runtime\StockScreenshots.cs","$PSScriptRoot\ScreenShot.cs" -Destination "$project\Assets" -Force
 Copy-Item -LiteralPath "$root\Source\ReCam\Runtime\SceneLifetime.cs","$PSScriptRoot\ReCamScene.cs" -Destination "$project\Assets" -Force
+Copy-Item -LiteralPath "$root\Source\ReCam\Runtime\PhotoSettings.cs","$root\Source\ReCam\Runtime\PhotoOverlay.cs","$root\Source\ReCam\Optics\CameraSettings.cs","$root\Source\ReCam\Director\DroneMotion.cs","$root\Source\ReCam\Language\L.cs" -Destination "$project\Assets" -Force
+Copy-Item -LiteralPath "$root\docs\ReCamSoftGold.jpg" -Destination "$output\PhotoChart.jpg" -Force
+Copy-Item -LiteralPath "$root\Source\ReCam\Runtime\CaptureDesk.cs" -Destination "$project\Assets" -Force
+Get-Content "$root\Source\ReCam\Language\*.tsv" -Encoding UTF8 | Set-Content "$output\Desk.tsv" -Encoding UTF8
 Set-Content -LiteralPath "$project\Assets\Toolbar\ReCam.asmdef" -Value '{"name":"ReCam"}' -Encoding ascii
 Copy-Item -Path "$root\Source\ReCam\Toolbar\Toolbar*.cs","$PSScriptRoot\ToolbarProbe.cs" -Destination "$project\Assets\Toolbar" -Force
 $hasPanel=Test-Path -LiteralPath "$root\Source\ReCam\Runtime\RoundedSkin.cs"
@@ -48,8 +52,9 @@ $failures=$messages | Where-Object {
 }
 if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] PASS' -Quiet) -or
     !(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] Single toolbar' -Quiet) -or
+    !(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] Photo pause' -Quiet) -or
     $failures) { throw "Pause test failed. Inspect $log" }
-$previews=@('Running','Paused','HighQuality')
+$previews=@('Running','Paused','HighQuality','PhotoView','Desk-1','Desk-6','PhotoControls')
 if ($hasPanel) { $previews+='Panel' }
 if ($Offscreen) {
     if (!(Select-String -LiteralPath $log -SimpleMatch '[PauseTest] Offscreen camera' -Quiet)) { throw 'Offscreen check missing' }

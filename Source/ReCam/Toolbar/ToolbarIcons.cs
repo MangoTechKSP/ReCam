@@ -22,6 +22,9 @@ namespace ReCam
                     ink.Arc(16,16,7);
                     ink.Arc(16,16,3,55,160);
                     break;
+                case ToolbarApi.PhotoId:
+                    ink.Iris();
+                    break;
                 case ToolbarApi.ViewId:
                     ink.Line(6, 6, 26, 6);
                     ink.Arc(26, 9, 3, -90, 0);
@@ -45,8 +48,11 @@ namespace ReCam
                     ink.Key(25.5f, 25);
                     break;
                 case 3:
-                    ink.Star(13, 13.5f, 10, 11);
-                    ink.Star(24.4f, 24.2f, 4.2f, 4.6f);
+                    ink.Line(10,22,4,16);
+                    ink.Line(4,16,10,10);
+                    ink.Line(19,26,13,6);
+                    ink.Line(22,22,28,16);
+                    ink.Line(28,16,22,10);
                     break;
                 case 4:
                     ink.Arc(16, 16, 11.5f, -139, 150);
@@ -169,6 +175,22 @@ namespace ReCam
                     Vector2 q = centre + Polar(Mathf.Lerp(from, to, i / (float)steps), radius);
                     Join(p, q);
                     p = q;
+                }
+            }
+
+            internal void Iris()
+            {
+                // Each blade continues one side of the open hexagon to the rim.
+                const float rim=12.5f, opening=5.5f;
+                Arc(16,16,rim);
+                var centre=new Vector2(16,16);
+                float reach=.5f*(1+Mathf.Sqrt(4*rim*rim/(opening*opening)-3));
+                Vector2 from=centre+Polar(0,opening);
+                for(int i=1;i<=6;i++)
+                {
+                    Vector2 to=centre+Polar(i*60,opening);
+                    Join(from,from+(to-from)*reach);
+                    from=to;
                 }
             }
 
