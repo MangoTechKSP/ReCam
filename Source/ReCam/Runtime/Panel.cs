@@ -250,7 +250,7 @@ namespace ReCam
 
         void DrawWindow(int id)
         {
-            int chosen=desk.Header(options?CaptureDesk.Settings:page,unicode,"1.1.1",L.Languages[state.Language],studio.Exposing);
+            int chosen=desk.Header(options?CaptureDesk.Settings:page,unicode,"1.1.2",L.Languages[state.Language],studio.Exposing);
             if(chosen==CaptureDesk.Close) Toggle();
             else if(chosen!=CaptureDesk.NoAction)
             {

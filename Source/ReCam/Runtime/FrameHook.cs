@@ -170,15 +170,17 @@ namespace ReCam
             if(state.Scene==CockpitView.Internal) spatial.ConfigureCockpit(cam,profile);
             else spatial.Configure(cam,profile,secondary,optics!=null && optics.NeedsDepth,lens && settings.DepthOfField,
                 lens?settings.SensorWidth:36f);
-            bool reflections=allowReflections && !state.Compare && camera.allowHDR &&
-                (profile!=null || lens) && !Mirror && settings.Reflections;
-            keepHighlights=!secondary && (lens || (camera.allowHDR && profile!=null)) &&
+            // Lens exposure uses a float intermediate. Only an active HDR
+            // filter opts into the separate additive flare pass.
+            bool hdrProfile=profile?.Hdr==true && camera.allowHDR;
+            bool reflections=allowReflections && !state.Compare && hdrProfile && !Mirror && settings.Reflections;
+            keepHighlights=!secondary && lens &&
                 SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
             if (!secondary && (profile!=null || moisture!=null || reflections || lens))
             {
                 if (finish==null) finish=new FinishPipeline(Assets.Find,Assets.Lookup);
                 finish.Configure(profile,state.Revision,Mirror,atmo,state.Applying?state.Sharpen:0,lens?settings:null,
-                    reflections?settings:null,sdrHighlights:lens || (camera.allowHDR && profile!=null),
+                    reflections?settings:null,sdrHighlights:lens || hdrProfile,
                     meterPhoto:lens && photoLens!=null && settings.AutoExposure);
             }
             else if (finish!=null) { finish.Dispose(); finish=null; }

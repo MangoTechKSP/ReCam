@@ -54,7 +54,9 @@ namespace ReCam
             bool grade=state.Applying && !hdr;
             float gate=StudioCamera.Gate(state.Camera,state.Lens.SensorWidth);
             bool supportsHalf=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
-            bool half=hdr || (grade ? state.Profile.Hdr : state.Camera && supportsHalf);
+            // The requested output or profile selects the scene's rendering
+            // path. Lens gain only changes the post-processing buffer format.
+            bool half=hdr || (grade && state.Profile.Hdr);
             if(!scene || scene.width!=width || scene.height!=height || half!=(scene.format==RenderTextureFormat.ARGBHalf))
             {
                 Output=null; camera.targetTexture=null;
@@ -104,7 +106,10 @@ namespace ReCam
                         track.JetStart,track.JetAxis,track.JetThrust);
                     if(lens.NeedsRender)
                     {
-                        if(!optical) optical=Create(width,height,false,half || (state.Camera && supportsHalf));
+                        bool opticalHalf=half || (state.Camera && supportsHalf);
+                        if(optical && opticalHalf!=(optical.format==RenderTextureFormat.ARGBHalf))
+                            Release(ref optical);
+                        if(!optical) optical=Create(width,height,false,opticalHalf);
                         lens.Render(scene,optical); Output=optical;
                     }
                 }

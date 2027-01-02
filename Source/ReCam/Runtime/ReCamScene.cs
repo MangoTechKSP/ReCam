@@ -46,7 +46,6 @@ namespace ReCam
         float nextScan;
         bool LensAllowed => !vehicleCabin && (state.Scene==Flight || state.Scene==SpaceCenter);
         bool LensActive => LensAllowed && (state.Camera || photo!=null || director.Playing);
-        bool hdrLensSupported;
         CameraSettings ActiveLens => photo?.Lens ?? state.Lens;
         bool Linked;
         bool Replacing => state.Filter || LensActive;
@@ -93,7 +92,6 @@ namespace ReCam
             replay=new ReplayController();
             studio=new FlightStudio(this);
             director=new ShotDirector();
-            hdrLensSupported=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
             state.Switch(scene);
             running=true;
             if(HighLogic.LoadedSceneIsFlight) PauseSupport.Flight.HandlePlaybackKey=HandlePlaybackKey;
@@ -259,7 +257,6 @@ namespace ReCam
                 if(!primary) { if(!studio.Viewing) CameraApi.Clear(this); return; }
                 var p=state.Profile;
                 bool? hdr=CameraOverrides.ResolveHdr(state.Applying,state.Scene==Editor,p?.Hdr ?? false);
-                if (!hdr.HasValue && LensActive && hdrLensSupported) hdr=true;
                 bool msaaOff=state.Applying && hdr==true && p.Get("Bloom")!=null;
                 for(int i=0;i<slots.Count;i++)
                 {

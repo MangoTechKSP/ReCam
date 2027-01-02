@@ -18,7 +18,7 @@ Enable the camera in external flight view or at the Space Center. In **Lens**, d
 
 ### HDR lens flares
 
-In exterior flight and at the space center, use an HDR profile such as **ReCam Daylight**. The HDR reflections use the primary view even when field of view control is off. Ordinary white surfaces, isolated hot pixels and large uniform bright regions are rejected. A visible, compact HDR source can produce a flare regardless of which mod emitted it. The renderer does not boost light materials or replace KSP light parts. Dim or clipped SDR lights can therefore keep their usual appearance.
+In exterior flight and at the space center, use an HDR profile such as **ReCam Daylight**. The reflections use the primary view when an HDR filter is active. Camera simulation and photo mode keep the scene camera's HDR setting when no filter is active. A floating-point lens buffer preserves exposure headroom until SDR display mapping. Ordinary white surfaces, isolated hot pixels and large uniform bright regions are rejected. A visible, compact HDR source can produce a flare regardless of which mod emitted it. The renderer does not boost light materials or replace KSP light parts. Dim or clipped SDR lights can therefore keep their usual appearance.
 
 | Camera control | Effect |
 | --- | --- |
